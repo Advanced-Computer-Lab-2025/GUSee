@@ -1,0 +1,275 @@
+import React, { useState } from 'react';
+import { authAPI } from '../services/api';
+
+const AuthPage = () => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    role: '',
+    
+    firstName: '',
+    lastName: '',
+    idNumber: '',
+    
+    companyName: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  // email placeholder based on role
+  const getEmailPlaceholder = (role) => {
+    if (role === 'student') return 'username@student.guc.edu.eg';
+    if (role === 'vendor') return 'company@email.com';
+    if (role && role !== 'vendor') return 'username@guc.edu.eg';
+    return 'Email';
+  };
+
+  const getEmailWarning = (email, role) => {
+    if (!email || role === 'vendor') return null;
+    
+    if (role === 'student' && !email.endsWith('@student.guc.edu.eg')) {
+      return 'Students must use @student.guc.edu.eg';
+    }
+    
+    if (role && role !== 'student' && role !== 'vendor' && !email.endsWith('@guc.edu.eg')) {
+      return `${role.charAt(0).toUpperCase() + role.slice(1)} must use @guc.edu.eg`;
+    }
+    
+    return null;
+  };
+
+  // Hardcoded account hints for login
+  const getAccountHint = (role) => {
+    if (role === 'admin') {
+      return 'Use: admin@guc.edu.eg / admin123';
+    }
+    if (role === 'event_office') {
+      return 'Use: events@guc.edu.eg / events123';
+    }
+    return null;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+
+    try {
+      let response;
+      
+      if (isLogin) {
+        response = await authAPI.login({
+          email: formData.email,
+          password: formData.password,
+          role: formData.role
+        });
+        
+        setMessage('Login successful! Redirecting...');
+        
+        localStorage.setItem('sessionId', response.sessionId);
+        localStorage.setItem('userRole', formData.role);
+        localStorage.setItem('userData', JSON.stringify(response.user || response.vendor));
+        
+        setTimeout(() => {
+          window.location.href = `/${formData.role}-dashboard`;
+        }, 1000);
+        
+      } else {
+        // Signup 
+        if (formData.role === 'vendor') {
+          response = await authAPI.signup({
+            companyName: formData.companyName,
+            email: formData.email,
+            password: formData.password,
+            role: formData.role
+          });
+        } else {
+          response = await authAPI.signup({
+            firstName: formData.firstName,
+            lastName: formData.lastName,
+            email: formData.email,
+            password: formData.password,
+            idNumber: formData.idNumber,
+            role: formData.role
+          });
+        }
+        setMessage('Signup successful! Please login.');
+        setIsLogin(true); 
+      }
+      
+    } catch (error) {
+      setMessage(error.message || 'Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleMode = () => {
+    setIsLogin(!isLogin);
+    setMessage('');
+    setFormData({
+      email: '',
+      password: '',
+      role: '',
+      firstName: '',
+      lastName: '',
+      idNumber: '',
+      companyName: ''
+    });
+  };
+
+  const emailWarning = getEmailWarning(formData.email, formData.role);
+  const accountHint = getAccountHint(formData.role);
+
+  const showUserFields = !isLogin && formData.role && formData.role !== 'vendor' && formData.role !== 'admin' && formData.role !== 'event_office';
+  const showVendorField = !isLogin && formData.role === 'vendor';
+
+  return (
+    <div className="auth-container">
+      <div className="auth-card">
+        <h2>{isLogin ? 'Login' : 'Sign Up'}</h2>
+        
+        <form onSubmit={handleSubmit}>
+          {/* Role Selection */}
+          <div className="form-group">
+            <label>I am a:</label>
+            <select 
+              name="role" 
+              value={formData.role} 
+              onChange={handleChange} 
+              required
+            >
+              <option value="">Select Role</option>
+              <option value="student">Student</option>
+              <option value="staff">Staff</option>
+              <option value="ta">TA</option>
+              <option value="professor">Professor</option>
+              <option value="vendor">Vendor</option>
+              {isLogin && (
+                <>
+                  <option value="admin">Admin</option>
+                  <option value="event_office">Event Office</option>
+                </>
+              )}
+            </select>
+            {!isLogin && (
+              <small className="note">
+                Note: Admin and Event Office accounts are created by system administrators
+              </small>
+            )}
+          </div>
+
+          {isLogin && accountHint && (
+            <div className="account-hint">
+              <small>{accountHint}</small>
+            </div>
+          )}
+
+          {/* User Fields (Signup only) */}
+          {showUserFields && (
+            <>
+              <div className="form-group">
+                <input
+                  type="text"
+                  name="firstName"
+                  placeholder="First Name"
+                  value={formData.firstName}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <input
+                  type="text"
+                  name="lastName"
+                  placeholder="Last Name"
+                  value={formData.lastName}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <input
+                  type="text"
+                  name="idNumber"
+                  placeholder="ID Number"
+                  value={formData.idNumber}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+            </>
+          )}
+
+          {/* Vendor Field (Signup only) */}
+          {showVendorField && (
+            <div className="form-group">
+              <input
+                type="text"
+                name="companyName"
+                placeholder="Company Name"
+                value={formData.companyName}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          )}
+
+          {/* Email and Password */}
+          <div className="form-group">
+            <input
+              type="email"
+              name="email"
+              placeholder={getEmailPlaceholder(formData.role)}
+              value={formData.email}
+              onChange={handleChange}
+              required
+            />
+            {emailWarning && (
+              <small className="warning">{emailWarning}</small>
+            )}
+          </div>
+
+          <div className="form-group">
+            <input
+              type="password"
+              name="password"
+              placeholder="Password"
+              value={formData.password}
+              onChange={handleChange}
+              required
+              minLength="6"
+            />
+          </div>
+
+          <button type="submit" disabled={loading}>
+            {loading ? 'Processing...' : (isLogin ? 'Login' : 'Sign Up')}
+          </button>
+        </form>
+
+        {message && (
+          <div className={`message ${message.includes('successful') ? 'success' : 'error'}`}>
+            {message}
+          </div>
+        )}
+
+        <p className="toggle-mode">
+          {isLogin ? "Don't have an account? " : "Already have an account? "}
+          <button type="button" onClick={toggleMode} className="link-btn">
+            {isLogin ? 'Sign Up' : 'Login'}
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default AuthPage;
