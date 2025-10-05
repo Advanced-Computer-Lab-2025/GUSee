@@ -1,17 +1,627 @@
 import React, { useState, useEffect } from 'react';
 import LogoutButton from '../components/LogoutButton';
-import CreateBazaarForm from '../components/CreateBazaarForm';
-import CreateTripForm from '../components/CreateTripForm';
 import { eventAPI } from '../services/api';
+import WorkshopApprovalDashboard from '../components/WorkshopApprovalDashboard';
+import ConferenceManagement from '../components/ConferenceManagement';
+import '../styles/EventsOffice.css';
 
+// Simple Create Bazaar Form Component
+const CreateBazaarForm = ({ onSuccess, onCancel }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    startDate: '',
+    endDate: '',
+    location: '',
+    description: '',
+    registrationDeadline: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+
+    try {
+      await eventAPI.createBazaar(formData);
+      setMessage('Bazaar created successfully!');
+      if (onSuccess) {
+        setTimeout(() => onSuccess(), 1000);
+      }
+    } catch (error) {
+      setMessage(`Error: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="form-container">
+      <h3>Create New Bazaar</h3>
+      <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <input
+            type="text"
+            name="name"
+            placeholder="Bazaar Name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Start Date & Time</label>
+          <input
+            type="datetime-local"
+            name="startDate"
+            value={formData.startDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>End Date & Time</label>
+          <input
+            type="datetime-local"
+            name="endDate"
+            value={formData.endDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="text"
+            name="location"
+            placeholder="Location"
+            value={formData.location}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <textarea
+            name="description"
+            placeholder="Description"
+            value={formData.description}
+            onChange={handleChange}
+            required
+            rows="3"
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Registration Deadline</label>
+          <input
+            type="datetime-local"
+            name="registrationDeadline"
+            value={formData.registrationDeadline}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-actions">
+          <button type="submit" disabled={loading}>
+            {loading ? 'Creating...' : 'Create Bazaar'}
+          </button>
+          <button type="button" onClick={onCancel} className="cancel-btn">
+            Cancel
+          </button>
+        </div>
+
+        {message && (
+          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+            {message}
+          </div>
+        )}
+      </form>
+    </div>
+  );
+};
+
+// Simple Create Trip Form Component
+const CreateTripForm = ({ onSuccess, onCancel }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    location: '',
+    price: '',
+    startDate: '',
+    endDate: '',
+    description: '',
+    capacity: '',
+    registrationDeadline: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+
+    try {
+      await eventAPI.createTrip({
+        ...formData,
+        price: parseFloat(formData.price),
+        capacity: parseInt(formData.capacity)
+      });
+      setMessage('Trip created successfully!');
+      if (onSuccess) {
+        setTimeout(() => onSuccess(), 1000);
+      }
+    } catch (error) {
+      setMessage(`Error: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="form-container">
+      <h3>Create New Trip</h3>
+      <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <input
+            type="text"
+            name="name"
+            placeholder="Trip Name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="text"
+            name="location"
+            placeholder="Location"
+            value={formData.location}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="number"
+            name="price"
+            placeholder="Price"
+            value={formData.price}
+            onChange={handleChange}
+            min="0"
+            step="0.01"
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Start Date & Time</label>
+          <input
+            type="datetime-local"
+            name="startDate"
+            value={formData.startDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>End Date & Time</label>
+          <input
+            type="datetime-local"
+            name="endDate"
+            value={formData.endDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <textarea
+            name="description"
+            placeholder="Description"
+            value={formData.description}
+            onChange={handleChange}
+            required
+            rows="3"
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="number"
+            name="capacity"
+            placeholder="Capacity"
+            value={formData.capacity}
+            onChange={handleChange}
+            min="1"
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Registration Deadline</label>
+          <input
+            type="datetime-local"
+            name="registrationDeadline"
+            value={formData.registrationDeadline}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-actions">
+          <button type="submit" disabled={loading}>
+            {loading ? 'Creating...' : 'Create Trip'}
+          </button>
+          <button type="button" onClick={onCancel} className="cancel-btn">
+            Cancel
+          </button>
+        </div>
+
+        {message && (
+          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+            {message}
+          </div>
+        )}
+      </form>
+    </div>
+  );
+};
+
+// Simple Edit Bazaar Form Component
+const EditBazaarForm = ({ bazaar, onSuccess, onCancel }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    startDate: '',
+    endDate: '',
+    location: '',
+    description: '',
+    registrationDeadline: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (bazaar) {
+      const formatDateForInput = (dateString) => {
+        const date = new Date(dateString);
+        return date.toISOString().slice(0, 16);
+      };
+
+      setFormData({
+        name: bazaar.name,
+        startDate: formatDateForInput(bazaar.startDate),
+        endDate: formatDateForInput(bazaar.endDate),
+        location: bazaar.location,
+        description: bazaar.description,
+        registrationDeadline: formatDateForInput(bazaar.registrationDeadline)
+      });
+    }
+  }, [bazaar]);
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+
+    try {
+      await eventAPI.editBazaar(bazaar._id, formData);
+      setMessage('Bazaar updated successfully!');
+      if (onSuccess) {
+        setTimeout(() => onSuccess(), 1000);
+      }
+    } catch (error) {
+      setMessage(`Error: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="form-container">
+      <h3>Edit Bazaar: {bazaar?.name}</h3>
+      <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <input
+            type="text"
+            name="name"
+            placeholder="Bazaar Name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Start Date & Time</label>
+          <input
+            type="datetime-local"
+            name="startDate"
+            value={formData.startDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>End Date & Time</label>
+          <input
+            type="datetime-local"
+            name="endDate"
+            value={formData.endDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="text"
+            name="location"
+            placeholder="Location"
+            value={formData.location}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <textarea
+            name="description"
+            placeholder="Description"
+            value={formData.description}
+            onChange={handleChange}
+            required
+            rows="3"
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Registration Deadline</label>
+          <input
+            type="datetime-local"
+            name="registrationDeadline"
+            value={formData.registrationDeadline}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-actions">
+          <button type="submit" disabled={loading}>
+            {loading ? 'Updating...' : 'Update Bazaar'}
+          </button>
+          <button type="button" onClick={onCancel} className="cancel-btn">
+            Cancel
+          </button>
+        </div>
+
+        {message && (
+          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+            {message}
+          </div>
+        )}
+      </form>
+    </div>
+  );
+};
+
+// Simple Edit Trip Form Component
+const EditTripForm = ({ trip, onSuccess, onCancel }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    location: '',
+    price: '',
+    startDate: '',
+    endDate: '',
+    description: '',
+    capacity: '',
+    registrationDeadline: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (trip) {
+      const formatDateForInput = (dateString) => {
+        const date = new Date(dateString);
+        return date.toISOString().slice(0, 16);
+      };
+
+      setFormData({
+        name: trip.name,
+        location: trip.location,
+        price: trip.price.toString(),
+        startDate: formatDateForInput(trip.startDate),
+        endDate: formatDateForInput(trip.endDate),
+        description: trip.description,
+        capacity: trip.capacity.toString(),
+        registrationDeadline: formatDateForInput(trip.registrationDeadline)
+      });
+    }
+  }, [trip]);
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+
+    try {
+      await eventAPI.editTrip(trip._id, {
+        ...formData,
+        price: parseFloat(formData.price),
+        capacity: parseInt(formData.capacity)
+      });
+      setMessage('Trip updated successfully!');
+      if (onSuccess) {
+        setTimeout(() => onSuccess(), 1000);
+      }
+    } catch (error) {
+      setMessage(`Error: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="form-container">
+      <h3>Edit Trip: {trip?.name}</h3>
+      <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <input
+            type="text"
+            name="name"
+            placeholder="Trip Name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="text"
+            name="location"
+            placeholder="Location"
+            value={formData.location}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="number"
+            name="price"
+            placeholder="Price"
+            value={formData.price}
+            onChange={handleChange}
+            min="0"
+            step="0.01"
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Start Date & Time</label>
+          <input
+            type="datetime-local"
+            name="startDate"
+            value={formData.startDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>End Date & Time</label>
+          <input
+            type="datetime-local"
+            name="endDate"
+            value={formData.endDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <textarea
+            name="description"
+            placeholder="Description"
+            value={formData.description}
+            onChange={handleChange}
+            required
+            rows="3"
+          />
+        </div>
+
+        <div className="form-group">
+          <input
+            type="number"
+            name="capacity"
+            placeholder="Capacity"
+            value={formData.capacity}
+            onChange={handleChange}
+            min="1"
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Registration Deadline</label>
+          <input
+            type="datetime-local"
+            name="registrationDeadline"
+            value={formData.registrationDeadline}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="form-actions">
+          <button type="submit" disabled={loading}>
+            {loading ? 'Updating...' : 'Update Trip'}
+          </button>
+          <button type="button" onClick={onCancel} className="cancel-btn">
+            Cancel
+          </button>
+        </div>
+
+        {message && (
+          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+            {message}
+          </div>
+        )}
+      </form>
+    </div>
+  );
+};
+
+// Main Dashboard Component
 const EventOfficeDashboard = () => {
   const userData = JSON.parse(localStorage.getItem('userData') || '{}');
   const [activeView, setActiveView] = useState('dashboard');
   const [bazaars, setBazaars] = useState([]);
   const [trips, setTrips] = useState([]);
-  const [editingBazaar, setEditingBazaar] = useState(null);
-const [editingTrip, setEditingTrip] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [editingBazaar, setEditingBazaar] = useState(null);
+  const [editingTrip, setEditingTrip] = useState(null);
 
   useEffect(() => {
     if (activeView === 'bazaars' || activeView === 'dashboard') {
@@ -23,16 +633,16 @@ const [editingTrip, setEditingTrip] = useState(null);
   }, [activeView]);
 
   const loadBazaars = async () => {
-  try {
-    setLoading(true);
-    const response = await eventAPI.getBazaars();
-    setBazaars(response.bazaars || []);
-  } catch (error) {
-    console.error('Error loading bazaars:', error);
-  } finally {
-    setLoading(false);
-  }
-};
+    try {
+      setLoading(true);
+      const response = await eventAPI.getBazaars();
+      setBazaars(response.bazaars || []);
+    } catch (error) {
+      console.error('Error loading bazaars:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const loadTrips = async () => {
     try {
@@ -74,10 +684,50 @@ const [editingTrip, setEditingTrip] = useState(null);
           />
         );
       
+      case 'edit-bazaar':
+        return (
+          <EditBazaarForm 
+            bazaar={editingBazaar}
+            onSuccess={() => {
+              setEditingBazaar(null);
+              setActiveView('bazaars');
+              loadBazaars();
+            }}
+            onCancel={() => {
+              setEditingBazaar(null);
+              setActiveView('bazaars');
+            }}
+          />
+        );
+
+      case 'edit-trip':
+        return (
+          <EditTripForm 
+            trip={editingTrip}
+            onSuccess={() => {
+              setEditingTrip(null);
+              setActiveView('trips');
+              loadTrips();
+            }}
+            onCancel={() => {
+              setEditingTrip(null);
+              setActiveView('trips');
+            }}
+          />
+        );
+      
       case 'bazaars':
         return (
           <div className="content-section">
-            <h3>My Bazaars</h3>
+            <div className="section-header">
+              <h3>My Bazaars</h3>
+              <button 
+                onClick={() => setActiveView('create-bazaar')}
+                className="action-btn primary"
+              >
+                Create New Bazaar
+              </button>
+            </div>
             {loading ? (
               <p>Loading bazaars...</p>
             ) : bazaars.length === 0 ? (
@@ -93,11 +743,14 @@ const [editingTrip, setEditingTrip] = useState(null);
                     <p><strong>Registration Deadline:</strong> {formatDate(bazaar.registrationDeadline)}</p>
                     <p><strong>Status:</strong> {bazaar.status}</p>
                     <button 
-                      onClick={() => {/* Will implement edit later */}}
+                      onClick={() => {
+                        setEditingBazaar(bazaar);
+                        setActiveView('edit-bazaar');
+                      }}
                       disabled={new Date(bazaar.startDate) <= new Date()}
                       className="edit-btn"
                     >
-                      Edit
+                      {new Date(bazaar.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
                     </button>
                   </div>
                 ))}
@@ -109,7 +762,15 @@ const [editingTrip, setEditingTrip] = useState(null);
       case 'trips':
         return (
           <div className="content-section">
-            <h3>My Trips</h3>
+            <div className="section-header">
+              <h3>My Trips</h3>
+              <button 
+                onClick={() => setActiveView('create-trip')}
+                className="action-btn primary"
+              >
+                Create New Trip
+              </button>
+            </div>
             {loading ? (
               <p>Loading trips...</p>
             ) : trips.length === 0 ? (
@@ -127,11 +788,14 @@ const [editingTrip, setEditingTrip] = useState(null);
                     <p><strong>Registration Deadline:</strong> {formatDate(trip.registrationDeadline)}</p>
                     <p><strong>Status:</strong> {trip.status}</p>
                     <button 
-                      onClick={() => {/* Will implement edit later */}}
+                      onClick={() => {
+                        setEditingTrip(trip);
+                        setActiveView('edit-trip');
+                      }}
                       disabled={new Date(trip.startDate) <= new Date()}
                       className="edit-btn"
                     >
-                      Edit
+                      {new Date(trip.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
                     </button>
                   </div>
                 ))}
@@ -139,6 +803,14 @@ const [editingTrip, setEditingTrip] = useState(null);
             )}
           </div>
         );
+
+      // NEW: Workshop Approval Tab
+      case 'workshops':
+        return <WorkshopApprovalDashboard />;
+
+      // NEW: Conference Management Tab
+      case 'conferences':
+        return <ConferenceManagement />;
       
       default:
         return (
@@ -154,6 +826,20 @@ const [editingTrip, setEditingTrip] = useState(null);
                 <h3>Trips</h3>
                 <p className="stat-number">{trips.length}</p>
                 <button onClick={() => setActiveView('trips')}>View All</button>
+              </div>
+
+              {/* NEW: Workshop Stats */}
+              <div className="stat-card">
+                <h3>Workshops</h3>
+                <p className="stat-number">Pending Review</p>
+                <button onClick={() => setActiveView('workshops')}>Manage</button>
+              </div>
+
+              {/* NEW: Conference Stats */}
+              <div className="stat-card">
+                <h3>Conferences</h3>
+                <p className="stat-number">Manage</p>
+                <button onClick={() => setActiveView('conferences')}>View All</button>
               </div>
             </div>
             
@@ -172,6 +858,18 @@ const [editingTrip, setEditingTrip] = useState(null);
                 >
                   Create New Trip
                 </button>
+                <button 
+                  onClick={() => setActiveView('conferences')}
+                  className="action-btn primary"
+                >
+                  Manage Conferences
+                </button>
+                <button 
+                  onClick={() => setActiveView('workshops')}
+                  className="action-btn primary"
+                >
+                  Review Workshops
+                </button>
               </div>
             </div>
             
@@ -183,6 +881,7 @@ const [editingTrip, setEditingTrip] = useState(null);
                   <small>{formatDate(bazaar.startDate)}</small>
                 </div>
               ))}
+              {bazaars.length === 0 && <p>No bazaars yet</p>}
               
               <h3>Recent Trips</h3>
               {trips.slice(0, 3).map(trip => (
@@ -191,6 +890,29 @@ const [editingTrip, setEditingTrip] = useState(null);
                   <small>{formatDate(trip.startDate)}</small>
                 </div>
               ))}
+              {trips.length === 0 && <p>No trips yet</p>}
+            </div>
+
+            {/* NEW: Requirements Status */}
+            <div className="requirements-status">
+              <h3>✅ Implemented Requirements</h3>
+              <div className="requirements-grid">
+                <div className="requirement-item">
+                  <strong>Req 40:</strong> Events Office can accept and publish workshops
+                </div>
+                <div className="requirement-item">
+                  <strong>Req 41:</strong> Events Office can reject workshops
+                </div>
+                <div className="requirement-item">
+                  <strong>Req 42:</strong> Events Office can request workshop edits
+                </div>
+                <div className="requirement-item">
+                  <strong>Req 45:</strong> Events Office can create conferences
+                </div>
+                <div className="requirement-item">
+                  <strong>Req 46:</strong> Events Office can edit conference details
+                </div>
+              </div>
             </div>
           </div>
         );
@@ -225,6 +947,19 @@ const [editingTrip, setEditingTrip] = useState(null);
           className={activeView === 'trips' ? 'active' : ''}
         >
           Trips
+        </button>
+        {/* NEW NAVIGATION ITEMS */}
+        <button 
+          onClick={() => setActiveView('workshops')}
+          className={activeView === 'workshops' ? 'active' : ''}
+        >
+          📋 Workshop Approval
+        </button>
+        <button 
+          onClick={() => setActiveView('conferences')}
+          className={activeView === 'conferences' ? 'active' : ''}
+        >
+          🎪 Conference Management
         </button>
       </nav>
 

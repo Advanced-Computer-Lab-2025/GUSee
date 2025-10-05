@@ -2,18 +2,20 @@ const express = require('express');
 const router = express.Router();
 const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
+const Workshop = require('../models/Workshop');
+const Conference = require('../models/Conference');
+const { verifyEventOffice } = require('../controllers/eventController');
 
-// Test route to check if body parsing works
-router.post('/test-body', (req, res) => {
-  console.log('Request body:', req.body);
-  console.log('Request headers:', req.headers);
-  res.json({ 
-    message: 'Body test successful',
-    receivedBody: req.body 
-  });
+// Apply Event Office middleware to all routes
+router.use(verifyEventOffice);
+
+// Test route
+router.get('/test', (req, res) => {
+  res.json({ message: 'Event routes are working!' });
 });
 
-// Bazaar routes
+// ==================== BAZAAR ROUTES ====================
+
 router.get('/bazaars', async (req, res) => {
   try {
     console.log('📋 Fetching all bazaars...');
@@ -32,22 +34,12 @@ router.get('/bazaars', async (req, res) => {
 
 router.post('/bazaars/create', async (req, res) => {
   try {
-    console.log('📦 Request body:', req.body);
-    console.log('📦 Request headers:', req.headers);
+    console.log('📦 Creating bazaar with data:', req.body);
     
-    // Check if body exists
-    if (!req.body) {
-      return res.status(400).json({ error: 'Request body is missing' });
-    }
-
     const { name, startDate, endDate, location, description, registrationDeadline } = req.body;
 
-    // Check if all required fields are present
     if (!name || !startDate || !endDate || !location || !description || !registrationDeadline) {
-      return res.status(400).json({ 
-        error: 'All fields are required',
-        received: { name, startDate, endDate, location, description, registrationDeadline }
-      });
+      return res.status(400).json({ error: 'All fields are required' });
     }
 
     const bazaar = new Bazaar({
@@ -57,11 +49,11 @@ router.post('/bazaars/create', async (req, res) => {
       location,
       description,
       registrationDeadline: new Date(registrationDeadline),
-      createdBy: 'event-office-placeholder'
+      createdBy: req.user._id
     });
 
     await bazaar.save();
-    console.log('✅ Bazaar saved successfully:', bazaar);
+    console.log('✅ Bazaar saved successfully');
 
     res.json({
       message: 'Bazaar created successfully',
@@ -73,7 +65,45 @@ router.post('/bazaars/create', async (req, res) => {
   }
 });
 
-// Trip routes
+router.put('/bazaars/:id', async (req, res) => {
+  try {
+    const bazaarId = req.params.id;
+    console.log('✏️ Editing bazaar with ID:', bazaarId);
+    console.log('📦 Edit data:', req.body);
+    
+    const { name, startDate, endDate, location, description, registrationDeadline } = req.body;
+
+    const bazaar = await Bazaar.findById(bazaarId);
+    if (!bazaar) {
+      return res.status(404).json({ error: 'Bazaar not found' });
+    }
+
+    if (new Date(bazaar.startDate) <= new Date()) {
+      return res.status(400).json({ error: 'Cannot edit bazaar that has already started' });
+    }
+
+    if (name) bazaar.name = name;
+    if (startDate) bazaar.startDate = new Date(startDate);
+    if (endDate) bazaar.endDate = new Date(endDate);
+    if (location) bazaar.location = location;
+    if (description) bazaar.description = description;
+    if (registrationDeadline) bazaar.registrationDeadline = new Date(registrationDeadline);
+
+    await bazaar.save();
+    console.log('✅ Bazaar updated successfully');
+
+    res.json({
+      message: 'Bazaar updated successfully',
+      bazaar
+    });
+  } catch (error) {
+    console.error('❌ Error updating bazaar:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ==================== TRIP ROUTES ====================
+
 router.get('/trips', async (req, res) => {
   try {
     console.log('📋 Fetching all trips...');
@@ -92,19 +122,12 @@ router.get('/trips', async (req, res) => {
 
 router.post('/trips/create', async (req, res) => {
   try {
-    console.log('📦 Creating trip with body:', req.body);
+    console.log('📦 Creating trip with data:', req.body);
     
-    if (!req.body) {
-      return res.status(400).json({ error: 'Request body is missing' });
-    }
-
     const { name, location, price, startDate, endDate, description, capacity, registrationDeadline } = req.body;
 
     if (!name || !location || !price || !startDate || !endDate || !description || !capacity || !registrationDeadline) {
-      return res.status(400).json({ 
-        error: 'All fields are required',
-        received: req.body 
-      });
+      return res.status(400).json({ error: 'All fields are required' });
     }
 
     const trip = new Trip({
@@ -116,7 +139,7 @@ router.post('/trips/create', async (req, res) => {
       description,
       capacity: parseInt(capacity),
       registrationDeadline: new Date(registrationDeadline),
-      createdBy: 'event-office-placeholder'
+      createdBy: req.user._id
     });
 
     await trip.save();
@@ -128,6 +151,345 @@ router.post('/trips/create', async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Error creating trip:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/trips/:id', async (req, res) => {
+  try {
+    const tripId = req.params.id;
+    console.log('✏️ Editing trip with ID:', tripId);
+    console.log('📦 Edit data:', req.body);
+    
+    const { name, location, price, startDate, endDate, description, capacity, registrationDeadline } = req.body;
+
+    const trip = await Trip.findById(tripId);
+    if (!trip) {
+      return res.status(404).json({ error: 'Trip not found' });
+    }
+
+    if (new Date(trip.startDate) <= new Date()) {
+      return res.status(400).json({ error: 'Cannot edit trip that has already started' });
+    }
+
+    if (name) trip.name = name;
+    if (location) trip.location = location;
+    if (price) trip.price = parseFloat(price);
+    if (startDate) trip.startDate = new Date(startDate);
+    if (endDate) trip.endDate = new Date(endDate);
+    if (description) trip.description = description;
+    if (capacity) trip.capacity = parseInt(capacity);
+    if (registrationDeadline) trip.registrationDeadline = new Date(registrationDeadline);
+
+    await trip.save();
+    console.log('✅ Trip updated successfully');
+
+    res.json({
+      message: 'Trip updated successfully',
+      trip
+    });
+  } catch (error) {
+    console.error('❌ Error updating trip:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ==================== WORKSHOP MANAGEMENT ROUTES ====================
+
+router.get('/workshops', async (req, res) => {
+  try {
+    console.log('📋 Fetching all workshops...');
+    const workshops = await Workshop.find().sort({ createdAt: -1 });
+    console.log(`✅ Found ${workshops.length} workshops`);
+    
+    res.json({ 
+      message: 'Workshops fetched successfully',
+      workshops 
+    });
+  } catch (error) {
+    console.error('❌ Error fetching workshops:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/workshops/pending', async (req, res) => {
+  try {
+    console.log('📋 Fetching pending workshops...');
+    
+    const workshops = await Workshop.find({ 
+      status: { $in: ['pending', 'needs_revision'] } 
+    })
+    .populate('createdBy', 'name email')
+    .sort({ createdAt: -1 });
+
+    console.log(`✅ Found ${workshops.length} pending workshops`);
+    
+    res.json({ 
+      message: 'Pending workshops fetched successfully',
+      workshops 
+    });
+  } catch (error) {
+    console.error('❌ Error fetching pending workshops:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/workshops/status/:status', async (req, res) => {
+  try {
+    const { status } = req.params;
+    console.log(`📋 Fetching ${status} workshops...`);
+    
+    const workshops = await Workshop.find({ status }).sort({ createdAt: -1 });
+    
+    res.json({ 
+      message: `${status} workshops fetched successfully`,
+      workshops 
+    });
+  } catch (error) {
+    console.error('❌ Error fetching workshops by status:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/workshops/:id/accept', async (req, res) => {
+  try {
+    const workshopId = req.params.id;
+    console.log('✅ Accepting workshop with ID:', workshopId);
+    
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ error: 'Workshop not found' });
+    }
+
+    workshop.status = 'approved';
+    workshop.approvedBy = req.user._id;
+    workshop.isPublished = true;
+    workshop.approvedAt = Date.now();
+    workshop.rejectionReason = undefined;
+    workshop.revisionNotes = undefined;
+    await workshop.save();
+    
+    console.log('✅ Workshop accepted and published');
+
+    res.json({
+      message: 'Workshop accepted and published successfully',
+      workshop
+    });
+  } catch (error) {
+    console.error('❌ Error accepting workshop:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/workshops/:id/reject', async (req, res) => {
+  try {
+    const workshopId = req.params.id;
+    const { rejectionReason } = req.body;
+    console.log('❌ Rejecting workshop with ID:', workshopId);
+    
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ error: 'Workshop not found' });
+    }
+
+    if (!rejectionReason) {
+      return res.status(400).json({ error: 'Rejection reason is required' });
+    }
+
+    workshop.status = 'rejected';
+    workshop.rejectionReason = rejectionReason;
+    workshop.approvedBy = req.user._id;
+    workshop.isPublished = false;
+    await workshop.save();
+    
+    console.log('✅ Workshop rejected');
+
+    res.json({
+      message: 'Workshop rejected successfully',
+      workshop
+    });
+  } catch (error) {
+    console.error('❌ Error rejecting workshop:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/workshops/:id/request-edits', async (req, res) => {
+  try {
+    const workshopId = req.params.id;
+    const { revisionNotes } = req.body;
+    console.log('✏️ Requesting edits for workshop with ID:', workshopId);
+    
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ error: 'Workshop not found' });
+    }
+
+    if (!revisionNotes) {
+      return res.status(400).json({ error: 'Revision notes are required' });
+    }
+
+    workshop.status = 'needs_revision';
+    workshop.revisionNotes = revisionNotes;
+    workshop.approvedBy = req.user._id;
+    workshop.isPublished = false;
+    await workshop.save();
+    
+    console.log('✅ Edit request sent to professor');
+
+    res.json({
+      message: 'Edit request sent successfully',
+      workshop
+    });
+  } catch (error) {
+    console.error('❌ Error requesting edits:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ==================== CONFERENCE MANAGEMENT ROUTES ====================
+
+router.get('/conferences', async (req, res) => {
+  try {
+    console.log('📋 Fetching all conferences...');
+    const conferences = await Conference.find().sort({ createdAt: -1 });
+    console.log(`✅ Found ${conferences.length} conferences`);
+    
+    res.json({ 
+      message: 'Conferences fetched successfully',
+      conferences 
+    });
+  } catch (error) {
+    console.error('❌ Error fetching conferences:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// TEST ROUTE FOR DEBUGGING
+router.post('/conferences/test', async (req, res) => {
+  try {
+    console.log('🧪 Test conference creation - Body:', req.body);
+    console.log('🧪 Test conference creation - Headers:', req.headers);
+    console.log('🧪 Test conference creation - User:', req.user);
+    
+    // Test with hardcoded data first
+    const testConference = new Conference({
+      name: "Test Conference",
+      startDate: new Date('2024-12-15'),
+      endDate: new Date('2024-12-16'),
+      description: "Test description",
+      agenda: "Test agenda",
+      requiredBudget: 5000,
+      fundingSource: "GUC",
+      location: "GUC Cairo",
+      createdBy: req.user._id,
+      status: "published",
+      isPublic: true
+    });
+
+    await testConference.save();
+    
+    console.log('✅ Test conference created successfully');
+    
+    res.json({
+      message: 'Test conference created successfully!',
+      conference: testConference
+    });
+  } catch (error) {
+    console.error('❌ Test conference error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/conferences/create', async (req, res) => {
+  try {
+    console.log('📦 Creating conference with data:', req.body);
+    console.log('👤 User creating conference:', req.user);
+    
+    const { 
+      name, startDate, endDate, description, agenda, 
+      websiteLink, requiredBudget, fundingSource, extraResources,
+      location, capacity, registrationDeadline
+    } = req.body;
+
+    // Validate required fields
+    if (!name || !startDate || !endDate || !description || !agenda || !requiredBudget || !fundingSource) {
+      return res.status(400).json({ error: 'All required fields must be provided' });
+    }
+
+    console.log('✅ All required fields present');
+
+    const conference = new Conference({
+      name,
+      startDate: new Date(startDate),
+      endDate: new Date(endDate),
+      description,
+      agenda,
+      websiteLink: websiteLink || '',
+      requiredBudget: parseFloat(requiredBudget),
+      fundingSource,
+      extraResources: extraResources || '',
+      location: location || 'GUC Cairo',
+      createdBy: req.user._id,
+      capacity: capacity ? parseInt(capacity) : undefined,
+      registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : undefined,
+      status: 'published',
+      isPublic: true
+    });
+
+    console.log('📝 Conference object created:', conference);
+
+    await conference.save();
+    console.log('✅ Conference saved successfully');
+
+    const populatedConference = await Conference.findById(conference._id)
+      .populate('createdBy', 'name email');
+
+    res.json({
+      message: 'Conference created successfully',
+      conference: populatedConference
+    });
+  } catch (error) {
+    console.error('❌ Error creating conference:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/conferences/:id', async (req, res) => {
+  try {
+    const conferenceId = req.params.id;
+    console.log('✏️ Editing conference with ID:', conferenceId);
+    console.log('📦 Edit data:', req.body);
+    
+    const { 
+      name, startDate, endDate, description, agenda, 
+      websiteLink, requiredBudget, fundingSource, extraResources 
+    } = req.body;
+
+    const conference = await Conference.findById(conferenceId);
+    if (!conference) {
+      return res.status(404).json({ error: 'Conference not found' });
+    }
+
+    if (name) conference.name = name;
+    if (startDate) conference.startDate = new Date(startDate);
+    if (endDate) conference.endDate = new Date(endDate);
+    if (description) conference.description = description;
+    if (agenda) conference.agenda = agenda;
+    if (websiteLink !== undefined) conference.websiteLink = websiteLink;
+    if (requiredBudget) conference.requiredBudget = parseFloat(requiredBudget);
+    if (fundingSource) conference.fundingSource = fundingSource;
+    if (extraResources !== undefined) conference.extraResources = extraResources;
+
+    await conference.save();
+    console.log('✅ Conference updated successfully');
+
+    res.json({
+      message: 'Conference updated successfully',
+      conference
+    });
+  } catch (error) {
+    console.error('❌ Error updating conference:', error);
     res.status(500).json({ error: error.message });
   }
 });

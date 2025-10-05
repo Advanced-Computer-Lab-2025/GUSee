@@ -1,0 +1,417 @@
+import React, { useState, useEffect } from 'react';
+import { eventAPI } from '../services/api';
+
+const ConferenceManagement = () => {
+  const [conferences, setConferences] = useState([]);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingConference, setEditingConference] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+
+  // Fetch all conferences
+  const fetchConferences = async () => {
+    try {
+      setLoading(true);
+      const response = await eventAPI.getConferences();
+      setConferences(response.conferences || []);
+      setMessage('');
+    } catch (error) {
+      console.error('Error fetching conferences:', error);
+      setMessage('Error loading conferences: ' + error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchConferences();
+  }, []);
+
+  // Create conference (Req 45)
+  const createConference = async (conferenceData) => {
+    try {
+      console.log('📦 Sending conference data:', conferenceData);
+      const result = await eventAPI.createConference(conferenceData);
+      console.log('✅ Conference creation response:', result);
+      setMessage('Conference created successfully!');
+      setShowCreateForm(false);
+      fetchConferences();
+    } catch (error) {
+      console.error('❌ Error creating conference:', error);
+      setMessage(`Error creating conference: ${error.message}`);
+    }
+  };
+
+  // Edit conference (Req 46)
+  const editConference = async (conferenceId, updates) => {
+    try {
+      await eventAPI.editConference(conferenceId, updates);
+      setMessage('Conference updated successfully!');
+      setEditingConference(null);
+      fetchConferences();
+    } catch (error) {
+      console.error('Error updating conference:', error);
+      setMessage('Error updating conference: ' + error.message);
+    }
+  };
+
+  // Test functions for debugging
+  const testBackendConnection = async () => {
+    try {
+      console.log('🧪 Testing backend connection...');
+      
+      // Test simple GET first
+      const testResponse = await eventAPI.getConferences();
+      console.log('✅ Backend connection test - GET works:', testResponse);
+      
+      // Test conference creation with minimal data
+      const minimalData = {
+        name: "Minimal Test Conference",
+        startDate: new Date('2024-12-20').toISOString(),
+        endDate: new Date('2024-12-21').toISOString(),
+        description: "Minimal test",
+        agenda: "Test agenda",
+        requiredBudget: 1000,
+        fundingSource: "GUC"
+      };
+      
+      console.log('🧪 Testing with minimal data:', minimalData);
+      const result = await eventAPI.createConference(minimalData);
+      console.log('✅ Minimal test successful:', result);
+      setMessage('Minimal test conference created successfully!');
+      fetchConferences();
+      
+    } catch (error) {
+      console.error('❌ Backend test failed:', error);
+      setMessage(`Backend test failed: ${error.message}`);
+    }
+  };
+
+  const testConferenceAPI = async () => {
+    try {
+      console.log('🧪 Testing conference API endpoint...');
+      const result = await eventAPI.testConference();
+      console.log('✅ Conference API test successful:', result);
+      setMessage('Conference API test successful!');
+      fetchConferences();
+    } catch (error) {
+      console.error('❌ Conference API test failed:', error);
+      setMessage(`Conference API test failed: ${error.message}`);
+    }
+  };
+
+  if (loading) {
+    return <div className="loading">Loading conferences...</div>;
+  }
+
+  return (
+    <div className="conference-management">
+      <h2>🎪 Conference Management</h2>
+      <p>Create and manage university conferences</p>
+      
+      {message && (
+        <div className={`message ${message.includes('Error') || message.includes('failed') ? 'error' : 'success'}`}>
+          {message}
+        </div>
+      )}
+
+      <div className="conference-actions">
+        <button 
+          className="btn-primary"
+          onClick={() => setShowCreateForm(true)}
+        >
+          ➕ Create New Conference
+        </button>
+        <button 
+          onClick={testBackendConnection}
+          style={{background: 'purple', marginLeft: '10px'}}
+        >
+          🔧 Test Backend
+        </button>
+        <button 
+          onClick={testConferenceAPI}
+          style={{background: 'orange', marginLeft: '10px'}}
+        >
+          🐛 Test Conference API
+        </button>
+      </div>
+
+      {/* Create Conference Form (Req 45) */}
+      {showCreateForm && (
+        <ConferenceForm
+          onSubmit={createConference}
+          onCancel={() => setShowCreateForm(false)}
+        />
+      )}
+
+      {/* Edit Conference Form (Req 46) */}
+      {editingConference && (
+        <ConferenceForm
+          conference={editingConference}
+          onSubmit={(data) => editConference(editingConference._id, data)}
+          onCancel={() => setEditingConference(null)}
+          isEditing={true}
+        />
+      )}
+
+      <div className="conferences-list">
+        <h3>All Conferences ({conferences.length})</h3>
+        
+        {conferences.length === 0 ? (
+          <p>No conferences created yet</p>
+        ) : (
+          conferences.map((conference) => (
+            <ConferenceCard 
+              key={conference._id}
+              conference={conference}
+              onEdit={() => setEditingConference(conference)}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Conference Form Component (Used for both create and edit)
+const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) => {
+  const [formData, setFormData] = useState({
+    name: conference?.name || '',
+    startDate: conference?.startDate ? new Date(conference.startDate).toISOString().split('T')[0] : '',
+    endDate: conference?.endDate ? new Date(conference.endDate).toISOString().split('T')[0] : '',
+    description: conference?.description || '',
+    agenda: conference?.agenda || '',
+    websiteLink: conference?.websiteLink || '',
+    requiredBudget: conference?.requiredBudget || '',
+    fundingSource: conference?.fundingSource || 'GUC',
+    extraResources: conference?.extraResources || '',
+    location: conference?.location || 'GUC Cairo',
+    capacity: conference?.capacity || '',
+    registrationDeadline: conference?.registrationDeadline ? new Date(conference.registrationDeadline).toISOString().split('T')[0] : ''
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    
+    // Format dates properly for the backend
+    const formattedData = {
+      ...formData,
+      startDate: new Date(formData.startDate).toISOString(),
+      endDate: new Date(formData.endDate).toISOString(),
+      registrationDeadline: formData.registrationDeadline 
+        ? new Date(formData.registrationDeadline).toISOString()
+        : undefined,
+      capacity: formData.capacity ? parseInt(formData.capacity) : undefined,
+      requiredBudget: parseFloat(formData.requiredBudget)
+    };
+    
+    console.log('📦 Formatted conference data:', formattedData);
+    onSubmit(formattedData);
+  };
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  return (
+    <div className="conference-form-overlay">
+      <div className="conference-form">
+        <h3>{isEditing ? 'Edit Conference' : 'Create New Conference'}</h3>
+        
+        <form onSubmit={handleSubmit}>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Conference Name *</label>
+              <input
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Start Date *</label>
+              <input
+                type="date"
+                name="startDate"
+                value={formData.startDate}
+                onChange={handleChange}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label>End Date *</label>
+              <input
+                type="date"
+                name="endDate"
+                value={formData.endDate}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Description *</label>
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              required
+              rows="3"
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Agenda *</label>
+            <textarea
+              name="agenda"
+              value={formData.agenda}
+              onChange={handleChange}
+              required
+              rows="3"
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Required Budget *</label>
+              <input
+                type="number"
+                name="requiredBudget"
+                value={formData.requiredBudget}
+                onChange={handleChange}
+                required
+                min="0"
+                step="0.01"
+              />
+            </div>
+            <div className="form-group">
+              <label>Funding Source *</label>
+              <select
+                name="fundingSource"
+                value={formData.fundingSource}
+                onChange={handleChange}
+                required
+              >
+                <option value="GUC">GUC</option>
+                <option value="external">External</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Website Link</label>
+              <input
+                type="url"
+                name="websiteLink"
+                value={formData.websiteLink}
+                onChange={handleChange}
+                placeholder="https://example.com"
+              />
+            </div>
+            <div className="form-group">
+              <label>Location</label>
+              <select
+                name="location"
+                value={formData.location}
+                onChange={handleChange}
+              >
+                <option value="GUC Cairo">GUC Cairo</option>
+                <option value="GUC Berlin">GUC Berlin</option>
+                <option value="Online">Online</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Extra Resources</label>
+            <textarea
+              name="extraResources"
+              value={formData.extraResources}
+              onChange={handleChange}
+              rows="2"
+              placeholder="Any additional resources or requirements..."
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Capacity</label>
+              <input
+                type="number"
+                name="capacity"
+                value={formData.capacity}
+                onChange={handleChange}
+                min="1"
+              />
+            </div>
+            <div className="form-group">
+              <label>Registration Deadline</label>
+              <input
+                type="date"
+                name="registrationDeadline"
+                value={formData.registrationDeadline}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button type="submit" className="btn-primary">
+              {isEditing ? 'Update Conference' : 'Create Conference'}
+            </button>
+            <button type="button" onClick={onCancel} className="btn-secondary">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Conference Card Component
+const ConferenceCard = ({ conference, onEdit }) => {
+  return (
+    <div className="conference-card">
+      <div className="conference-header">
+        <h4>{conference.name}</h4>
+        <span className={`status-badge ${conference.status}`}>
+          {conference.status}
+        </span>
+      </div>
+      
+      <div className="conference-details">
+        <p><strong>Dates:</strong> {new Date(conference.startDate).toLocaleDateString()} - {new Date(conference.endDate).toLocaleDateString()}</p>
+        <p><strong>Location:</strong> {conference.location}</p>
+        <p><strong>Budget:</strong> ${conference.requiredBudget} ({conference.fundingSource})</p>
+        {conference.capacity && <p><strong>Capacity:</strong> {conference.capacity}</p>}
+        <p><strong>Description:</strong> {conference.description}</p>
+        {conference.websiteLink && (
+          <p><strong>Website:</strong> <a href={conference.websiteLink} target="_blank" rel="noopener noreferrer">{conference.websiteLink}</a></p>
+        )}
+      </div>
+
+      <div className="conference-actions">
+        <button 
+          className="btn-edit"
+          onClick={onEdit}
+        >
+          ✏️ Edit
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default ConferenceManagement;

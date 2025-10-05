@@ -1,21 +1,33 @@
 const API_BASE = 'http://localhost:4000/api';
 
-// Helper function to handle responses
+// Enhanced helper function to handle responses
 const handleResponse = async (response) => {
+  console.log('🔧 Response status:', response.status);
+  
   const contentType = response.headers.get('content-type');
   
   if (!contentType || !contentType.includes('application/json')) {
     const text = await response.text();
-    console.error('Non-JSON response:', text.substring(0, 200));
+    console.error('❌ Non-JSON response:', text.substring(0, 200));
     throw new Error(`Server returned non-JSON response: ${response.status} ${response.statusText}`);
   }
   
   if (!response.ok) {
     const error = await response.json();
+    console.error('❌ API Error:', error);
     throw new Error(error.message || `HTTP error! status: ${response.status}`);
   }
   
-  return response.json();
+  const result = await response.json();
+  console.log('✅ API Success:', result);
+  return result;
+};
+
+// Get session ID - with fallback for testing
+const getSessionId = () => {
+  const sessionId = localStorage.getItem('sessionId');
+  console.log('🔑 Session ID:', sessionId || 'No session ID found');
+  return sessionId;
 };
 
 export const authAPI = {
@@ -42,101 +54,435 @@ export const authAPI = {
     
     return handleResponse(response);
   },
-
-  logout: async (sessionId) => {
-    const response = await fetch(`${API_BASE}/auth/logout`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ sessionId }),
-    });
-    
-    return handleResponse(response);
-  }
 };
 
-// Event-related API functions (TEMPORARY - using placeholder routes)
+// Event-related API functions WITH session-id
 export const eventAPI = {
   // Bazaar operations
   createBazaar: async (bazaarData) => {
-    const sessionId = localStorage.getItem('sessionId');
-    console.log('Creating bazaar with:', { ...bazaarData, sessionId: '***' });
+    console.log('🔄 Creating bazaar:', bazaarData);
     
-    const response = await fetch(`${API_BASE}/events/bazaars/create`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ...bazaarData, sessionId }),
-    });
+    const sessionId = getSessionId();
     
-    return handleResponse(response);
+    try {
+      const response = await fetch(`${API_BASE}/events/bazaars/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session' // Fallback for testing
+        },
+        body: JSON.stringify(bazaarData),
+      });
+
+      console.log('🔧 Bazaar creation response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Bazaar creation failed:', errorText);
+        throw new Error(`Failed to create bazaar: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Bazaar created successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error creating bazaar:', error);
+      throw error;
+    }
   },
 
-  editBazaar: async (bazaarData) => {
-    const sessionId = localStorage.getItem('sessionId');
-    const response = await fetch(`${API_BASE}/events/bazaars/edit`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ...bazaarData, sessionId }),
-    });
+  editBazaar: async (bazaarId, bazaarData) => {
+    console.log('🔄 Editing bazaar:', bazaarId, bazaarData);
     
-    return handleResponse(response);
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(bazaarData),
+      });
+
+      console.log('🔧 Bazaar edit response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Bazaar edit failed:', errorText);
+        throw new Error(`Failed to edit bazaar: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Bazaar edited successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error editing bazaar:', error);
+      throw error;
+    }
   },
 
   getBazaars: async () => {
-    const sessionId = localStorage.getItem('sessionId');
-    const response = await fetch(`${API_BASE}/events/bazaars`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Session-ID': sessionId,
-      },
-    });
+    console.log('🔄 Fetching bazaars...');
     
-    return handleResponse(response);
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/bazaars`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      console.log('🔧 Bazaar fetch response status:', response.status);
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch bazaars: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Bazaars fetched successfully. Count:', result.bazaars?.length);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error fetching bazaars:', error);
+      throw error;
+    }
   },
 
   // Trip operations
   createTrip: async (tripData) => {
-    const sessionId = localStorage.getItem('sessionId');
-    const response = await fetch(`${API_BASE}/events/trips/create`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ...tripData, sessionId }),
-    });
+    console.log('🔄 Creating trip:', tripData);
     
-    return handleResponse(response);
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/trips/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(tripData),
+      });
+
+      console.log('🔧 Trip creation response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Trip creation failed:', errorText);
+        throw new Error(`Failed to create trip: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Trip created successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error creating trip:', error);
+      throw error;
+    }
   },
 
-  editTrip: async (tripData) => {
-    const sessionId = localStorage.getItem('sessionId');
-    const response = await fetch(`${API_BASE}/events/trips/edit`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ...tripData, sessionId }),
-    });
+  editTrip: async (tripId, tripData) => {
+    console.log('🔄 Editing trip:', tripId, tripData);
     
-    return handleResponse(response);
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/trips/${tripId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(tripData),
+      });
+
+      console.log('🔧 Trip edit response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Trip edit failed:', errorText);
+        throw new Error(`Failed to edit trip: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Trip edited successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error editing trip:', error);
+      throw error;
+    }
   },
 
   getTrips: async () => {
-    const sessionId = localStorage.getItem('sessionId');
-    const response = await fetch(`${API_BASE}/events/trips`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Session-ID': sessionId,
-      },
-    });
+    console.log('🔄 Fetching trips...');
     
-    return handleResponse(response);
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/trips`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      console.log('🔧 Trip fetch response status:', response.status);
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch trips: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Trips fetched successfully. Count:', result.trips?.length);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error fetching trips:', error);
+      throw error;
+    }
+  },
+
+  // Workshop operations
+  getWorkshops: async () => {
+    console.log('🔄 Fetching workshops...');
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching workshops:', error);
+      throw error;
+    }
+  },
+
+  getWorkshopsByStatus: async (status) => {
+    console.log('🔄 Fetching workshops by status:', status);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/status/${status}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching workshops by status:', error);
+      throw error;
+    }
+  },
+
+  // Get pending workshops for approval dashboard
+  getPendingWorkshops: async () => {
+    console.log('🔄 Fetching pending workshops...');
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/pending`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching pending workshops:', error);
+      throw error;
+    }
+  },
+
+  acceptWorkshop: async (workshopId) => {
+    console.log('🔄 Accepting workshop:', workshopId);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/accept`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error accepting workshop:', error);
+      throw error;
+    }
+  },
+
+  rejectWorkshop: async (workshopId, rejectionReason) => {
+    console.log('🔄 Rejecting workshop:', workshopId, rejectionReason);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/reject`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify({ rejectionReason }),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error rejecting workshop:', error);
+      throw error;
+    }
+  },
+
+  requestWorkshopEdits: async (workshopId, revisionNotes) => {
+    console.log('🔄 Requesting workshop edits:', workshopId, revisionNotes);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/request-edits`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify({ revisionNotes }),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error requesting workshop edits:', error);
+      throw error;
+    }
+  },
+
+  // Conference operations
+  getConferences: async () => {
+    console.log('🔄 Fetching conferences...');
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/conferences`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching conferences:', error);
+      throw error;
+    }
+  },
+
+  createConference: async (conferenceData) => {
+    console.log('🔄 Creating conference:', conferenceData);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/conferences/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(conferenceData),
+      });
+
+      console.log('🔧 Conference creation response status:', response.status);
+
+      if (!response.ok) {
+        let errorText;
+        try {
+          const errorData = await response.json();
+          errorText = JSON.stringify(errorData);
+        } catch (e) {
+          errorText = await response.text();
+        }
+        
+        console.error('❌ Conference creation failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorText
+        });
+        
+        throw new Error(`Conference creation failed: ${response.status} ${response.statusText}. Details: ${errorText}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Conference created successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error creating conference:', error);
+      throw error;
+    }
+  },
+
+  testConference: async () => {
+    console.log('🧪 Testing conference creation...');
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/conferences/test`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify({ test: true }),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error testing conference:', error);
+      throw error;
+    }
+  },
+
+  editConference: async (conferenceId, conferenceData) => {
+    console.log('🔄 Editing conference:', conferenceId, conferenceData);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(conferenceData),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error editing conference:', error);
+      throw error;
+    }
   },
 };
