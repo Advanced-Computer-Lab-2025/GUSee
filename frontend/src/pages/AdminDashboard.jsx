@@ -19,6 +19,10 @@ const AdminDashboard = () => {
   const [counts, setCounts] = useState({ bazaar: 0, trip: 0, conference: 0, workshop: 0 });
   const [lists, setLists] = useState({ bazaar: [], trip: [], conference: [], workshop: [] });
   const [source, setSource] = useState('');
+  const [tab, setTab] = useState('events');
+  const [users, setUsers] = useState([]);
+  const [usersSource, setUsersSource] = useState('');
+  const [userFilter, setUserFilter] = useState('');
 
   // Persist dummy deletions across refresh
   const LS_KEY = 'adminDummyDeleted';
@@ -78,6 +82,28 @@ const AdminDashboard = () => {
     };
     load();
   }, [headers]);
+
+  useEffect(() => {
+    if (tab !== 'users') return;
+    (async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const url = `${API_ROOT}/api/secure/events/admin-users${userFilter ? `?status=${encodeURIComponent(userFilter)}` : '?dummy=1'}`;
+        const res = await fetch(url, { headers, credentials: 'include' });
+        const txt = await res.text();
+        let json; try { json = JSON.parse(txt); } catch { /* ignore */ }
+        if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
+        setUsersSource(json?.source || '');
+        setUsers(Array.isArray(json?.results) ? json.results : []);
+      } catch (e) {
+        setError(e?.message || 'Failed to load users');
+        setUsers([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [tab, userFilter, headers]);
 
   const handleDelete = async (type, id) => {
     try {
@@ -142,6 +168,30 @@ const AdminDashboard = () => {
     }
   };
 
+  const blockUser = async (id) => {
+    try {
+      if (usersSource === 'dummy') {
+        setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'blocked' } : u));
+        return;
+      }
+      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/block`, { method: 'PUT', headers, credentials: 'include' });
+      if (!res.ok) throw new Error('Block failed');
+      setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'blocked' } : u));
+    } catch (e) { setError(e?.message || 'Block failed'); }
+  };
+
+  const unblockUser = async (id) => {
+    try {
+      if (usersSource === 'dummy') {
+        setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'active' } : u));
+        return;
+      }
+      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/unblock`, { method: 'PUT', headers, credentials: 'include' });
+      if (!res.ok) throw new Error('Unblock failed');
+      setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'active' } : u));
+    } catch (e) { setError(e?.message || 'Unblock failed'); }
+  };
+
   const renderList = (typeLabel, typeKey, arr) => (
     <div style={{ border: '1px solid #eee', borderRadius: 12, padding: 12 }}>
       <div style={{ fontWeight: 700, marginBottom: 8 }}>{typeLabel} ({arr?.length || 0})</div>
@@ -192,34 +242,84 @@ const AdminDashboard = () => {
         <LogoutButton />
       </div>
 
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button onClick={() => setTab('events')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='events'?'#111':'#fff', color: tab==='events'?'#fff':'#111' }}>Events</button>
+        <button onClick={() => setTab('users')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='users'?'#111':'#fff', color: tab==='users'?'#fff':'#111' }}>Users</button>
+      </div>
+
       {error && <div style={{ color: '#b00020' }}>{error}</div>}
       {loading && <div>Loading…</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px,1fr))', gap: 12 }}>
-        <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-          <div style={{ fontSize: 12, color: '#666' }}>Bazaars</div>
-          <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.bazaar ?? 0}</div>
-        </div>
-        <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-          <div style={{ fontSize: 12, color: '#666' }}>Trips</div>
-          <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.trip ?? 0}</div>
-        </div>
-        <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-          <div style={{ fontSize: 12, color: '#666' }}>Conferences</div>
-          <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.conference ?? 0}</div>
-        </div>
-        <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-          <div style={{ fontSize: 12, color: '#666' }}>Workshops</div>
-          <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.workshop ?? 0}</div>
-        </div>
-      </div>
+      {tab === 'events' && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px,1fr))', gap: 12 }}>
+            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
+              <div style={{ fontSize: 12, color: '#666' }}>Bazaars</div>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.bazaar ?? 0}</div>
+            </div>
+            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
+              <div style={{ fontSize: 12, color: '#666' }}>Trips</div>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.trip ?? 0}</div>
+            </div>
+            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
+              <div style={{ fontSize: 12, color: '#666' }}>Conferences</div>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.conference ?? 0}</div>
+            </div>
+            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
+              <div style={{ fontSize: 12, color: '#666' }}>Workshops</div>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.workshop ?? 0}</div>
+            </div>
+          </div>
 
-      <div style={{ display: 'grid', gap: 12 }}>
-        {renderList('Bazaars', 'bazaar', lists.bazaar)}
-        {renderList('Trips', 'trip', lists.trip)}
-        {renderList('Conferences', 'conference', lists.conference)}
-        {renderList('Workshops', 'workshop', lists.workshop)}
-      </div>
+          <div style={{ display: 'grid', gap: 12 }}>
+            {renderList('Bazaars', 'bazaar', lists.bazaar)}
+            {renderList('Trips', 'trip', lists.trip)}
+            {renderList('Conferences', 'conference', lists.conference)}
+            {renderList('Workshops', 'workshop', lists.workshop)}
+          </div>
+        </>
+      )}
+
+      {tab === 'users' && (
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ fontWeight: 700 }}>Users</div>
+            <select value={userFilter} onChange={(e) => setUserFilter(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1px solid #ddd' }}>
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="blocked">Blocked</option>
+            </select>
+          </div>
+
+          <div style={{ border: '1px solid #eee', borderRadius: 12, overflow: 'hidden' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr', gap: 0, background: '#fafafa', padding: '8px 12px', fontWeight: 700 }}>
+              <div>Name</div>
+              <div>Email</div>
+              <div>Role</div>
+              <div>Status</div>
+              <div>Actions</div>
+            </div>
+            {users.map(u => (
+              <div key={u._id} style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr', gap: 0, padding: '10px 12px', borderTop: '1px solid #f0f0f0', alignItems: 'center' }}>
+                <div>{u.firstName} {u.lastName}</div>
+                <div>{u.email}</div>
+                <div>{u.role}</div>
+                <div style={{ fontWeight: 700, color: u.status === 'blocked' ? '#b00020' : '#2d6' }}>{u.status}</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {u.status === 'blocked' ? (
+                    <button onClick={() => unblockUser(u._id)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #2d6', background: '#fff', color: '#2d6' }}>Unblock</button>
+                  ) : (
+                    <button onClick={() => blockUser(u._id)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #b00020', background: '#fff', color: '#b00020' }}>Block</button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {users.length === 0 && (
+              <div style={{ padding: 16, color: '#666' }}>No users found.</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

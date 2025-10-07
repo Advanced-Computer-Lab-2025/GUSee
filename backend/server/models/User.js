@@ -11,6 +11,11 @@ const userSchema = new mongoose.Schema({
     enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
     required: true
   },
+  status: {
+    type: String,
+    enum: ['active', 'blocked'],
+    default: 'active'
+  },
   idNumber: {
     type: String,
     required: function() {

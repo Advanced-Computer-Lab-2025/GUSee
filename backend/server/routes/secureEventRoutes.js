@@ -5,6 +5,7 @@ const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
+const User = require('../models/User');
 
 const router = express.Router();
 // Protect everything, but allow dummy admin reads without login
@@ -103,6 +104,63 @@ const dummy = {
     }
   ]
 };
+
+// ===== Admin Users APIs =====
+// List users (with optional status filter), allow dummy for quick preview
+router.get('/admin-users', async (req, res, next) => {
+  if (!isDummyRequest(req)) return requireAdmin(req, res, next);
+  return next();
+}, async (req, res) => {
+  try {
+    if (isDummyRequest(req)) {
+      const users = [
+        { _id: 'u1', firstName: 'System', lastName: 'Administrator', email: 'admin@guc.edu.eg', role: 'admin', status: 'active' },
+        { _id: 'u2', firstName: 'Event', lastName: 'Office', email: 'events@guc.edu.eg', role: 'event_office', status: 'active' },
+        { _id: 'u3', firstName: 'Alice', lastName: 'Student', email: 'alice@student.guc.edu.eg', role: 'student', status: 'active' },
+        { _id: 'u4', firstName: 'Bob', lastName: 'Professor', email: 'bob@guc.edu.eg', role: 'professor', status: 'blocked' }
+      ];
+      return res.json({ count: users.length, results: users, source: 'dummy' });
+    }
+    const { status } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+    const users = await User.find(filter).select('_id firstName lastName email role status createdAt').lean();
+    return res.json({ count: users.length, results: users, source: 'db' });
+  } catch (err) {
+    console.error('Admin list users error:', err);
+    return res.status(500).json({ message: 'Server error listing users' });
+  }
+});
+
+// Block user
+router.put('/admin-users/:id/block', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = await User.findById(id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    user.status = 'blocked';
+    await user.save();
+    return res.json({ message: 'User blocked', id });
+  } catch (err) {
+    console.error('Admin block user error:', err);
+    return res.status(500).json({ message: 'Server error blocking user' });
+  }
+});
+
+// Unblock user
+router.put('/admin-users/:id/unblock', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = await User.findById(id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    user.status = 'active';
+    await user.save();
+    return res.json({ message: 'User unblocked', id });
+  } catch (err) {
+    console.error('Admin unblock user error:', err);
+    return res.status(500).json({ message: 'Server error unblocking user' });
+  }
+});
 
 // Best-effort registration counter (no dedicated registrations model exists)
 function getRegistrationCount(doc) {
