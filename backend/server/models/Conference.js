@@ -48,9 +48,9 @@ const conferenceSchema = new mongoose.Schema({
     default: 'GUC Cairo'
   },
   createdBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+    type: String,  // CHANGED FROM ObjectId to String
+    required: true,
+    default: 'events-office-system'  // Added default like other models
   },
   status: {
     type: String,
@@ -83,7 +83,7 @@ conferenceSchema.pre('save', function(next) {
   next();
 });
 
-// Add index for better performance
+// Remove the populate references since we're using strings now
 conferenceSchema.index({ status: 1 });
 conferenceSchema.index({ startDate: 1 });
 conferenceSchema.index({ createdBy: 1 });

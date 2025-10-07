@@ -19,61 +19,97 @@ const ProfessorDashboard = () => {
     setView("list");
   };
 
+  const handleCreateSuccess = () => {
+    setView("list");
+  };
+
+  const handleEditSuccess = () => {
+    setSelectedWorkshop(null);
+    setView("list");
+  };
+
+  const getCurrentViewTitle = () => {
+    switch (view) {
+      case "create":
+        return "Create New Workshop";
+      case "edit":
+        return "Edit Workshop";
+      default:
+        return "My Workshops";
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="professor-dashboard">
       {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">🎓 Professor Dashboard</h1>
-          <p className="text-gray-600">
-            Welcome, {userData.firstName} {userData.lastName}!
-          </p>
+      <header className="dashboard-header">
+        <div className="header-info">
+          <h1>🎓 Professor Dashboard</h1>
+          <p>Welcome, {userData.firstName} {userData.lastName}!</p>
         </div>
         <LogoutButton />
-      </div>
+      </header>
 
-      {/* Navigation buttons */}
-      <div className="flex justify-center space-x-4 mb-6">
+      {/* Navigation Tabs */}
+      <nav className="dashboard-tabs">
         <button
           onClick={() => setView("list")}
-          className={`px-4 py-2 rounded-xl font-semibold ${
-            view === "list"
-              ? "bg-blue-600 text-white"
-              : "bg-white border border-blue-600 text-blue-600"
-          }`}
+          className={`tab-button ${view === "list" ? "active" : ""}`}
         >
-          My Workshops
+          📚 My Workshops
         </button>
 
         <button
           onClick={() => setView("create")}
-          className={`px-4 py-2 rounded-xl font-semibold ${
-            view === "create"
-              ? "bg-green-600 text-white"
-              : "bg-white border border-green-600 text-green-600"
-          }`}
+          className={`tab-button ${view === "create" ? "active" : ""}`}
         >
-          + Create New Workshop
+          ➕ Create New Workshop
         </button>
-      </div>
+
+        {view === "edit" && (
+          <button className="tab-button active">
+            ✏️ Edit Workshop
+          </button>
+        )}
+      </nav>
 
       {/* Content Area */}
-      <div className="bg-white shadow-lg rounded-2xl p-6 max-w-5xl mx-auto">
+      <div className="dashboard-content">
+        <div className="content-header">
+          <h2>{getCurrentViewTitle()}</h2>
+          {view !== "list" && (
+            <button
+              onClick={handleBackToList}
+              className="back-button"
+            >
+              ← Back to List
+            </button>
+          )}
+        </div>
+
+        {/* View Content */}
         {view === "list" && (
           <ProfessorWorkshopsList onEdit={handleEditClick} />
         )}
 
         {view === "create" && (
-          <CreateWorkshopForm onBack={handleBackToList} />
+          <CreateWorkshopForm 
+            onBack={handleBackToList}
+            onSuccess={handleCreateSuccess}
+          />
         )}
 
         {view === "edit" && selectedWorkshop && (
           <EditWorkshopForm
             workshop={selectedWorkshop}
             onBack={handleBackToList}
+            onSuccess={handleEditSuccess}
           />
         )}
       </div>
+
+      {/* Quick Stats Footer */}
+      
     </div>
   );
 };

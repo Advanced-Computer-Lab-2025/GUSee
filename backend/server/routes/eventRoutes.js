@@ -212,15 +212,14 @@ router.get('/workshops', async (req, res) => {
   }
 });
 
+// UPDATED: Only show pending workshops, not needs_revision
 router.get('/workshops/pending', async (req, res) => {
   try {
     console.log('📋 Fetching pending workshops...');
     
     const workshops = await Workshop.find({ 
-      status: { $in: ['pending', 'needs_revision'] } 
-    })
-    .populate('createdBy', 'name email')
-    .sort({ createdAt: -1 });
+      status: 'pending'  // Only pending, not needs_revision
+    }).sort({ createdAt: -1 });
 
     console.log(`✅ Found ${workshops.length} pending workshops`);
     
@@ -230,6 +229,27 @@ router.get('/workshops/pending', async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Error fetching pending workshops:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// NEW: Get workshops needing revision separately
+router.get('/workshops/needing-revision', async (req, res) => {
+  try {
+    console.log('📋 Fetching workshops needing revision...');
+    
+    const workshops = await Workshop.find({ 
+      status: 'needs_revision'
+    }).sort({ lastEditedAt: -1 });
+
+    console.log(`✅ Found ${workshops.length} workshops needing revision`);
+    
+    res.json({ 
+      message: 'Workshops needing revision fetched successfully',
+      workshops 
+    });
+  } catch (error) {
+    console.error('❌ Error fetching workshops needing revision:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -251,6 +271,7 @@ router.get('/workshops/status/:status', async (req, res) => {
   }
 });
 
+// UPDATED: Approve workshop and lock it
 router.put('/workshops/:id/accept', async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -261,18 +282,25 @@ router.put('/workshops/:id/accept', async (req, res) => {
       return res.status(404).json({ error: 'Workshop not found' });
     }
 
+    if (workshop.status !== 'pending' && workshop.status !== 'needs_revision') {
+      return res.status(400).json({ error: 'Workshop is not pending approval' });
+    }
+
+    // APPROVE and LOCK the workshop
     workshop.status = 'approved';
     workshop.approvedBy = req.user._id;
     workshop.isPublished = true;
     workshop.approvedAt = Date.now();
     workshop.rejectionReason = undefined;
-    workshop.revisionNotes = undefined;
+    workshop.revisionNotes = undefined; // Clear revision notes
+    workshop.lastEditedBy = 'events_office'; // Mark as locked
+    
     await workshop.save();
     
-    console.log('✅ Workshop accepted and published');
+    console.log('✅ Workshop accepted, published, and LOCKED');
 
     res.json({
-      message: 'Workshop accepted and published successfully',
+      message: 'Workshop accepted and published successfully. Professor can no longer edit.',
       workshop
     });
   } catch (error) {
@@ -281,6 +309,7 @@ router.put('/workshops/:id/accept', async (req, res) => {
   }
 });
 
+// UPDATED: Reject workshop
 router.put('/workshops/:id/reject', async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -300,6 +329,9 @@ router.put('/workshops/:id/reject', async (req, res) => {
     workshop.rejectionReason = rejectionReason;
     workshop.approvedBy = req.user._id;
     workshop.isPublished = false;
+    workshop.revisionNotes = undefined;
+    workshop.lastEditedBy = 'events_office';
+    
     await workshop.save();
     
     console.log('✅ Workshop rejected');
@@ -314,6 +346,7 @@ router.put('/workshops/:id/reject', async (req, res) => {
   }
 });
 
+// UPDATED: Request edits - send back to professor
 router.put('/workshops/:id/request-edits', async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -329,16 +362,21 @@ router.put('/workshops/:id/request-edits', async (req, res) => {
       return res.status(400).json({ error: 'Revision notes are required' });
     }
 
+    // Set to needs_revision - professor can now edit
     workshop.status = 'needs_revision';
     workshop.revisionNotes = revisionNotes;
     workshop.approvedBy = req.user._id;
     workshop.isPublished = false;
+    workshop.rejectionReason = undefined;
+    workshop.lastEditedBy = 'events_office';
+    workshop.lastEditedAt = new Date();
+    
     await workshop.save();
     
     console.log('✅ Edit request sent to professor');
 
     res.json({
-      message: 'Edit request sent successfully',
+      message: 'Edit request sent successfully. Professor can now make changes.',
       workshop
     });
   } catch (error) {

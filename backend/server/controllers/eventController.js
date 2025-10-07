@@ -136,20 +136,17 @@ const createBazaar = async (req, res) => {
       location: location.trim(),
       description: description.trim(),
       registrationDeadline: deadline,
-      createdBy: req.user._id,
+      createdBy: req.user._id.toString(), // Ensure string format
       status: 'active'
     });
 
     await bazaar.save();
     console.log('✅ Bazaar created successfully:', bazaar.name);
 
-    // Populate the response
-    const populatedBazaar = await Bazaar.findById(bazaar._id)
-      .populate('createdBy', 'name email');
-
+    // Return bazaar directly without populate
     res.status(201).json({
       message: 'Bazaar created successfully',
-      bazaar: populatedBazaar
+      bazaar: bazaar
     });
 
   } catch (err) {
@@ -165,9 +162,7 @@ const createBazaar = async (req, res) => {
 const getBazaars = async (req, res) => {
   try {
     console.log('📋 Fetching bazaars...');
-    const bazaars = await Bazaar.find()
-      .populate('createdBy', 'name email')
-      .sort({ createdAt: -1 });
+    const bazaars = await Bazaar.find().sort({ createdAt: -1 });
     
     console.log(`✅ Found ${bazaars.length} bazaars`);
     
@@ -210,12 +205,9 @@ const editBazaar = async (req, res) => {
     await bazaar.save();
     console.log('✅ Bazaar updated successfully:', bazaar.name);
 
-    const updatedBazaar = await Bazaar.findById(bazaarId)
-      .populate('createdBy', 'name email');
-
     res.json({
       message: 'Bazaar updated successfully',
-      bazaar: updatedBazaar
+      bazaar: bazaar
     });
   } catch (error) {
     console.error('❌ Error updating bazaar:', error);
@@ -270,20 +262,16 @@ const createTrip = async (req, res) => {
       description: description.trim(),
       capacity: parseInt(capacity),
       registrationDeadline: deadline,
-      createdBy: req.user._id,
+      createdBy: req.user._id.toString(), // Ensure string format
       status: 'active'
     });
 
     await trip.save();
     console.log('✅ Trip created successfully:', trip.name);
 
-    // Populate the response
-    const populatedTrip = await Trip.findById(trip._id)
-      .populate('createdBy', 'name email');
-
     res.status(201).json({
       message: 'Trip created successfully',
-      trip: populatedTrip
+      trip: trip
     });
 
   } catch (err) {
@@ -299,9 +287,7 @@ const createTrip = async (req, res) => {
 const getTrips = async (req, res) => {
   try {
     console.log('📋 Fetching trips...');
-    const trips = await Trip.find()
-      .populate('createdBy', 'name email')
-      .sort({ createdAt: -1 });
+    const trips = await Trip.find().sort({ createdAt: -1 });
     
     console.log(`✅ Found ${trips.length} trips`);
     
@@ -346,12 +332,9 @@ const editTrip = async (req, res) => {
     await trip.save();
     console.log('✅ Trip updated successfully:', trip.name);
 
-    const updatedTrip = await Trip.findById(tripId)
-      .populate('createdBy', 'name email');
-
     res.json({
       message: 'Trip updated successfully',
-      trip: updatedTrip
+      trip: trip
     });
   } catch (error) {
     console.error('❌ Error updating trip:', error);
@@ -361,16 +344,15 @@ const editTrip = async (req, res) => {
 
 // ========== WORKSHOP APPROVAL FUNCTIONS (Requirements 40-42) ========== //
 
-// Get all pending workshops for Events Office review
+// Get all pending workshops for Events Office review (EXCLUDE needs_revision)
 const getPendingWorkshops = async (req, res) => {
   try {
     console.log('📋 Fetching pending workshops for Events Office...');
     
+    // Only show workshops that are pending, not needs_revision
     const workshops = await Workshop.find({ 
-      status: { $in: ['pending', 'needs_revision'] } 
-    })
-    .populate('createdBy', 'name email')
-    .sort({ createdAt: -1 });
+      status: 'pending'  // Only pending, not needs_revision
+    }).sort({ createdAt: -1 });
 
     console.log(`✅ Found ${workshops.length} pending workshops`);
     
@@ -384,7 +366,28 @@ const getPendingWorkshops = async (req, res) => {
   }
 };
 
-// Approve workshop (Requirement 40)
+// Get workshops needing revision
+const getWorkshopsNeedingRevision = async (req, res) => {
+  try {
+    console.log('📋 Fetching workshops needing revision...');
+    
+    const workshops = await Workshop.find({ 
+      status: 'needs_revision'
+    }).sort({ lastEditedAt: -1 });
+
+    console.log(`✅ Found ${workshops.length} workshops needing revision`);
+    
+    res.status(200).json({ 
+      message: 'Workshops needing revision fetched successfully',
+      workshops 
+    });
+  } catch (err) {
+    console.error('❌ Error fetching workshops needing revision:', err);
+    res.status(500).json({ error: 'Server error fetching workshops needing revision: ' + err.message });
+  }
+};
+
+// Approve workshop (Requirement 40) - LOCK IT
 const approveWorkshop = async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -399,23 +402,21 @@ const approveWorkshop = async (req, res) => {
       return res.status(400).json({ error: 'Workshop is not pending approval' });
     }
 
+    // APPROVE and LOCK the workshop
     workshop.status = 'approved';
-    workshop.approvedBy = req.user._id;
+    workshop.approvedBy = req.user._id.toString();
     workshop.isPublished = true;
     workshop.approvedAt = Date.now();
     workshop.rejectionReason = undefined;
-    workshop.revisionNotes = undefined;
+    workshop.revisionNotes = undefined; // Clear revision notes
+    workshop.lastEditedBy = 'events_office'; // Mark as locked by events office
     
     await workshop.save();
-    console.log('✅ Workshop accepted and published:', workshop.name);
-
-    const updatedWorkshop = await Workshop.findById(workshopId)
-      .populate('createdBy', 'name email')
-      .populate('approvedBy', 'name email');
+    console.log('✅ Workshop accepted, published, and LOCKED:', workshop.name);
 
     res.json({
-      message: 'Workshop accepted and published successfully',
-      workshop: updatedWorkshop
+      message: 'Workshop accepted and published successfully. Professor can no longer edit.',
+      workshop: workshop
     });
   } catch (error) {
     console.error('❌ Error accepting workshop:', error);
@@ -441,20 +442,17 @@ const rejectWorkshop = async (req, res) => {
 
     workshop.status = 'rejected';
     workshop.rejectionReason = rejectionReason.trim();
-    workshop.approvedBy = req.user._id;
+    workshop.approvedBy = req.user._id.toString();
     workshop.isPublished = false;
     workshop.revisionNotes = undefined;
+    workshop.lastEditedBy = 'events_office';
     
     await workshop.save();
     console.log('✅ Workshop rejected:', workshop.name);
 
-    const updatedWorkshop = await Workshop.findById(workshopId)
-      .populate('createdBy', 'name email')
-      .populate('approvedBy', 'name email');
-
     res.json({
       message: 'Workshop rejected successfully',
-      workshop: updatedWorkshop
+      workshop: workshop
     });
   } catch (error) {
     console.error('❌ Error rejecting workshop:', error);
@@ -462,7 +460,7 @@ const rejectWorkshop = async (req, res) => {
   }
 };
 
-// Request workshop edits (Requirement 42)
+// Request workshop edits (Requirement 42) - Send back to professor
 const requestWorkshopEdits = async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -478,22 +476,21 @@ const requestWorkshopEdits = async (req, res) => {
       return res.status(400).json({ error: 'Revision notes are required' });
     }
 
+    // Set to needs_revision - professor can now edit
     workshop.status = 'needs_revision';
     workshop.revisionNotes = revisionNotes.trim();
-    workshop.approvedBy = req.user._id;
+    workshop.approvedBy = req.user._id.toString();
     workshop.isPublished = false;
     workshop.rejectionReason = undefined;
+    workshop.lastEditedBy = 'events_office';
+    workshop.lastEditedAt = new Date();
     
     await workshop.save();
     console.log('✅ Edit request sent to professor for workshop:', workshop.name);
 
-    const updatedWorkshop = await Workshop.findById(workshopId)
-      .populate('createdBy', 'name email')
-      .populate('approvedBy', 'name email');
-
     res.json({
-      message: 'Edit request sent successfully',
-      workshop: updatedWorkshop
+      message: 'Edit request sent successfully. Professor can now make changes.',
+      workshop: workshop
     });
   } catch (error) {
     console.error('❌ Error requesting workshop edits:', error);
@@ -538,7 +535,7 @@ const createConference = async (req, res) => {
       fundingSource,
       extraResources: extraResources?.trim() || '',
       location: location || 'GUC Cairo',
-      createdBy: req.user._id,
+      createdBy: req.user._id.toString(), // Use string format
       capacity: capacity ? parseInt(capacity) : undefined,
       registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : undefined,
       status: 'published',
@@ -548,12 +545,9 @@ const createConference = async (req, res) => {
     await conference.save();
     console.log('✅ Conference saved successfully:', conference.name);
 
-    const populatedConference = await Conference.findById(conference._id)
-      .populate('createdBy', 'name email');
-
     res.status(201).json({
       message: 'Conference created successfully',
-      conference: populatedConference
+      conference: conference // Return directly without populate
     });
   } catch (error) {
     console.error('❌ Error creating conference:', error);
@@ -591,12 +585,9 @@ const editConference = async (req, res) => {
     await conference.save();
     console.log('✅ Conference updated successfully:', conference.name);
 
-    const updatedConference = await Conference.findById(conferenceId)
-      .populate('createdBy', 'name email');
-
     res.json({
       message: 'Conference updated successfully',
-      conference: updatedConference
+      conference: conference
     });
   } catch (error) {
     console.error('❌ Error updating conference:', error);
@@ -614,9 +605,7 @@ const getConferences = async (req, res) => {
 
     console.log('📋 Fetching conferences with filter:', filter);
 
-    const conferences = await Conference.find(filter)
-      .populate('createdBy', 'name email')
-      .sort({ startDate: 1 });
+    const conferences = await Conference.find(filter).sort({ startDate: 1 });
 
     console.log(`✅ Found ${conferences.length} conferences`);
 
@@ -648,6 +637,7 @@ module.exports = {
   
   // Workshop approval functions
   getPendingWorkshops,
+  getWorkshopsNeedingRevision,
   approveWorkshop,
   rejectWorkshop,
   requestWorkshopEdits,

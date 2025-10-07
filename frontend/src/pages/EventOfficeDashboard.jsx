@@ -894,26 +894,7 @@ const EventOfficeDashboard = () => {
             </div>
 
             {/* NEW: Requirements Status */}
-            <div className="requirements-status">
-              <h3>✅ Implemented Requirements</h3>
-              <div className="requirements-grid">
-                <div className="requirement-item">
-                  <strong>Req 40:</strong> Events Office can accept and publish workshops
-                </div>
-                <div className="requirement-item">
-                  <strong>Req 41:</strong> Events Office can reject workshops
-                </div>
-                <div className="requirement-item">
-                  <strong>Req 42:</strong> Events Office can request workshop edits
-                </div>
-                <div className="requirement-item">
-                  <strong>Req 45:</strong> Events Office can create conferences
-                </div>
-                <div className="requirement-item">
-                  <strong>Req 46:</strong> Events Office can edit conference details
-                </div>
-              </div>
-            </div>
+           
           </div>
         );
     }

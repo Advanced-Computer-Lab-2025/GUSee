@@ -62,9 +62,9 @@ const workshopSchema = new mongoose.Schema({
     required: true 
   },
   createdBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+    type: String,
+    required: true,
+    default: 'professor-system'
   },
   status: {
     type: String,
@@ -80,8 +80,8 @@ const workshopSchema = new mongoose.Schema({
     trim: true
   },
   approvedBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    type: String,
+    default: null
   },
   approvedAt: {
     type: Date
@@ -89,6 +89,13 @@ const workshopSchema = new mongoose.Schema({
   isPublished: {
     type: Boolean,
     default: false
+  },
+  lastEditedBy: {
+    type: String,
+    default: null
+  },
+  lastEditedAt: {
+    type: Date
   },
   createdAt: { 
     type: Date, 
@@ -102,6 +109,12 @@ const workshopSchema = new mongoose.Schema({
 
 workshopSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
+  
+  // Set lastEditedAt when status changes to needs_revision or pending
+  if (this.isModified('status') && (this.status === 'needs_revision' || this.status === 'pending')) {
+    this.lastEditedAt = new Date();
+  }
+  
   next();
 });
 
