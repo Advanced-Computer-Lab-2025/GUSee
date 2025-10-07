@@ -8,7 +8,7 @@ import VendorDashboard from './pages/VendorDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import EventOfficeDashboard from './pages/EventOfficeDashboard';
 import '../src/index.css';
-
+import EventsExplorePage from './pages/EventsExplorePage'; 
 function App() {
   // Checks if user is logged in
   const sessionId = localStorage.getItem('sessionId');
@@ -16,6 +16,13 @@ function App() {
 
   if (!sessionId) {
     return <AuthPage />;
+  }
+  const isEventsPage =
+    window.location.pathname === '/events' ||
+    window.location.hash === '#/events';
+
+  if (isEventsPage) {
+    return <EventsExplorePage />;
   }
 
   // dashboard based on role

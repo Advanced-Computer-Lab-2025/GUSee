@@ -9,6 +9,9 @@ const StudentDashboard = () => {
       <h1>Student Dashboard</h1>
       <p>Welcome, {userData.firstName} {userData.lastName}!</p>
       <LogoutButton />
+      <a href="/events" className="inline-block rounded bg-black text-white px-4 py-2">
+  Explore Events
+</a>
     </div>
   );
 };
