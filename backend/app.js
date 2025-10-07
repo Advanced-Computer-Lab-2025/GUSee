@@ -2,12 +2,13 @@ const express = require('express');
 const cors = require('cors');
 const authRoutes = require('./server/routes/authRoutes');
 const eventRoutes = require('./server/routes/eventRoutes');
+const workshopRoutes = require('./server/routes/workshopRoutes');
 
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
 app.use(cors({
-  origin: 'http://localhost:5173',
+  origin: ['http://localhost:5173', 'http://localhost:5174'],
   credentials: true
 }));
 app.use(express.json()); // This line is crucial for parsing JSON bodies
@@ -15,6 +16,7 @@ app.use(express.json()); // This line is crucial for parsing JSON bodies
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/events', eventRoutes);
+app.use('/api/workshops', workshopRoutes);
 
 app.get('/', (req, res) => {
   res.send('Backend is running!');

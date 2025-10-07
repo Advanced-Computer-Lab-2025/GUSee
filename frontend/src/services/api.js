@@ -32,28 +32,26 @@ const getSessionId = () => {
 
 export const authAPI = {
   login: async (credentials) => {
-    const response = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(credentials),
-    });
-    
-    return handleResponse(response);
-  },
+  const response = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials),
+    credentials: 'include', // ← ADD THIS LINE
+  });
+  
+  return handleResponse(response);
+},
+signup: async (userData) => {
+  const response = await fetch(`${API_BASE}/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(userData),
+    credentials: 'include', // ← ADD THIS LINE
+  });
+  
+  return handleResponse(response);
+},
 
-  signup: async (userData) => {
-    const response = await fetch(`${API_BASE}/auth/signup`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(userData),
-    });
-    
-    return handleResponse(response);
-  },
 };
 
 // Event-related API functions WITH session-id
@@ -372,6 +370,74 @@ export const eventAPI = {
       return handleResponse(response);
     } catch (error) {
       console.error('❌ Network error requesting workshop edits:', error);
+      throw error;
+    }
+  },
+
+  // ➕ Create a new workshop
+  createWorkshop: async (workshopData) => {
+    console.log('🔄 Creating workshop:', workshopData);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/workshops`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(workshopData),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error creating workshop:', error);
+      throw error;
+    }
+  },
+
+  // ✏️ Edit (update) a workshop
+  updateWorkshop: async (workshopId, workshopData) => {
+    console.log('🔄 Updating workshop:', workshopId, workshopData);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(workshopData),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error updating workshop:', error);
+      throw error;
+    }
+  },
+
+  // 📋 Get all workshops created by a professor
+  getWorkshopsByProfessor: async (profId) => {
+    console.log('🔄 Fetching workshops by professor:', profId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/workshops/${profId}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching workshops by professor:', error);
       throw error;
     }
   },
