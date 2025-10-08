@@ -5,6 +5,20 @@ const vendorSchema = new mongoose.Schema({
   companyName: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true },
+  role: {
+    type: String,
+    default: 'vendor'
+  },
+  status: {
+    type: String,
+    enum: ['pending', 'active', 'blocked'],
+    default: 'pending'
+  },
+  approvedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  approvedAt: Date,
   sessionId: { type: String, default: null },
   createdAt: { type: Date, default: Date.now }
 });
@@ -27,4 +41,3 @@ vendorSchema.methods.comparePassword = function(candidatePassword) {
 };
 
 module.exports = mongoose.model('Vendor', vendorSchema);
-

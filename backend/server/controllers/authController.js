@@ -1,6 +1,8 @@
 const User = require('../models/User');
 const Vendor = require('../models/Vendor');
+const RegistrationRequest = require('../models/RegistrationRequest');
 const { v4: uuidv4 } = require('uuid'); 
+const { storeSession } = require('../middleware/requireAdmin');
 
 const HARDCODED_ACCOUNTS = {
   admin: [
@@ -21,6 +23,35 @@ const HARDCODED_ACCOUNTS = {
       role: 'event_office'
     }
   ]
+};
+
+// Move handleHardcodedLogin to the top, right after HARDCODED_ACCOUNTS
+const handleHardcodedLogin = (role, email, password) => {
+  const accounts = HARDCODED_ACCOUNTS[role];
+  const account = accounts.find(acc => acc.email === email);
+  
+  if (!account || account.password !== password) {
+    return null;
+  }
+
+  const sessionId = uuidv4();
+  
+  // Store session in memory
+  storeSession(sessionId, {
+    email: account.email,
+    role: account.role
+  });
+
+  return {
+    sessionId,
+    user: {
+      firstName: account.firstName,
+      lastName: account.lastName,
+      email: account.email,
+      role: account.role,
+      sessionId
+    }
+  };
 };
 
 const validateEmail = (email, role) => {
@@ -46,33 +77,22 @@ const generateSession = async (entity) => {
   return sessionId;
 };
 
-const handleHardcodedLogin = (role, email, password) => {
-  const accounts = HARDCODED_ACCOUNTS[role];
-  const account = accounts.find(acc => acc.email === email);
-  
-  if (!account || account.password !== password) {
-    return null;
-  }
-
-  const sessionId = uuidv4();
-  return {
-    sessionId,
-    user: {
-      firstName: account.firstName,
-      lastName: account.lastName,
-      email: account.email,
-      role: account.role,
-      sessionId
-    }
-  };
-};
-
 const handleDatabaseLogin = async (Model, email, password, role = null) => {
   const query = role ? { email, role } : { email };
   const entity = await Model.findOne(query);
   
   if (!entity) return null;
   
+  // Check if user is pending approval
+  if (entity.status === 'pending') {
+    throw new Error('Your account is pending admin approval. Please wait for approval.');
+  }
+  
+  // Check if user is blocked
+  if (entity.status === 'blocked') {
+    throw new Error('Your account has been blocked. Please contact administrator.');
+  }
+
   const isMatch = await entity.comparePassword(password);
   if (!isMatch) return null;
 
@@ -96,30 +116,46 @@ const signup = async (req, res) => {
       return res.status(400).json({ message: getEmailErrorMessage(role) });
     }
 
-    const existing = role === 'vendor' 
-      ? await Vendor.findOne({ email: req.body.email })
-      : await User.findOne({ email: req.body.email });
-    
-    if (existing) {
+    // Check if email already exists in users or vendors
+    const existingUser = await User.findOne({ email: req.body.email });
+    const existingVendor = await Vendor.findOne({ email: req.body.email });
+    if (existingUser || existingVendor) {
       return res.status(400).json({ message: 'Email already exists' });
     }
 
-    const entity = role === 'vendor' 
-      ? new Vendor(req.body)
-      : new User(req.body);
-    
-    await entity.save();
+    // Check if pending request already exists
+    const existingRequest = await RegistrationRequest.findOne({ 
+      email: req.body.email, 
+      status: 'pending' 
+    });
+    if (existingRequest) {
+      return res.status(400).json({ 
+        message: 'Registration request already pending for this email' 
+      });
+    }
 
-    // Generate session
-    const sessionId = await generateSession(entity);
-    
+    // For other roles - create registration request instead of direct user
+    const registrationRequest = new RegistrationRequest({
+      firstName: req.body.firstName,
+      lastName: req.body.lastName,
+      email: req.body.email,
+      requestedRole: role,
+      idNumber: req.body.idNumber,
+      companyName: req.body.companyName
+    });
+
+    await registrationRequest.save();
+
     return res.status(201).json({ 
-      sessionId, 
-      [role === 'vendor' ? 'vendor' : 'user']: entity 
+      message: 'Registration request submitted. Please wait for admin approval.',
+      requestId: registrationRequest._id
     });
 
   } catch (err) {
     console.error(err);
+    if (err.code === 11000) {
+      return res.status(400).json({ message: 'Email already exists in pending requests' });
+    }
     res.status(500).json({ message: 'Server error during signup' });
   }
 };
@@ -129,7 +165,7 @@ const login = async (req, res) => {
   try {
     const { email, password, role } = req.body;
 
-    // hardcoded accounts
+    // hardcoded accounts (admin and event_office)
     if (role === 'admin' || role === 'event_office') {
       const result = handleHardcodedLogin(role, email, password);
       if (!result) {
@@ -154,6 +190,9 @@ const login = async (req, res) => {
 
   } catch (err) {
     console.error(err);
+    if (err.message.includes('pending') || err.message.includes('blocked')) {
+      return res.status(400).json({ message: err.message });
+    }
     res.status(500).json({ message: 'Server error during login' });
   }
 };

@@ -13,16 +13,14 @@ const userSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['active', 'blocked'],
+    enum: ['pending', 'active', 'blocked'],
     default: 'active'
   },
-  idNumber: {
-    type: String,
-    required: function() {
-      return ['student', 'staff', 'ta', 'professor'].includes(this.role);
-    },
-    trim: true
+  approvedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
   },
+  approvedAt: Date,
   sessionId: { type: String, default: null },
   createdAt: { type: Date, default: Date.now }
 });
