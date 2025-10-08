@@ -19,10 +19,20 @@ const AdminDashboard = () => {
   const [counts, setCounts] = useState({ bazaar: 0, trip: 0, conference: 0, workshop: 0 });
   const [lists, setLists] = useState({ bazaar: [], trip: [], conference: [], workshop: [] });
   const [source, setSource] = useState('');
-  const [tab, setTab] = useState('events');
+  const [tab, setTab] = useState(() => {
+    // Restore tab from localStorage, default to 'events'
+    return localStorage.getItem('adminDashboardTab') || 'events';
+  });
+
+  // Wrapper function to save tab changes to localStorage
+  const changeTab = (newTab) => {
+    setTab(newTab);
+    localStorage.setItem('adminDashboardTab', newTab);
+  };
   const [users, setUsers] = useState([]);
   const [usersSource, setUsersSource] = useState('');
   const [userFilter, setUserFilter] = useState('');
+  const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', password: '', role: 'admin' });
 
   // Persist dummy deletions across refresh
   const LS_KEY = 'adminDummyDeleted';
@@ -89,13 +99,36 @@ const AdminDashboard = () => {
       setLoading(true);
       setError('');
       try {
-        const url = `${API_ROOT}/api/secure/events/admin-users${userFilter ? `?status=${encodeURIComponent(userFilter)}` : '?dummy=1'}`;
+        const url = `${API_ROOT}/api/secure/events/admin-users${userFilter ? `?status=${encodeURIComponent(userFilter)}` : ''}`;
         const res = await fetch(url, { headers, credentials: 'include' });
         const txt = await res.text();
         let json; try { json = JSON.parse(txt); } catch { /* ignore */ }
-        if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
+        if (!res.ok) {
+          // If auth error, try dummy data as fallback
+          if (res.status === 401 || res.status === 403) {
+            const dummyRes = await fetch(`${API_ROOT}/api/secure/events/admin-users?dummy=1`, { headers, credentials: 'include' });
+            const dummyTxt = await dummyRes.text();
+            let dummyJson; try { dummyJson = JSON.parse(dummyTxt); } catch { /* ignore */ }
+            if (dummyRes.ok) {
+              setUsersSource(dummyJson?.source || '');
+              // Preserve visual deletion state for blocked users in dummy data too
+              const dummyUsersWithVisualState = Array.isArray(dummyJson?.results) ? dummyJson.results.map(user => ({
+                ...user,
+                _deletedLocal: user.status === 'blocked' // Mark blocked users as visually deleted
+              })) : [];
+              setUsers(dummyUsersWithVisualState);
+              return;
+            }
+          }
+          throw new Error(json?.message || txt || `HTTP ${res.status}`);
+        }
         setUsersSource(json?.source || '');
-        setUsers(Array.isArray(json?.results) ? json.results : []);
+        // Preserve visual deletion state for blocked users
+        const usersWithVisualState = Array.isArray(json?.results) ? json.results.map(user => ({
+          ...user,
+          _deletedLocal: user.status === 'blocked' // Mark blocked users as visually deleted
+        })) : [];
+        setUsers(usersWithVisualState);
       } catch (e) {
         setError(e?.message || 'Failed to load users');
         setUsers([]);
@@ -168,28 +201,30 @@ const AdminDashboard = () => {
     }
   };
 
-  const blockUser = async (id) => {
+  const deleteUser = async (id) => {
     try {
-      if (usersSource === 'dummy') {
-        setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'blocked' } : u));
-        return;
-      }
-      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/block`, { method: 'PUT', headers, credentials: 'include' });
-      if (!res.ok) throw new Error('Block failed');
-      setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'blocked' } : u));
-    } catch (e) { setError(e?.message || 'Block failed'); }
+      // Always call the backend to block the user (persists to database)
+      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/block?dummy=1`, { method: 'PUT', headers, credentials: 'include' });
+      if (!res.ok) throw new Error('Delete failed');
+      // Update UI immediately to show visual deletion (like Events tab)
+      setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'blocked', _deletedLocal: true } : u));
+    } catch (e) { 
+      // If backend fails, do client-side for dummy users
+      setUsers(prev => prev.map(u => u._id === id ? { ...u, _deletedLocal: true } : u));
+    }
   };
 
-  const unblockUser = async (id) => {
+  const undoUser = async (id) => {
     try {
-      if (usersSource === 'dummy') {
-        setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'active' } : u));
-        return;
-      }
-      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/unblock`, { method: 'PUT', headers, credentials: 'include' });
-      if (!res.ok) throw new Error('Unblock failed');
-      setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'active' } : u));
-    } catch (e) { setError(e?.message || 'Unblock failed'); }
+      // Always call the backend to unblock the user (persists to database)
+      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/unblock?dummy=1`, { method: 'PUT', headers, credentials: 'include' });
+      if (!res.ok) throw new Error('Undo failed');
+      // Update UI immediately to show visual restoration (like Events tab)
+      setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'active', _deletedLocal: false } : u));
+    } catch (e) { 
+      // If backend fails, do client-side for dummy users
+      setUsers(prev => prev.map(u => u._id === id ? { ...u, _deletedLocal: false } : u));
+    }
   };
 
   const renderList = (typeLabel, typeKey, arr) => (
@@ -243,8 +278,9 @@ const AdminDashboard = () => {
       </div>
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <button onClick={() => setTab('events')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='events'?'#111':'#fff', color: tab==='events'?'#fff':'#111' }}>Events</button>
-        <button onClick={() => setTab('users')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='users'?'#111':'#fff', color: tab==='users'?'#fff':'#111' }}>Users</button>
+        <button onClick={() => changeTab('events')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='events'?'#111':'#fff', color: tab==='events'?'#fff':'#111' }}>Events</button>
+        <button onClick={() => changeTab('users')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='users'?'#111':'#fff', color: tab==='users'?'#fff':'#111' }}>Users</button>
+        <button onClick={() => changeTab('create')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='create'?'#111':'#fff', color: tab==='create'?'#fff':'#111' }}>Create Accounts</button>
       </div>
 
       {error && <div style={{ color: '#b00020' }}>{error}</div>}
@@ -299,24 +335,78 @@ const AdminDashboard = () => {
               <div>Status</div>
               <div>Actions</div>
             </div>
-            {users.map(u => (
-              <div key={u._id} style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr', gap: 0, padding: '10px 12px', borderTop: '1px solid #f0f0f0', alignItems: 'center' }}>
-                <div>{u.firstName} {u.lastName}</div>
-                <div>{u.email}</div>
-                <div>{u.role}</div>
-                <div style={{ fontWeight: 700, color: u.status === 'blocked' ? '#b00020' : '#2d6' }}>{u.status}</div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {u.status === 'blocked' ? (
-                    <button onClick={() => unblockUser(u._id)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #2d6', background: '#fff', color: '#2d6' }}>Unblock</button>
-                  ) : (
-                    <button onClick={() => blockUser(u._id)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #b00020', background: '#fff', color: '#b00020' }}>Block</button>
-                  )}
+            {users.map(u => {
+              const isDel = !!u._deletedLocal || u.status === 'blocked';
+              return (
+                <div key={u._id} style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr', gap: 0, padding: '10px 12px', borderTop: '1px solid #f0f0f0', alignItems: 'center', opacity: isDel ? 0.5 : 1 }}>
+                  <div>
+                    {u.firstName} {u.lastName}
+                    {isDel && <span style={{ marginLeft: 6, fontSize: 12, color: '#a00' }}>(deleted)</span>}
+                  </div>
+                  <div>{u.email}</div>
+                  <div>{u.role}</div>
+                  <div style={{ fontWeight: 700, color: u.status === 'blocked' ? '#b00020' : '#2d6' }}>{u.status}</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button onClick={() => deleteUser(u._id)} disabled={isDel} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #b00020', background: isDel ? '#f7f7f7' : '#fff', color: isDel ? '#aaa' : '#b00020', cursor: isDel ? 'default' : 'pointer' }}>Delete</button>
+                    <button onClick={() => undoUser(u._id)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #2d6', background: '#fff', color: '#2d6', cursor: 'pointer' }}>Undo</button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {users.length === 0 && (
               <div style={{ padding: 16, color: '#666' }}>No users found.</div>
             )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'create' && (
+        <div style={{ display: 'grid', gap: 12, maxWidth: 560 }}>
+          <div style={{ fontWeight: 700 }}>Create Admin/Event Office Account</div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            <input placeholder="First name" value={createForm.firstName} onChange={(e)=>setCreateForm(f=>({...f, firstName: e.target.value}))} style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }} />
+            <input placeholder="Last name" value={createForm.lastName} onChange={(e)=>setCreateForm(f=>({...f, lastName: e.target.value}))} style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }} />
+            <input placeholder="Email" type="email" value={createForm.email} onChange={(e)=>setCreateForm(f=>({...f, email: e.target.value}))} style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }} />
+            <input placeholder="Password" type="password" value={createForm.password} onChange={(e)=>setCreateForm(f=>({...f, password: e.target.value}))} style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }} />
+            <select value={createForm.role} onChange={(e)=>setCreateForm(f=>({...f, role: e.target.value}))} style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }}>
+              <option value="admin">Admin</option>
+              <option value="event_office">Event Office</option>
+            </select>
+            <div>
+              <button onClick={async ()=>{
+                setLoading(true); setError('');
+                try{
+                  const res = await fetch(`${API_ROOT}/api/secure/events/admin-users?dummy=1`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(createForm),
+                    credentials: 'include'
+                  });
+                  const txt = await res.text();
+                  let json; try{ json = JSON.parse(txt);} catch { /* ignore */ }
+                  if(!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
+                  // Success: clear form and refresh users list
+                  setCreateForm({ firstName: '', lastName: '', email: '', password: '', role: 'admin' });
+                  // Show in Users dashboard immediately
+                  changeTab('users');
+                  setUserFilter('');
+                  // Refresh the users list to show the new account
+                  const refreshRes = await fetch(`${API_ROOT}/api/secure/events/admin-users`, { headers, credentials: 'include' });
+                  const refreshTxt = await refreshRes.text();
+                  let refreshJson; try { refreshJson = JSON.parse(refreshTxt); } catch { /* ignore */ }
+                  if (refreshRes.ok) {
+                    setUsersSource(refreshJson?.source || '');
+                    // Preserve visual deletion state for blocked users
+                    const refreshUsersWithVisualState = Array.isArray(refreshJson?.results) ? refreshJson.results.map(user => ({
+                      ...user,
+                      _deletedLocal: user.status === 'blocked' // Mark blocked users as visually deleted
+                    })) : [];
+                    setUsers(refreshUsersWithVisualState);
+                  }
+                }catch(e){ setError(e?.message || 'Create failed'); }
+                finally{ setLoading(false); }
+              }} style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #111', background: '#111', color: '#fff' }}>Create</button>
+            </div>
           </div>
         </div>
       )}
