@@ -593,3 +593,19 @@ export const vendorAPI = {
     return handleResponse(response);
   }
 };
+
+// Booth application API
+export const boothAPI = {
+  applyForBooth: async (payload) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/booth/apply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(response);
+  }
+};

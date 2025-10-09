@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import LogoutButton from '../components/LogoutButton';
-import { vendorAPI } from '../services/api';
+import { vendorAPI, boothAPI } from '../services/api';
 
 const VendorDashboard = () => {
   const [bazaars, setBazaars] = useState([]);
@@ -10,6 +10,9 @@ const VendorDashboard = () => {
   const [showApplyFor, setShowApplyFor] = useState(null); // bazaarId
   const [form, setForm] = useState({ boothSize: '2x2', attendees: [{ name: '', email: '' }] });
   const [submitting, setSubmitting] = useState(false);
+  // Standalone booth application (independent from bazaars)
+  const [showBoothForm, setShowBoothForm] = useState(false);
+  const [boothForm, setBoothForm] = useState({ boothSize: '2x2', durationWeeks: 1, boothLocation: '', attendees: [{ name: '', email: '' }] });
 
   const handleToggleUpcoming = async () => {
     // If visible, hide and return
@@ -81,6 +84,52 @@ const VendorDashboard = () => {
     }
   };
 
+  // ----- Standalone booth form helpers -----
+  const boothAddAttendee = () => {
+    if (boothForm.attendees.length >= 5) return;
+    setBoothForm({ ...boothForm, attendees: [...boothForm.attendees, { name: '', email: '' }] });
+  };
+  const boothRemoveAttendee = (idx) => {
+    const next = boothForm.attendees.filter((_, i) => i !== idx);
+    setBoothForm({ ...boothForm, attendees: next });
+  };
+  const boothUpdateAttendee = (idx, field, value) => {
+    const next = boothForm.attendees.map((a, i) => i === idx ? { ...a, [field]: value } : a);
+    setBoothForm({ ...boothForm, attendees: next });
+  };
+  const toggleBoothForm = () => {
+    setShowBoothForm(v => !v);
+  };
+  const submitBoothForm = async () => {
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const invalid = boothForm.attendees.some(a => !a.name || !emailRe.test(String(a.email || '')));
+    if (invalid) {
+      setError('Please provide valid names and emails for all attendees.');
+      return;
+    }
+    if (![1,2,3,4].includes(Number(boothForm.durationWeeks))) {
+      setError('Duration must be 1-4 weeks.');
+      return;
+    }
+    if (!boothForm.boothLocation) {
+      setError('Booth location is required.');
+      return;
+    }
+    try {
+      await boothAPI.applyForBooth({
+        boothSize: boothForm.boothSize,
+        durationWeeks: Number(boothForm.durationWeeks),
+        boothLocation: boothForm.boothLocation,
+        attendees: boothForm.attendees.filter(a => a.name && a.email)
+      });
+      alert('Booth application submitted');
+      setShowBoothForm(false);
+      setError('');
+    } catch (e) {
+      setError(e.message || 'Failed to submit booth application');
+    }
+  };
+
   return (
     <div className="dashboard">
       <header className="dashboard-header">
@@ -93,12 +142,75 @@ const VendorDashboard = () => {
 
       <main className="dashboard-main">
         <div className="content-section">
-          <div className="section-header">
-            <button onClick={handleToggleUpcoming} className="action-btn primary">Upcoming Bazaars</button>
+          <div className="section-header" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+            <button
+              onClick={handleToggleUpcoming}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              Upcoming Bazaars
+            </button>
+            <button
+              onClick={toggleBoothForm}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              Booth Application
+            </button>
           </div>
 
           {loading && <p>Loading...</p>}
           {error && <p style={{ color: 'crimson' }}>{error}</p>}
+          {showBoothForm && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 720 }}>
+              <h3 style={{ marginTop: 0 }}>Booth Application</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>Fill in your booth setup details below. Duration must be 1–4 weeks and you can add up to 5 attendees.</p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div>
+                  <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Booth Size</label>
+                  <select style={{ width: '100%', padding: 8 }} value={boothForm.boothSize} onChange={e => setBoothForm({ ...boothForm, boothSize: e.target.value })}>
+                    <option value="2x2">2x2</option>
+                    <option value="4x4">4x4</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Duration (weeks)</label>
+                  <select style={{ width: '100%', padding: 8 }} value={boothForm.durationWeeks} onChange={e => setBoothForm({ ...boothForm, durationWeeks: Number(e.target.value) })}>
+                    <option value={1}>1</option>
+                    <option value={2}>2</option>
+                    <option value={3}>3</option>
+                    <option value={4}>4</option>
+                  </select>
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Booth Location</label>
+                  <input style={{ width: '100%', padding: 8 }} placeholder="e.g., A3 on map" value={boothForm.boothLocation} onChange={e => setBoothForm({ ...boothForm, boothLocation: e.target.value })} />
+                </div>
+              </div>
+
+              <div style={{ marginTop: 16 }}>
+                <strong>Attendees (max 5)</strong>
+                {boothForm.attendees.map((a, idx) => (
+                  <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8, margin: '8px 0' }}>
+                    <input style={{ padding: 8 }} placeholder="Name" value={a.name} onChange={e => boothUpdateAttendee(idx, 'name', e.target.value)} />
+                    <input style={{ padding: 8 }} placeholder="Email" value={a.email} onChange={e => boothUpdateAttendee(idx, 'email', e.target.value)} />
+                    {boothForm.attendees.length > 1 && (
+                      <button type="button" onClick={() => boothRemoveAttendee(idx)}>Remove</button>
+                    )}
+                  </div>
+                ))}
+                {boothForm.attendees.length < 5 && (
+                  <button type="button" onClick={boothAddAttendee}>Add attendee</button>
+                )}
+              </div>
+
+              <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
+                <button className="action-btn primary" onClick={submitBoothForm} style={{ padding: '10px 16px' }}>Submit Booth Application</button>
+                <button className="action-btn" onClick={() => setShowBoothForm(false)} style={{ padding: '10px 16px' }}>Cancel</button>
+              </div>
+            </div>
+          )}
           {showList && !loading && !error && (
             bazaars.length === 0 ? (
               <p>No upcoming bazaars.</p>
@@ -138,6 +250,7 @@ const VendorDashboard = () => {
                             <button type="button" onClick={addAttendee}>Add attendee</button>
                           )}
                         </div>
+
                         <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
                           <button className="action-btn primary" disabled={submitting} onClick={() => submitApplication(b._id)}>
                             {submitting ? 'Submitting...' : 'Submit Application'}

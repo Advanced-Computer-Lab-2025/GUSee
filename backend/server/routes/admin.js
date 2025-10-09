@@ -4,6 +4,7 @@ const RegistrationRequest = require('../models/RegistrationRequest');
 const User = require('../models/User');
 const Vendor = require('../models/Vendor');
 const BazaarApplication = require('../models/BazaarApplication');
+const BoothApplication = require('../models/BoothApplication');
 const Bazaar = require('../models/Bazaar');
 const requireAdmin = require('../middleware/requireAdmin');
 
@@ -213,6 +214,45 @@ router.put('/bazaar-applications/:id/reject', requireAdmin, async (req, res) => 
   } catch (e) {
     console.error('Reject application error:', e);
     res.status(500).json({ message: 'Server error rejecting application' });
+  }
+});
+
+// Booth applications admin APIs
+router.get('/booth-applications', requireAdmin, async (req, res) => {
+  try {
+    const { status } = req.query;
+    const filter = status ? { status } : {};
+    const apps = await BoothApplication.find(filter).populate('vendorId','companyName email').lean();
+    res.json({ count: apps.length, results: apps });
+  } catch (e) {
+    console.error('List booth applications error:', e);
+    res.status(500).json({ message: 'Server error listing booth applications' });
+  }
+});
+
+router.put('/booth-applications/:id/approve', requireAdmin, async (req, res) => {
+  try {
+    const app = await BoothApplication.findById(req.params.id);
+    if (!app) return res.status(404).json({ message: 'Application not found' });
+    app.status = 'approved';
+    await app.save();
+    res.json({ message: 'Application approved' });
+  } catch (e) {
+    console.error('Approve booth application error:', e);
+    res.status(500).json({ message: 'Server error approving booth application' });
+  }
+});
+
+router.put('/booth-applications/:id/reject', requireAdmin, async (req, res) => {
+  try {
+    const app = await BoothApplication.findById(req.params.id);
+    if (!app) return res.status(404).json({ message: 'Application not found' });
+    app.status = 'rejected';
+    await app.save();
+    res.json({ message: 'Application rejected' });
+  } catch (e) {
+    console.error('Reject booth application error:', e);
+    res.status(500).json({ message: 'Server error rejecting booth application' });
   }
 });
 
