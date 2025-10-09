@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const RegistrationRequest = require('../models/RegistrationRequest');
 const User = require('../models/User');
+const Vendor = require('../models/Vendor');
 const requireAdmin = require('../middleware/requireAdmin');
 
 // Get all pending registration requests
@@ -89,33 +90,40 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
       return res.status(400).json({ message: 'Request has already been processed' });
     }
 
-    // Check if user already exists
-    const existingUser = await User.findOne({ email: request.email });
-    if (existingUser) {
-      return res.status(400).json({ message: 'User with this email already exists' });
-    }
-
-    // Create user account
-    const userData = {
-      email: request.email,
-      password: 'temp123', // User will set password on first login
-      role: role,
-      status: 'active'
-    };
-
-    // Add role-specific fields
+    // If approving as vendor, create Vendor; otherwise create User
+    let created;
     if (role === 'vendor') {
-      userData.companyName = request.companyName;
-      userData.firstName = 'Vendor';
-      userData.lastName = request.companyName;
-    } else {
-      userData.firstName = request.firstName;
-      userData.lastName = request.lastName;
-      userData.idNumber = request.idNumber;
-    }
+      const existingVendor = await Vendor.findOne({ email: request.email });
+      if (existingVendor) {
+        return res.status(400).json({ message: 'Vendor with this email already exists' });
+      }
 
-    const user = new User(userData);
-    await user.save();
+      const vendor = new Vendor({
+        companyName: request.companyName,
+        email: request.email,
+        password: 'temp123',
+        status: 'active'
+      });
+      await vendor.save();
+      created = { id: vendor._id, email: vendor.email, role: 'vendor' };
+    } else {
+      // Check if user already exists
+      const existingUser = await User.findOne({ email: request.email });
+      if (existingUser) {
+        return res.status(400).json({ message: 'User with this email already exists' });
+      }
+
+      const user = new User({
+        firstName: request.firstName,
+        lastName: request.lastName,
+        email: request.email,
+        password: 'temp123',
+        role: role,
+        status: 'active'
+      });
+      await user.save();
+      created = { id: user._id, email: user.email, role: user.role };
+    }
 
     // Update request status
     request.status = 'approved';
@@ -124,11 +132,7 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
 
     res.json({ 
       message: 'Registration approved successfully. User can now login.',
-      user: {
-        id: user._id,
-        email: user.email,
-        role: user.role
-      }
+      user: created
     });
   } catch (error) {
     console.error('Error in approve route:', error);

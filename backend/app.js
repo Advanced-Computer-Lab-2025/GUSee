@@ -4,6 +4,7 @@ const authRoutes = require('./server/routes/authRoutes');
 const eventRoutes = require('./server/routes/eventRoutes');
 const workshopRoutes = require('./server/routes/workshopRoutes');
 const publicEventRoutes = require('./server/routes/publicEventRoutes');
+const vendorRoutes = require('./server/routes/vendorRoutes');
 const secureEventRoutes = require('./server/routes/secureEventRoutes');
 const adminRoutes = require('./server/routes/admin');
 const app = express();
@@ -22,6 +23,7 @@ app.use('/api/workshops', workshopRoutes);
 app.use('/api/events', publicEventRoutes); 
 app.use('/api/secure/events', secureEventRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/vendor', vendorRoutes);
 app.get('/', (req, res) => {
   res.send('Backend is running!');
 });

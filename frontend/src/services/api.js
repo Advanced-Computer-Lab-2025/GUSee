@@ -552,3 +552,18 @@ export const eventAPI = {
     }
   },
 };
+
+// Vendor-specific API
+export const vendorAPI = {
+  getUpcomingBazaars: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/bazaars/upcoming`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      },
+    });
+    return handleResponse(response);
+  }
+};
