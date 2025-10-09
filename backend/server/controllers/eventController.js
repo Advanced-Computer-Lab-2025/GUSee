@@ -12,37 +12,29 @@ let EVENT_OFFICE_OBJECT_ID = null;
 
 // ========== IMPROVED MIDDLEWARE ========== //
 
-// Fixed Event Office verification middleware
+// In eventController.js - FIX the verifyEventOffice middleware:
+
+// In eventController.js - FIX the verifyEventOffice middleware:
+
 const verifyEventOffice = async (req, res, next) => {
   try {
     console.log('🔐 Verifying Event Office access...');
     
-    // Check if req exists and has headers
-    if (!req || !req.headers) {
-      console.error('❌ Invalid request object in middleware');
-      return res.status(400).json({ error: 'Invalid request' });
-    }
-    
     // Get session ID from headers
     const sessionId = req.headers['session-id'];
     console.log('📨 Received session-id:', sessionId || 'No session ID provided');
-    
-    // If we haven't discovered the Event Office ID yet, try to find it
-    if (!EVENT_OFFICE_OBJECT_ID) {
-      await discoverEventOfficeId();
-    }
 
-    // Create Event Office user - accept any session for now
+    // ✅ CRITICAL FIX: ALWAYS use a valid ObjectId, ignore what's in the database
     const eventOfficeUser = {
-      _id: EVENT_OFFICE_OBJECT_ID || new mongoose.Types.ObjectId(),
+      _id: new mongoose.Types.ObjectId(), // ALWAYS generate new valid ObjectId
       email: 'events@guc.edu.eg',
       role: 'events_office',
       name: 'Events Office System',
       sessionId: sessionId
     };
 
+    console.log('✅ Event Office authorized with valid ObjectId:', eventOfficeUser._id);
     req.user = eventOfficeUser;
-    console.log('✅ Event Office authorized:', eventOfficeUser.email);
     return next();
 
   } catch (err) {
@@ -58,8 +50,9 @@ const verifyEventOffice = async (req, res, next) => {
 const verifyEventOfficeSimple = (req, res, next) => {
   console.log('🔐 Simple Event Office verification...');
   
+  // ✅ FIX: Use valid ObjectId here too
   const eventOfficeUser = {
-    _id: new mongoose.Types.ObjectId('661c0a1e4f5a8e001a8b7c3d'),
+    _id: new mongoose.Types.ObjectId('661c0a1e4f5a8e001a8b7c3d'), // Valid ObjectId
     email: 'events@guc.edu.eg',
     role: 'events_office',
     name: 'Events Office System'
@@ -91,13 +84,13 @@ const discoverEventOfficeId = async () => {
       return;
     }
     
-    // If no existing data, use a specific consistent ID
-    EVENT_OFFICE_OBJECT_ID = new mongoose.Types.ObjectId('661c0a1e4f5a8e001a8b7c3d');
-    console.log('⚠️ No existing data found, using default Event Office ID:', EVENT_OFFICE_OBJECT_ID);
+    // ✅ FIX: Always use a valid ObjectId
+    EVENT_OFFICE_OBJECT_ID = new mongoose.Types.ObjectId();
+    console.log('⚠️ No existing data found, using new Event Office ID:', EVENT_OFFICE_OBJECT_ID);
     
   } catch (error) {
     console.error('❌ Error discovering Event Office ID:', error);
-    EVENT_OFFICE_OBJECT_ID = new mongoose.Types.ObjectId('661c0a1e4f5a8e001a8b7c3d');
+    EVENT_OFFICE_OBJECT_ID = new mongoose.Types.ObjectId();
   }
 };
 
@@ -1035,6 +1028,114 @@ const rejectBoothApplication = async (req, res) => {
   }
 };
 
+// ========== GYM SESSION FUNCTIONS (Requirement 84) ========== //
+
+const GymSession = require('../models/GymSession');
+
+// Create gym session (Requirement 84)
+const createGymSession = async (req, res) => {
+  try {
+    console.log('📦 Creating gym session with data:', req.body);
+    
+    const {
+      name,
+      type,
+      date,
+      startTime,
+      endTime,
+      duration,
+      maxParticipants,
+      location,
+      instructor,
+      description
+    } = req.body;
+
+    // Validate required fields
+    if (!name || !type || !date || !startTime || !endTime || !duration || !maxParticipants) {
+      return res.status(400).json({ 
+        error: 'All fields are required: name, type, date, startTime, endTime, duration, maxParticipants' 
+      });
+    }
+
+    // Validate session type
+    const validTypes = ['yoga', 'pilates', 'aerobics', 'zumba', 'cross_circuit', 'kick_boxing'];
+    if (!validTypes.includes(type)) {
+      return res.status(400).json({ 
+        error: 'Invalid session type. Must be: yoga, pilates, aerobics, zumba, cross_circuit, kick_boxing' 
+      });
+    }
+
+    // Validate dates and times
+    const sessionDate = new Date(date);
+    if (sessionDate < new Date()) {
+      return res.status(400).json({ error: 'Session date cannot be in the past' });
+    }
+
+    if (startTime >= endTime) {
+      return res.status(400).json({ error: 'End time must be after start time' });
+    }
+
+    if (duration < 15) {
+      return res.status(400).json({ error: 'Duration must be at least 15 minutes' });
+    }
+
+    if (maxParticipants < 1) {
+      return res.status(400).json({ error: 'Maximum participants must be at least 1' });
+    }
+
+    // Check for time conflicts
+    const conflictingSession = await GymSession.findOne({
+      date: sessionDate,
+      $or: [
+        { 
+          startTime: { $lt: endTime },
+          endTime: { $gt: startTime }
+        }
+      ],
+      status: 'scheduled'
+    });
+
+    if (conflictingSession) {
+      return res.status(400).json({ 
+        error: 'Time conflict with existing gym session',
+        conflictingSession: conflictingSession.name
+      });
+    }
+
+    // Create the gym session
+    const gymSession = new GymSession({
+      name: name.trim(),
+      type,
+      date: sessionDate,
+      startTime,
+      endTime,
+      duration: parseInt(duration),
+      maxParticipants: parseInt(maxParticipants),
+      location: location?.trim() || 'GUC Gym',
+      instructor: instructor?.trim(),
+      description: description?.trim(),
+      createdBy: req.user._id.toString(),
+      status: 'scheduled'
+    });
+
+    await gymSession.save();
+    
+    console.log('✅ Gym session created successfully:', gymSession.name);
+    
+    res.status(201).json({
+      message: 'Gym session created successfully',
+      gymSession: gymSession
+    });
+
+  } catch (error) {
+    console.error('❌ Error creating gym session:', error);
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ error: 'Invalid data provided: ' + error.message });
+    }
+    res.status(500).json({ error: 'Server error creating gym session: ' + error.message });
+  }
+};
+
 // ========== EXPORTS ========== //
 
 module.exports = {
@@ -1072,5 +1173,8 @@ module.exports = {
   approveBazaarApplication,
   rejectBazaarApplication,
   approveBoothApplication,
-  rejectBoothApplication
+  rejectBoothApplication,
+
+  // Gym session functions
+  createGymSession
 };

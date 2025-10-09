@@ -8,6 +8,7 @@ const { getVendorParticipationRequests, approveBazaarApplication,
   rejectBazaarApplication, approveBoothApplication, rejectBoothApplication} = require('../controllers/eventController');
 const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
+const eventController = require('../controllers/eventController');
 const { verifyEventOffice} = require('../controllers/eventController');
 
 // Apply Event Office middleware to all routes
@@ -763,5 +764,26 @@ router.put('/bazaar-applications/:id/reject', rejectBazaarApplication);
 router.put('/booth-applications/:id/approve', approveBoothApplication);
 router.put('/booth-applications/:id/reject', rejectBoothApplication);
 
+// ==================== GYM SESSION ROUTES (Requirement 84) ====================
+
+const GymSession = require('../models/GymSession');
+
+router.get('/gym-sessions', async (req, res) => {
+  try {
+    console.log('📋 Fetching all gym sessions...');
+    const gymSessions = await GymSession.find().sort({ date: 1, startTime: 1 });
+    console.log(`✅ Found ${gymSessions.length} gym sessions`);
+    
+    res.json({ 
+      message: 'Gym sessions fetched successfully',
+      sessions: gymSessions  // Changed from 'gymSessions' to 'sessions' to match your frontend expectation
+    });
+  } catch (error) {
+    console.error('❌ Error fetching gym sessions:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/gym-sessions/create', eventController.createGymSession);
 
 module.exports = router;

@@ -5,6 +5,8 @@ import WorkshopApprovalDashboard from '../components/WorkshopApprovalDashboard';
 import ConferenceManagement from '../components/ConferenceManagement';
 import '../styles/EventsOffice.css';
 import VendorApplicationsList from '../components/VendorApplicationsList';
+import CreateGymSession from '../components/CreateGymSession';
+import GymSessionManagement from '../components/GymSessionManagement';
 
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -872,6 +874,10 @@ const EventOfficeDashboard = () => {
       case 'vendor-applications':
         return <VendorApplicationsList />;
       
+      // NEW: Gym Session Creation
+      case 'gym-sessions':
+        return <GymSessionManagement />;
+
       default:
         return (
           <div className="dashboard-content">
@@ -907,6 +913,12 @@ const EventOfficeDashboard = () => {
                 <p className="stat-number">Manage</p>
                 <button onClick={() => setActiveView('vendor-applications')}>Review</button>
               </div>
+              {/* New: Gym Sessions stats */}
+              <div className="stat-card">
+                <h3>Gym Sessions</h3>
+                <p className="stat-number">Manage</p>
+                <button onClick={() => setActiveView('gym-sessions')}>View All</button>
+              </div>
             </div>
             
             <div className="quick-actions">
@@ -941,6 +953,12 @@ const EventOfficeDashboard = () => {
                   className="action-btn primary"
                 >
                   Review Vendor Applications
+                </button>
+                <button 
+                  onClick={() => setActiveView('gym-sessions')}
+                  className="action-btn primary"
+                >
+                  Manage Gym Sessions
                 </button>
               </div>
             </div>
@@ -1019,6 +1037,12 @@ const EventOfficeDashboard = () => {
           className={activeView === 'vendor-applications' ? 'active' : ''}
         >
           🏢 Vendor Applications
+        </button>
+        <button 
+          onClick={() => setActiveView('gym-sessions')}
+          className={activeView === 'gym-sessions' ? 'active' : ''}
+        >
+          🏋️ Gym Sessions
         </button>
       </nav>
 

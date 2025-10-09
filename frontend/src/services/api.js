@@ -675,6 +675,50 @@ deleteConference: async (conferenceId) => {
     throw error;
   }
 },
+// Gym Session operations
+// Gym Session operations - FIXED ENDPOINTS
+  createGymSession: async (sessionData) => {
+    console.log('🔄 Creating gym session:', sessionData);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/gym-sessions`, { // CHANGED: removed /create
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(sessionData),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error creating gym session:', error);
+      throw error;
+    }
+  },
+
+  getGymSessions: async () => {
+    console.log('🔄 Fetching gym sessions...');
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/gym-sessions`, { // This should work if backend route exists
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching gym sessions:', error);
+      throw error;
+    }
+  },
 };
 
 // Vendor-specific API

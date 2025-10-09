@@ -1,0 +1,199 @@
+// components/GymSessionManagement.jsx
+import React, { useState, useEffect } from 'react';
+import CreateGymSession from './CreateGymSession';
+import { eventAPI } from '../services/api';
+import "../styles/GymSessions.css";
+
+const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadSessions = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      console.log('🔄 Loading gym sessions...');
+      const response = await eventAPI.getGymSessions();
+      console.log('✅ Gym sessions response:', response);
+      
+      // Check if response has sessions array
+      if (response && Array.isArray(response.sessions)) {
+        setSessions(response.sessions);
+        console.log(`✅ Loaded ${response.sessions.length} sessions`);
+      } else if (response && Array.isArray(response)) {
+        // Handle case where response is directly the array
+        setSessions(response);
+        console.log(`✅ Loaded ${response.length} sessions (direct array)`);
+      } else {
+        console.warn('⚠️ Unexpected response format:', response);
+        setSessions([]);
+        setError('Unexpected response format from server');
+      }
+    } catch (error) {
+      console.error('❌ Error loading gym sessions:', error);
+      setError(`Failed to load gym sessions: ${error.message}`);
+      setSessions([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSessions();
+  }, [refreshTrigger]);
+
+  const handleCreateSuccess = () => {
+    console.log('✅ Gym session created, reloading data...');
+    setShowCreateForm(false);
+    loadSessions();
+    if (onRefresh) onRefresh();
+  };
+
+  // Debug: Log current state
+  useEffect(() => {
+    console.log('📊 Current sessions state:', {
+      loading,
+      error,
+      sessionsCount: sessions.length,
+      sessions
+    });
+  }, [sessions, loading, error]);
+
+  if (showCreateForm) {
+    return (
+      <CreateGymSession 
+        onSuccess={handleCreateSuccess}
+        onCancel={() => setShowCreateForm(false)}
+      />
+    );
+  }
+
+  return (
+    <div className="gym-session-management">
+      <div className="management-header">
+        <h2>🏋️ Gym Session Management</h2>
+        <button 
+          onClick={() => setShowCreateForm(true)}
+          className="btn-primary"
+        >
+          ➕ Create New Session
+        </button>
+      </div>
+
+      <div className="management-actions">
+        <button onClick={loadSessions} className="btn-secondary">
+          🔄 Refresh
+        </button>
+        <span className="session-count">
+          📊 Total Sessions: <strong>{sessions.length}</strong>
+        </span>
+        <button onClick={() => console.log('Debug sessions:', sessions)} className="btn-secondary">
+          🐛 Debug
+        </button>
+      </div>
+
+      {error && (
+        <div className="error-message">
+          ❌ {error}
+          <div style={{ marginTop: '10px', fontSize: '14px' }}>
+            <button onClick={loadSessions} className="btn-secondary" style={{ fontSize: '12px' }}>
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="loading-state">
+          <div className="management-spinner"></div>
+          <p>Loading gym sessions...</p>
+        </div>
+      ) : sessions.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-icon">🏋️</div>
+          <h3>No Gym Sessions Found</h3>
+          <p>No gym sessions were found in the database.</p>
+          <p style={{ fontSize: '14px', color: '#666', marginTop: '10px' }}>
+            Check the browser console for detailed error information.
+          </p>
+          <button 
+            onClick={() => setShowCreateForm(true)}
+            className="btn-primary"
+          >
+            Create Your First Session
+          </button>
+        </div>
+      ) : (
+        <div className="sessions-grid">
+          {sessions.map(session => (
+            <div key={session._id} className="session-card">
+              <div className="session-header">
+                <span className="session-type-emoji">
+                  {session.type === 'yoga' ? '🧘' : 
+                   session.type === 'pilates' ? '💪' :
+                   session.type === 'aerobics' ? '🏃' :
+                   session.type === 'zumba' ? '💃' :
+                   session.type === 'cross_circuit' ? '⚡' :
+                   session.type === 'kick_boxing' ? '🥊' : '🏋️'}
+                </span>
+                <h3>{session.name}</h3>
+                <span className={`status-badge ${session.status || 'scheduled'}`}>
+                  {session.status || 'scheduled'}
+                </span>
+              </div>
+              
+              <div className="session-details">
+                <div className="detail-row">
+                  <span className="detail-label">📅 Date:</span>
+                  <span className="detail-value">
+                    {new Date(session.date).toLocaleDateString()}
+                  </span>
+                </div>
+                
+                <div className="detail-row">
+                  <span className="detail-label">⏰ Time:</span>
+                  <span className="detail-value">{session.startTime} - {session.endTime}</span>
+                </div>
+                
+                <div className="detail-row">
+                  <span className="detail-label">⏱️ Duration:</span>
+                  <span className="detail-value">{session.duration} minutes</span>
+                </div>
+                
+                <div className="detail-row">
+                  <span className="detail-label">📍 Location:</span>
+                  <span className="detail-value">{session.location}</span>
+                </div>
+                
+                <div className="detail-row">
+                  <span className="detail-label">👥 Capacity:</span>
+                  <span className="detail-value">
+                    {session.currentParticipants || 0} / {session.maxParticipants}
+                  </span>
+                </div>
+                
+                {session.instructor && (
+                  <div className="detail-row">
+                    <span className="detail-label">👨‍🏫 Instructor:</span>
+                    <span className="detail-value">{session.instructor}</span>
+                  </div>
+                )}
+                
+                {session.description && (
+                  <div className="detail-row full-width">
+                    <span className="detail-label">📝 Description:</span>
+                    <span className="detail-value">{session.description}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default GymSessionManagement;

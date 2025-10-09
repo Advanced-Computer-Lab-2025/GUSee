@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import WorkshopApprovalDashboard from './WorkshopApprovalDashboard';
 import ConferenceManagement from './ConferenceManagement';
 import { eventAPI } from '../services/api';
+import GymSessionManagement from './GymSessionManagement';
 import '../styles/EventOffice.css';
 import VendorApplicationsList from './VendorApplicationsList';
 
@@ -535,6 +536,7 @@ const EventsOfficeDashboard = () => {
     { id: 'workshops', name: '📋 Workshop Approval', component: <WorkshopApprovalDashboard /> },
     { id: 'conferences', name: '🎪 Conference Management', component: <ConferenceManagement /> },
     { id: 'vendor-applications', name: '🏢 Vendor Applications', component: <VendorApplicationsList /> },
+      { id: 'gym-sessions', name: '🏋️ Gym Sessions', component: <GymSessionManagement refreshTrigger={refreshKey} onRefresh={handleRefresh} /> },
   ];
 
   const handleRefresh = () => {
@@ -592,6 +594,9 @@ const EventsOfficeDashboard = () => {
           </div>
            <div className="requirement-item">
             <strong>Req 75:</strong> View vendor participation requests in bazaars and booths
+          </div>
+          <div className="requirement-item">
+           <strong>Req 84:</strong> Events Office can create gym sessions
           </div>
         </div>
       </div>
