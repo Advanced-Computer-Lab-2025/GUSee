@@ -564,6 +564,32 @@ export const vendorAPI = {
         'x-session-id': sessionId || 'test-session'
       },
     });
+    const primary = await handleResponse(response);
+    // Fallback: if no bazaars in DB, fetch public upcoming (which has dummy data)
+    if (!primary || !Array.isArray(primary.results) || primary.results.length === 0) {
+      try {
+        const pub = await fetch(`${API_BASE}/events/upcoming?type=bazaar`);
+        const pubData = await handleResponse(pub);
+        // Mark as fallback to let UI disable actions like Apply
+        const mapped = Array.isArray(pubData.results) ? pubData.results.map(r => ({ ...r, _source: 'dummy' })) : [];
+        return { count: mapped.length, results: mapped };
+      } catch (_) {
+        // If public also fails, return the original
+        return primary;
+      }
+    }
+    return primary;
+  },
+  applyToBazaar: async (bazaarId, payload) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/bazaars/${bazaarId}/apply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify(payload)
+    });
     return handleResponse(response);
   }
 };

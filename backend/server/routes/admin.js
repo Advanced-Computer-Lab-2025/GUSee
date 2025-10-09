@@ -3,6 +3,8 @@ const router = express.Router();
 const RegistrationRequest = require('../models/RegistrationRequest');
 const User = require('../models/User');
 const Vendor = require('../models/Vendor');
+const BazaarApplication = require('../models/BazaarApplication');
+const Bazaar = require('../models/Bazaar');
 const requireAdmin = require('../middleware/requireAdmin');
 
 // Get all pending registration requests
@@ -169,6 +171,48 @@ router.post('/registration-requests/:id/reject', requireAdmin, async (req, res) 
   } catch (error) {
     console.error('Error in reject route:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// ===== Bazaar Applications Admin APIs =====
+// List applications with optional status filter
+router.get('/bazaar-applications', requireAdmin, async (req, res) => {
+  try {
+    const { status } = req.query;
+    const filter = status ? { status } : {};
+    const apps = await BazaarApplication.find(filter).populate('bazaarId', 'name startDate').populate('vendorId','companyName email').lean();
+    res.json({ count: apps.length, results: apps });
+  } catch (e) {
+    console.error('List bazaar applications error:', e);
+    res.status(500).json({ message: 'Server error listing applications' });
+  }
+});
+
+// Approve application
+router.put('/bazaar-applications/:id/approve', requireAdmin, async (req, res) => {
+  try {
+    const app = await BazaarApplication.findById(req.params.id);
+    if (!app) return res.status(404).json({ message: 'Application not found' });
+    app.status = 'approved';
+    await app.save();
+    res.json({ message: 'Application approved' });
+  } catch (e) {
+    console.error('Approve application error:', e);
+    res.status(500).json({ message: 'Server error approving application' });
+  }
+});
+
+// Reject application
+router.put('/bazaar-applications/:id/reject', requireAdmin, async (req, res) => {
+  try {
+    const app = await BazaarApplication.findById(req.params.id);
+    if (!app) return res.status(404).json({ message: 'Application not found' });
+    app.status = 'rejected';
+    await app.save();
+    res.json({ message: 'Application rejected' });
+  } catch (e) {
+    console.error('Reject application error:', e);
+    res.status(500).json({ message: 'Server error rejecting application' });
   }
 });
 

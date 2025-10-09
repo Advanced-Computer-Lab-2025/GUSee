@@ -1,0 +1,25 @@
+const mongoose = require('mongoose');
+
+const attendeeSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  email: { type: String, required: true, trim: true, lowercase: true }
+}, { _id: false });
+
+const bazaarApplicationSchema = new mongoose.Schema({
+  bazaarId: { type: mongoose.Schema.Types.ObjectId, ref: 'Bazaar', required: true },
+  vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true },
+  boothSize: { type: String, enum: ['2x2', '4x4'], required: true },
+  attendees: { type: [attendeeSchema], validate: v => Array.isArray(v) && v.length > 0 && v.length <= 5 },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+bazaarApplicationSchema.pre('save', function(next) {
+  this.updatedAt = Date.now();
+  next();
+});
+
+module.exports = mongoose.model('BazaarApplication', bazaarApplicationSchema);
+
+
