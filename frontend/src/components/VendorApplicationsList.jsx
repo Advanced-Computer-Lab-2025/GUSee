@@ -8,6 +8,8 @@ const VendorApplicationsList = () => {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [rejectionReasons, setRejectionReasons] = useState({});
+  const [processing, setProcessing] = useState({});
 
   useEffect(() => {
     console.log('🔍 VendorApplicationsList mounted');
@@ -45,7 +47,6 @@ const VendorApplicationsList = () => {
       const data = await response.json();
       console.log('✅ Vendor applications loaded:', data);
       
-      // Set the applications data
       setApplications(data.data || data);
       
     } catch (err) {
@@ -53,6 +54,85 @@ const VendorApplicationsList = () => {
       setError(`Failed to load vendor applications: ${err.message}`);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Handle application approval
+  const handleApprove = async (applicationId, type) => {
+    try {
+      setProcessing(prev => ({ ...prev, [applicationId]: 'approving' }));
+      
+      const endpoint = `http://localhost:4000/api/events/${type}-applications/${applicationId}/approve`;
+      const sessionId = localStorage.getItem('sessionId');
+      
+      const response = await fetch(endpoint, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || ''
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to approve application: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Application approved:', result);
+      
+      // Refresh the applications list
+      await fetchVendorApplications();
+      alert(`${type} application approved successfully!`);
+      
+    } catch (err) {
+      console.error('❌ Error approving application:', err);
+      alert(`Error approving application: ${err.message}`);
+    } finally {
+      setProcessing(prev => ({ ...prev, [applicationId]: null }));
+    }
+  };
+
+  // Handle application rejection
+  const handleReject = async (applicationId, type) => {
+    const rejectionReason = rejectionReasons[applicationId];
+    
+    if (!rejectionReason?.trim()) {
+      alert('Please provide a rejection reason');
+      return;
+    }
+
+    try {
+      setProcessing(prev => ({ ...prev, [applicationId]: 'rejecting' }));
+      
+      const endpoint = `http://localhost:4000/api/events/${type}-applications/${applicationId}/reject`;
+      const sessionId = localStorage.getItem('sessionId');
+      
+      const response = await fetch(endpoint, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || ''
+        },
+        body: JSON.stringify({ rejectionReason: rejectionReason.trim() })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to reject application: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Application rejected:', result);
+      
+      // Clear rejection reason and refresh list
+      setRejectionReasons(prev => ({ ...prev, [applicationId]: '' }));
+      await fetchVendorApplications();
+      alert(`${type} application rejected successfully!`);
+      
+    } catch (err) {
+      console.error('❌ Error rejecting application:', err);
+      alert(`Error rejecting application: ${err.message}`);
+    } finally {
+      setProcessing(prev => ({ ...prev, [applicationId]: null }));
     }
   };
 
@@ -141,6 +221,11 @@ const VendorApplicationsList = () => {
                   type="bazaar"
                   formatDate={formatDate}
                   formatSimpleDate={formatSimpleDate}
+                  onApprove={handleApprove}
+                  onReject={handleReject}
+                  rejectionReasons={rejectionReasons}
+                  setRejectionReasons={setRejectionReasons}
+                  processing={processing}
                 />
               ))
             ) : (
@@ -161,6 +246,11 @@ const VendorApplicationsList = () => {
                   type="booth"
                   formatDate={formatDate}
                   formatSimpleDate={formatSimpleDate}
+                  onApprove={handleApprove}
+                  onReject={handleReject}
+                  rejectionReasons={rejectionReasons}
+                  setRejectionReasons={setRejectionReasons}
+                  processing={processing}
                 />
               ))
             ) : (
@@ -173,8 +263,18 @@ const VendorApplicationsList = () => {
   );
 };
 
-// ApplicationCard Component - Simplified without actions
-const ApplicationCard = ({ application, type, formatDate, formatSimpleDate }) => {
+// Updated ApplicationCard Component with approval/rejection actions
+const ApplicationCard = ({ 
+  application, 
+  type, 
+  formatDate, 
+  formatSimpleDate,
+  onApprove,
+  onReject,
+  rejectionReasons,
+  setRejectionReasons,
+  processing
+}) => {
   const getStatusBadgeClass = (status) => {
     switch (status) {
       case 'pending': return 'status-pending';
@@ -183,6 +283,8 @@ const ApplicationCard = ({ application, type, formatDate, formatSimpleDate }) =>
       default: return 'status-pending';
     }
   };
+
+  const isProcessing = processing[application._id];
 
   return (
     <div className="application-card">
@@ -232,6 +334,38 @@ const ApplicationCard = ({ application, type, formatDate, formatSimpleDate }) =>
           </p>
         )}
       </div>
+
+      {/* Approval/Rejection Actions - Only show for pending applications */}
+      {application.status === 'pending' && (
+        <div className="card-actions">
+          <button 
+            onClick={() => onApprove(application._id, type)}
+            disabled={isProcessing}
+            className="btn-approve"
+          >
+            {isProcessing === 'approving' ? 'Approving...' : 'Approve'}
+          </button>
+          <div className="reject-section">
+            <input
+              type="text"
+              placeholder="Rejection reason..."
+              value={rejectionReasons[application._id] || ''}
+              onChange={(e) => setRejectionReasons(prev => ({
+                ...prev,
+                [application._id]: e.target.value
+              }))}
+              disabled={isProcessing}
+            />
+            <button 
+              onClick={() => onReject(application._id, type)}
+              disabled={isProcessing || !rejectionReasons[application._id]?.trim()}
+              className="btn-reject"
+            >
+              {isProcessing === 'rejecting' ? 'Rejecting...' : 'Reject'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Status information */}
       <div style={{ 

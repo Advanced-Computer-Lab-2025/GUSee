@@ -951,6 +951,90 @@ const getVendorParticipationRequests = async (req, res) => {
   }
 };
 
+// ========== VENDOR APPLICATION APPROVAL FUNCTIONS (Requirement 77) ========== //
+
+const approveBazaarApplication = async (req, res) => {
+  try {
+    const application = await BazaarApplication.findById(req.params.id);
+    if (!application) return res.status(404).json({ error: 'Bazaar application not found' });
+    if (application.status !== 'pending') return res.status(400).json({ error: 'Application is not pending approval' });
+    
+    application.status = 'approved';
+    application.reviewedBy = req.user._id.toString();
+    application.reviewedAt = new Date();
+    application.rejectionReason = undefined;
+    
+    await application.save();
+    
+    res.json({ message: 'Bazaar application approved successfully', application });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const rejectBazaarApplication = async (req, res) => {
+  try {
+    const { rejectionReason } = req.body;
+    if (!rejectionReason) return res.status(400).json({ error: 'Rejection reason is required' });
+    
+    const application = await BazaarApplication.findById(req.params.id);
+    if (!application) return res.status(404).json({ error: 'Bazaar application not found' });
+    if (application.status !== 'pending') return res.status(400).json({ error: 'Application is not pending approval' });
+    
+    application.status = 'rejected';
+    application.rejectionReason = rejectionReason.trim();
+    application.reviewedBy = req.user._id.toString();
+    application.reviewedAt = new Date();
+    
+    await application.save();
+    
+    res.json({ message: 'Bazaar application rejected successfully', application });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const approveBoothApplication = async (req, res) => {
+  try {
+    const application = await BoothApplication.findById(req.params.id);
+    if (!application) return res.status(404).json({ error: 'Booth application not found' });
+    if (application.status !== 'pending') return res.status(400).json({ error: 'Application is not pending approval' });
+    
+    application.status = 'approved';
+    application.reviewedBy = req.user._id.toString();
+    application.reviewedAt = new Date();
+    application.rejectionReason = undefined;
+    
+    await application.save();
+    
+    res.json({ message: 'Booth application approved successfully', application });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const rejectBoothApplication = async (req, res) => {
+  try {
+    const { rejectionReason } = req.body;
+    if (!rejectionReason) return res.status(400).json({ error: 'Rejection reason is required' });
+    
+    const application = await BoothApplication.findById(req.params.id);
+    if (!application) return res.status(404).json({ error: 'Booth application not found' });
+    if (application.status !== 'pending') return res.status(400).json({ error: 'Application is not pending approval' });
+    
+    application.status = 'rejected';
+    application.rejectionReason = rejectionReason.trim();
+    application.reviewedBy = req.user._id.toString();
+    application.reviewedAt = new Date();
+    
+    await application.save();
+    
+    res.json({ message: 'Booth application rejected successfully', application });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 // ========== EXPORTS ========== //
 
 module.exports = {
@@ -984,5 +1068,9 @@ module.exports = {
   deleteConference,
 
   // Vendor application functions
-  getVendorParticipationRequests
+  getVendorParticipationRequests,
+  approveBazaarApplication,
+  rejectBazaarApplication,
+  approveBoothApplication,
+  rejectBoothApplication
 };

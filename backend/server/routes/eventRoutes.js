@@ -4,10 +4,11 @@ const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
-const { getVendorParticipationRequests } = require('../controllers/eventController');
+const { getVendorParticipationRequests, approveBazaarApplication, 
+  rejectBazaarApplication, approveBoothApplication, rejectBoothApplication} = require('../controllers/eventController');
 const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
-const { verifyEventOffice } = require('../controllers/eventController');
+const { verifyEventOffice} = require('../controllers/eventController');
 
 // Apply Event Office middleware to all routes
 router.use(verifyEventOffice);
@@ -749,46 +750,18 @@ router.delete('/conferences/:id', async (req, res) => {
   }
 });
 
-// ==================== VENDOR APPLICATION ROUTES (Requirement 75) ====================
+// ==================== VENDOR APPLICATION ROUTES (Requirements 75 & 77) ====================
 
-router.get('/vendor-applications', async (req, res) => {
-  try {
-    console.log('📋 Events Office fetching all vendor participation requests...');
+// Get all vendor applications (Requirement 75)
+router.get('/vendor-applications', getVendorParticipationRequests);
 
-    // Get all bazaar applications with populated data
-    const bazaarApplications = await BazaarApplication.find()
-      .populate('bazaarId', 'name startDate endDate location description')
-      .populate('vendorId', 'companyName email status')
-      .sort({ createdAt: -1 });
+// Approve/Reject bazaar applications (Requirement 77)
+router.put('/bazaar-applications/:id/approve', approveBazaarApplication);
+router.put('/bazaar-applications/:id/reject', rejectBazaarApplication);
 
-    // Get all booth applications with populated data
-    const boothApplications = await BoothApplication.find()
-      .populate('vendorId', 'companyName email status')
-      .sort({ createdAt: -1 });
+// Approve/Reject booth applications (Requirement 77)
+router.put('/booth-applications/:id/approve', approveBoothApplication);
+router.put('/booth-applications/:id/reject', rejectBoothApplication);
 
-    console.log(`✅ Found ${bazaarApplications.length} bazaar applications and ${boothApplications.length} booth applications`);
-
-    res.status(200).json({
-      message: 'Vendor participation requests fetched successfully',
-      data: {
-        bazaarApplications: {
-          count: bazaarApplications.length,
-          applications: bazaarApplications
-        },
-        boothApplications: {
-          count: boothApplications.length,
-          applications: boothApplications
-        }
-      }
-    });
-
-  } catch (error) {
-    console.error('❌ Error fetching vendor participation requests:', error);
-    res.status(500).json({ 
-      error: 'Server error fetching vendor participation requests',
-      details: error.message 
-    });
-  }
-});
 
 module.exports = router;
