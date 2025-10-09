@@ -636,7 +636,8 @@ const EventOfficeDashboard = () => {
     try {
       setLoading(true);
       const response = await eventAPI.getBazaars();
-      setBazaars(response.bazaars || []);
+      const activeBazaars = (response.bazaars || []).filter(bazaar => !bazaar.deleted);
+      setBazaars(activeBazaars);
     } catch (error) {
       console.error('Error loading bazaars:', error);
     } finally {
@@ -648,7 +649,8 @@ const EventOfficeDashboard = () => {
     try {
       setLoading(true);
       const response = await eventAPI.getTrips();
-      setTrips(response.trips || []);
+      const activeTrips = (response.trips || []).filter(trip => !trip.deleted);
+      setTrips(activeTrips);
     } catch (error) {
       console.error('Error loading trips:', error);
     } finally {
@@ -664,6 +666,47 @@ const EventOfficeDashboard = () => {
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleString();
+  };
+
+  const handleDeleteBazaar = async (bazaarId, bazaarName) => {
+    if (!window.confirm(`Are you sure you want to delete the bazaar "${bazaarName}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await eventAPI.deleteBazaar(bazaarId);
+      
+      // Show success message
+      alert('Bazaar deleted successfully!');
+      
+      // Reload the bazaars list
+      loadBazaars();
+    } catch (error) {
+      console.error('Error deleting bazaar:', error);
+      alert(`Error deleting bazaar: ${error.response?.data?.error || error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteTrip = async (tripId, tripName) => {
+    if (!window.confirm(`Are you sure you want to delete the trip "${tripName}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await eventAPI.deleteTrip(tripId);
+      
+      alert('Trip deleted successfully!');
+      loadTrips();
+    } catch (error) {
+      console.error('Error deleting trip:', error);
+      alert(`Error deleting trip: ${error.response?.data?.error || error.message}`);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const renderContent = () => {
@@ -752,7 +795,13 @@ const EventOfficeDashboard = () => {
                     >
                       {new Date(bazaar.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
                     </button>
-                  </div>
+                    <button onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
+                        disabled={new Date(bazaar.startDate) <= new Date()}
+                        className="delete-btn"
+                      >
+                        Delete
+                      </button>
+                    </div>
                 ))}
               </div>
             )}
@@ -796,6 +845,12 @@ const EventOfficeDashboard = () => {
                       className="edit-btn"
                     >
                       {new Date(trip.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
+                    </button>
+                    <button onClick={() => handleDeleteTrip(trip._id, trip.name)}
+                      disabled={new Date(trip.startDate) <= new Date()}
+                      className="delete-btn"
+                    >
+                      Delete
                     </button>
                   </div>
                 ))}

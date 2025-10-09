@@ -7,13 +7,17 @@ const ConferenceManagement = () => {
   const [editingConference, setEditingConference] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [deletingIds, setDeletingIds] = useState(new Set());
 
   // Fetch all conferences
   const fetchConferences = async () => {
     try {
       setLoading(true);
       const response = await eventAPI.getConferences();
-      setConferences(response.conferences || []);
+      const activeConferences = (response.conferences || []).filter(
+      conf => !conf.deleted
+    );
+      setConferences(activeConferences);
       setMessage('');
     } catch (error) {
       console.error('Error fetching conferences:', error);
@@ -54,6 +58,32 @@ const ConferenceManagement = () => {
       setMessage('Error updating conference: ' + error.message);
     }
   };
+
+    const deleteConference = async (conferenceId) => {
+  if (window.confirm('Are you sure you want to delete this conference? This action cannot be undone.')) {
+    setDeletingIds(prev => new Set(prev).add(conferenceId));
+    
+    try {
+      await eventAPI.deleteConference(conferenceId);
+      setMessage('Conference deleted successfully!');
+      
+      // 🚨 IMPORTANT: Update the state to remove the deleted conference
+      setConferences(prevConferences => 
+        prevConferences.filter(conf => conf._id !== conferenceId)
+      );
+      
+    } catch (error) {
+      console.error('Error deleting conference:', error);
+      setMessage(`Error deleting conference: ${error.message}`);
+    } finally {
+      setDeletingIds(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(conferenceId);
+        return newSet;
+      });
+    }
+  }
+};
 
   // Test functions for debugging
   const testBackendConnection = async () => {
@@ -165,6 +195,8 @@ const ConferenceManagement = () => {
               key={conference._id}
               conference={conference}
               onEdit={() => setEditingConference(conference)}
+              onDelete={deleteConference}
+              isDeleting={deletingIds.has(conference._id)}
             />
           ))
         )}
@@ -381,7 +413,7 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
 };
 
 // Conference Card Component
-const ConferenceCard = ({ conference, onEdit }) => {
+const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) => {
   return (
     <div className="conference-card">
       <div className="conference-header">
@@ -406,8 +438,25 @@ const ConferenceCard = ({ conference, onEdit }) => {
         <button 
           className="btn-edit"
           onClick={onEdit}
+          disabled={isDeleting}
         >
           ✏️ Edit
+        </button>
+          <button 
+          className="btn-delete"
+          onClick={() => onDelete(conference._id)}
+          disabled={isDeleting}
+          style={{
+            backgroundColor: isDeleting ? '#6c757d' : '#dc3545',
+            color: 'white',
+            border: 'none',
+            padding: '8px 12px',
+            borderRadius: '4px',
+            cursor: isDeleting ? 'not-allowed' : 'pointer',
+            marginLeft: '8px'
+          }}
+        >
+          {isDeleting ? '⏳ Deleting...' : '🗑️ Delete'}
         </button>
       </div>
     </div>

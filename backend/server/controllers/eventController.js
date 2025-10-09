@@ -3,6 +3,8 @@ const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
 const User = require('../models/User');
+const BazaarApplication = require('../models/BazaarApplication');
+const BoothApplication = require('../models/BoothApplication');
 const mongoose = require('mongoose');
 
 // We'll discover the existing Event Office ID from your data
@@ -619,6 +621,336 @@ const getConferences = async (req, res) => {
   }
 };
 
+// ========== EVENT DELETION FUNCTIONS (Requirement 48) ========== //
+
+// Helper function to check registration counts
+const getRegistrationCount = async (eventType, eventId) => {    
+  try {
+    let event;
+    
+    switch (eventType) {
+      case 'bazaar':
+        event = await Bazaar.findById(eventId);
+        // Bazaar uses 'attendees' array field
+        return event && event.attendees ? event.attendees.length : 0;
+        
+      case 'trip':
+        event = await Trip.findById(eventId);
+        // Trip uses 'participants' array field  
+        return event && event.participants ? event.participants.length : 0;
+        
+      case 'workshop':
+        event = await Workshop.findById(eventId);
+        // Workshop uses 'registeredUsers' array field
+        return event && event.registeredUsers ? event.registeredUsers.length : 0;
+        
+      case 'conference':
+        event = await Conference.findById(eventId);
+        // Conference uses 'attendees' array field
+        return event && event.attendees ? event.attendees.length : 0;
+        
+      default:
+        return 0;
+    }
+  } catch (error) {
+    console.error('Error checking registration count:', error);
+    return 0;
+  }
+};
+
+// Helper to check if event can be deleted (additional business logic)
+const canEventBeDeleted = (event) => {
+  if (!event) return { canDelete: false, reason: 'Event not found' };
+  
+  // Check if event is already deleted
+  if (event.deleted) {
+    return { canDelete: false, reason: 'Event is already deleted' };
+  }
+  
+  // Check if event has already started (optional business rule)
+  if (new Date(event.startDate) <= new Date()) {
+    return { canDelete: false, reason: 'Event has already started' };
+  }
+  
+  return { canDelete: true, reason: '' };
+}
+
+// Delete Bazaar (Requirement 48)
+const deleteBazaar = async (req, res) => {
+  try {
+    const bazaarId = req.params.id;
+    console.log('🗑️ Events Office deleting bazaar with ID:', bazaarId);
+
+    const bazaar = await Bazaar.findById(bazaarId);
+    if (!bazaar) {
+      return res.status(404).json({ error: 'Bazaar not found' });
+    }
+
+    // Check additional deletion conditions
+    const deletionCheck = canEventBeDeleted(bazaar);
+    if (!deletionCheck.canDelete) {
+      return res.status(400).json({ error: deletionCheck.reason });
+    }
+
+    // Check if anyone registered for this bazaar - USING CORRECT 'attendees' FIELD
+    const registrationCount = await getRegistrationCount('bazaar', bazaarId);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete bazaar. There are registered participants.',
+        registrations: registrationCount,
+        message: `This bazaar has ${registrationCount} registered attendee(s)`
+      });
+    }
+
+    // Soft delete
+    bazaar.deleted = true;
+    bazaar.deletedAt = new Date();
+    bazaar.deletedBy = req.user._id.toString();
+    await bazaar.save();
+
+    console.log('✅ Bazaar deleted successfully by Events Office:', bazaar.name);
+
+    res.json({
+      message: 'Bazaar deleted successfully',
+      bazaar: {
+        id: bazaar._id,
+        name: bazaar.name,
+        deleted: true,
+        deletedAt: bazaar.deletedAt,
+        registrationsAtTimeOfDeletion: registrationCount
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting bazaar:', error);
+    res.status(500).json({ 
+      error: 'Server error deleting bazaar',
+      details: error.message 
+    });
+  }
+};
+
+// Delete Trip (Requirement 48)
+const deleteTrip = async (req, res) => {
+  try {
+    const tripId = req.params.id;
+    console.log('🗑️ Events Office deleting trip with ID:', tripId);
+
+    const trip = await Trip.findById(tripId);
+    if (!trip) {
+      return res.status(404).json({ error: 'Trip not found' });
+    }
+
+    // Check additional deletion conditions
+    const deletionCheck = canEventBeDeleted(trip);
+    if (!deletionCheck.canDelete) {
+      return res.status(400).json({ error: deletionCheck.reason });
+    }
+
+    // Check if anyone registered for this trip - USING CORRECT 'participants' FIELD
+    const registrationCount = await getRegistrationCount('trip', tripId);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete trip. There are registered participants.',
+        registrations: registrationCount,
+        message: `This trip has ${registrationCount} registered participant(s)`
+      });
+    }
+
+    // Soft delete
+    trip.deleted = true;
+    trip.deletedAt = new Date();
+    trip.deletedBy = req.user._id.toString();
+    await trip.save();
+
+    console.log('✅ Trip deleted successfully by Events Office:', trip.name);
+
+    res.json({
+      message: 'Trip deleted successfully',
+      trip: {
+        id: trip._id,
+        name: trip.name,
+        deleted: true,
+        deletedAt: trip.deletedAt,
+        registrationsAtTimeOfDeletion: registrationCount
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting trip:', error);
+    res.status(500).json({ 
+      error: 'Server error deleting trip',
+      details: error.message 
+    });
+  }
+};
+
+// Delete Conference (Requirement 48)
+const deleteConference = async (req, res) => {
+  try {
+    const conferenceId = req.params.id;
+    console.log('🗑️ Events Office deleting conference with ID:', conferenceId);
+
+    const conference = await Conference.findById(conferenceId);
+    if (!conference) {
+      return res.status(404).json({ error: 'Conference not found' });
+    }
+
+    // Check additional deletion conditions
+    const deletionCheck = canEventBeDeleted(conference);
+    if (!deletionCheck.canDelete) {
+      return res.status(400).json({ error: deletionCheck.reason });
+    }
+
+    // Check if anyone registered for this conference - USING CORRECT 'attendees' FIELD
+    const registrationCount = await getRegistrationCount('conference', conferenceId);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete conference. There are registered participants.',
+        registrations: registrationCount,
+        message: `This conference has ${registrationCount} registered attendee(s)`
+      });
+    }
+
+    // Soft delete
+    conference.deleted = true;
+    conference.deletedAt = new Date();
+    conference.deletedBy = req.user._id.toString();
+    await conference.save();
+
+    console.log('✅ Conference deleted successfully by Events Office:', conference.name);
+
+    res.json({
+      message: 'Conference deleted successfully',
+      conference: {
+        id: conference._id,
+        name: conference.name,
+        deleted: true,
+        deletedAt: conference.deletedAt,
+        registrationsAtTimeOfDeletion: registrationCount
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting conference:', error);
+    res.status(500).json({ 
+      error: 'Server error deleting conference',
+      details: error.message 
+    });
+  }
+};
+
+// Delete Workshop (Optional - if Events Office should be able to delete workshops)
+const deleteWorkshop = async (req, res) => {
+  try {
+    const workshopId = req.params.id;
+    console.log('🗑️ Events Office deleting workshop with ID:', workshopId);
+
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ error: 'Workshop not found' });
+    }
+
+    // Check additional deletion conditions
+    const deletionCheck = canEventBeDeleted(workshop);
+    if (!deletionCheck.canDelete) {
+      return res.status(400).json({ error: deletionCheck.reason });
+    }
+
+    // Check if anyone registered for this workshop - USING CORRECT 'registeredUsers' FIELD
+    const registrationCount = await getRegistrationCount('workshop', workshopId);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete workshop. There are registered participants.',
+        registrations: registrationCount,
+        message: `This workshop has ${registrationCount} registered user(s)`
+      });
+    }
+
+    if (workshop.status === 'approved' || workshop.isPublished) {
+            return res.status(400).json({ 
+                error: 'Cannot delete workshop that has been approved and published'
+            });
+        }
+        
+        // NEW: Optional - Check if workshop has started
+        if (new Date(workshop.startDate) <= new Date()) {
+            return res.status(400).json({ 
+                error: 'Cannot delete workshop that has already started'
+            });
+        }
+
+    // Soft delete
+    workshop.deleted = true;
+    workshop.deletedAt = new Date();
+    workshop.deletedBy = req.user._id.toString();
+    await workshop.save();
+
+    console.log('✅ Workshop deleted successfully by Events Office:', workshop.name);
+
+    res.json({
+      message: 'Workshop deleted successfully',
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        deleted: true,
+        deletedAt: workshop.deletedAt,
+        registrationsAtTimeOfDeletion: registrationCount
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting workshop:', error);
+    res.status(500).json({ 
+      error: 'Server error deleting workshop',
+      details: error.message 
+    });
+  }
+};
+
+// ========== VENDOR APPLICATION FUNCTIONS (Requirement 75) ========== //
+
+// Get all vendor participation requests for bazaars and booths (Requirement 75)
+const getVendorParticipationRequests = async (req, res) => {
+  try {
+    console.log('📋 Events Office fetching all vendor participation requests...');
+
+    // Get all bazaar applications with populated data
+    const bazaarApplications = await BazaarApplication.find()
+      .populate('bazaarId', 'name startDate endDate location description')
+      .populate('vendorId', 'companyName email status')
+      .sort({ createdAt: -1 });
+
+    // Get all booth applications with populated data
+    const boothApplications = await BoothApplication.find()
+      .populate('vendorId', 'companyName email status')
+      .sort({ createdAt: -1 });
+
+    console.log(`✅ Found ${bazaarApplications.length} bazaar applications and ${boothApplications.length} booth applications`);
+
+    res.status(200).json({
+      message: 'Vendor participation requests fetched successfully',
+      data: {
+        bazaarApplications: {
+          count: bazaarApplications.length,
+          applications: bazaarApplications
+        },
+        boothApplications: {
+          count: boothApplications.length,
+          applications: boothApplications
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error fetching vendor participation requests:', error);
+    res.status(500).json({ 
+      error: 'Server error fetching vendor participation requests',
+      details: error.message 
+    });
+  }
+};
+
 // ========== EXPORTS ========== //
 
 module.exports = {
@@ -629,11 +961,13 @@ module.exports = {
   createBazaar,
   getBazaars,
   editBazaar,
+  deleteBazaar,
   
   // Trip functions
   createTrip,
   getTrips,
   editTrip,
+  deleteTrip,
   
   // Workshop approval functions
   getPendingWorkshops,
@@ -641,9 +975,14 @@ module.exports = {
   approveWorkshop,
   rejectWorkshop,
   requestWorkshopEdits,
+  deleteWorkshop,
   
   // Conference functions
   createConference,
   editConference,
-  getConferences
+  getConferences,
+  deleteConference,
+
+  // Vendor application functions
+  getVendorParticipationRequests
 };

@@ -4,6 +4,9 @@ const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
+const { getVendorParticipationRequests } = require('../controllers/eventController');
+const BazaarApplication = require('../models/BazaarApplication');
+const BoothApplication = require('../models/BoothApplication');
 const { verifyEventOffice } = require('../controllers/eventController');
 
 // Apply Event Office middleware to all routes
@@ -13,6 +16,26 @@ router.use(verifyEventOffice);
 router.get('/test', (req, res) => {
   res.json({ message: 'Event routes are working!' });
 });
+
+// REPLACE the entire getRegistrationCount function with this:
+const getRegistrationCount = (doc) => {
+  if (!doc) return 0;
+  
+  // Check for registration arrays that actually exist in your models
+  const candidates = [
+    doc.attendees,
+    doc.participants,
+    doc.registeredUsers,
+    doc.registrations
+  ];
+  
+  for (const arr of candidates) {
+    if (Array.isArray(arr)) return arr.length;
+  }
+  
+  // If no array found, return 0 (allow deletion)
+  return 0;
+};
 
 // ==================== BAZAAR ROUTES ====================
 
@@ -98,6 +121,53 @@ router.put('/bazaars/:id', async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Error updating bazaar:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete('/bazaars/:id', async (req, res) => {
+  try {
+    const bazaarId = req.params.id;
+    console.log('🗑️ Deleting bazaar with ID:', bazaarId);
+
+    const bazaar = await Bazaar.findById(bazaarId);
+    if (!bazaar) {
+      return res.status(404).json({ error: 'Bazaar not found' });
+    }
+
+    // Check if bazaar has already been soft-deleted
+    if (bazaar.deleted) {
+      return res.status(400).json({ error: 'Bazaar has already been deleted' });
+    }
+
+    // Check if anyone registered for this bazaar
+    const registrationCount = getRegistrationCount(bazaar);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete bazaar. There are registered participants.',
+        registrations: registrationCount
+      });
+    }
+
+    // Soft delete the bazaar
+    bazaar.deleted = true;
+    bazaar.deletedAt = new Date();
+    await bazaar.save();
+
+    console.log('✅ Bazaar soft-deleted successfully');
+
+    res.json({
+      message: 'Bazaar deleted successfully',
+      bazaar: {
+        id: bazaar._id,
+        name: bazaar.name,
+        deleted: bazaar.deleted,
+        deletedAt: bazaar.deletedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting bazaar:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -190,6 +260,53 @@ router.put('/trips/:id', async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Error updating trip:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete('/trips/:id', async (req, res) => {
+  try {
+    const tripId = req.params.id;
+    console.log('🗑️ Deleting trip with ID:', tripId);
+
+    const trip = await Trip.findById(tripId);
+    if (!trip) {
+      return res.status(404).json({ error: 'Trip not found' });
+    }
+
+    // Check if trip has already been soft-deleted
+    if (trip.deleted) {
+      return res.status(400).json({ error: 'Trip has already been deleted' });
+    }
+
+    // Check if anyone registered for this trip
+    const registrationCount = getRegistrationCount(trip);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete trip. There are registered participants.',
+        registrations: registrationCount
+      });
+    }
+
+    // Soft delete the trip
+    trip.deleted = true;
+    trip.deletedAt = new Date();
+    await trip.save();
+
+    console.log('✅ Trip soft-deleted successfully');
+
+    res.json({
+      message: 'Trip deleted successfully',
+      trip: {
+        id: trip._id,
+        name: trip.name,
+        deleted: trip.deleted,
+        deletedAt: trip.deletedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting trip:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -385,6 +502,53 @@ router.put('/workshops/:id/request-edits', async (req, res) => {
   }
 });
 
+router.delete('/workshops/:id', async (req, res) => {
+  try {
+    const workshopId = req.params.id;
+    console.log('🗑️ Deleting workshop with ID:', workshopId);
+
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ error: 'Workshop not found' });
+    }
+
+    // Check if workshop has already been soft-deleted
+    if (workshop.deleted) {
+      return res.status(400).json({ error: 'Workshop has already been deleted' });
+    }
+
+    // Check if anyone registered for this workshop
+    const registrationCount = getRegistrationCount(workshop);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete workshop. There are registered participants.',
+        registrations: registrationCount
+      });
+    }
+
+    // Soft delete the workshop
+    workshop.deleted = true;
+    workshop.deletedAt = new Date();
+    await workshop.save();
+
+    console.log('✅ Workshop soft-deleted successfully');
+
+    res.json({
+      message: 'Workshop deleted successfully',
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        deleted: workshop.deleted,
+        deletedAt: workshop.deletedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting workshop:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ==================== CONFERENCE MANAGEMENT ROUTES ====================
 
 router.get('/conferences', async (req, res) => {
@@ -529,6 +693,101 @@ router.put('/conferences/:id', async (req, res) => {
   } catch (error) {
     console.error('❌ Error updating conference:', error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete('/conferences/:id', async (req, res) => {
+  try {
+    const conferenceId = req.params.id;
+    console.log('🗑️ Deleting conference with ID:', conferenceId);
+
+    const conference = await Conference.findById(conferenceId);
+    if (!conference) {
+      return res.status(404).json({ error: 'Conference not found' });
+    }
+
+    // Check if conference has already been soft-deleted
+    if (conference.deleted) {
+      return res.status(400).json({ error: 'Conference has already been deleted' });
+    }
+
+    // Check if anyone registered for this conference
+    const registrationCount = getRegistrationCount(conference);
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete conference. There are registered participants.',
+        registrations: registrationCount
+      });
+    }
+
+    // Soft delete the conference
+    conference.deleted = true;
+    conference.deletedAt = new Date();
+    await conference.save();
+
+    console.log('✅ Conference soft-deleted successfully:', conference.name);
+
+    // RETURN A PROPER JSON RESPONSE
+    res.status(200).json({
+      success: true,
+      message: 'Conference deleted successfully',
+      conference: {
+        id: conference._id,
+        name: conference.name,
+        deleted: conference.deleted,
+        deletedAt: conference.deletedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting conference:', error);
+    // RETURN A PROPER JSON ERROR RESPONSE
+    res.status(500).json({ 
+      success: false,
+      error: error.message 
+    });
+  }
+});
+
+// ==================== VENDOR APPLICATION ROUTES (Requirement 75) ====================
+
+router.get('/vendor-applications', async (req, res) => {
+  try {
+    console.log('📋 Events Office fetching all vendor participation requests...');
+
+    // Get all bazaar applications with populated data
+    const bazaarApplications = await BazaarApplication.find()
+      .populate('bazaarId', 'name startDate endDate location description')
+      .populate('vendorId', 'companyName email status')
+      .sort({ createdAt: -1 });
+
+    // Get all booth applications with populated data
+    const boothApplications = await BoothApplication.find()
+      .populate('vendorId', 'companyName email status')
+      .sort({ createdAt: -1 });
+
+    console.log(`✅ Found ${bazaarApplications.length} bazaar applications and ${boothApplications.length} booth applications`);
+
+    res.status(200).json({
+      message: 'Vendor participation requests fetched successfully',
+      data: {
+        bazaarApplications: {
+          count: bazaarApplications.length,
+          applications: bazaarApplications
+        },
+        boothApplications: {
+          count: boothApplications.length,
+          applications: boothApplications
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error fetching vendor participation requests:', error);
+    res.status(500).json({ 
+      error: 'Server error fetching vendor participation requests',
+      details: error.message 
+    });
   }
 });
 

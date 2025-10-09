@@ -150,6 +150,37 @@ export const eventAPI = {
     }
   },
 
+  deleteBazaar: async (bazaarId) => {
+    console.log('🔄 Deleting bazaar:', bazaarId);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      console.log('🔧 Bazaar deletion response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Bazaar deletion failed:', errorText);
+        throw new Error(`Failed to delete bazaar: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Bazaar deleted successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error deleting bazaar:', error);
+      throw error;
+    }
+  },
+
   // Trip operations
   createTrip: async (tripData) => {
     console.log('🔄 Creating trip:', tripData);
@@ -240,6 +271,37 @@ export const eventAPI = {
       return result;
     } catch (error) {
       console.error('❌ Network error fetching trips:', error);
+      throw error;
+    }
+  },
+
+  deleteTrip: async (tripId) => {
+    console.log('🔄 Deleting trip:', tripId);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/trips/${tripId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      console.log('🔧 Trip deletion response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Trip deletion failed:', errorText);
+        throw new Error(`Failed to delete trip: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Trip deleted successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error deleting trip:', error);
       throw error;
     }
   },
@@ -442,6 +504,37 @@ export const eventAPI = {
     }
   },
 
+  deleteWorkshop: async (workshopId) => {
+    console.log('🔄 Deleting workshop:', workshopId);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      console.log('🔧 Workshop deletion response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Workshop deletion failed:', errorText);
+        throw new Error(`Failed to delete workshop: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Workshop deleted successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Network error deleting workshop:', error);
+      throw error;
+    }
+  },
+
   // Conference operations
   getConferences: async () => {
     console.log('🔄 Fetching conferences...');
@@ -551,6 +644,37 @@ export const eventAPI = {
       throw error;
     }
   },
+
+deleteConference: async (conferenceId) => {
+  console.log('🔄 Deleting conference:', conferenceId);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    console.log('🔧 Conference deletion response status:', response.status);
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Conference deletion failed:', errorText);
+      throw new Error(`Failed to delete conference: ${response.status} ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    console.log('✅ Conference deleted successfully:', result);
+    return result;
+  } catch (error) {
+    console.error('❌ Network error deleting conference:', error);
+    throw error;
+  }
+},
 };
 
 // Vendor-specific API

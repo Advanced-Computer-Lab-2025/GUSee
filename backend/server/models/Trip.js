@@ -62,7 +62,11 @@ const tripSchema = new mongoose.Schema({
   },
   deletedAt: {
     type: Date
-  }
+  },
+  participants: [{
+    type: String,
+    default: []
+  }]
 });
 
 tripSchema.pre('save', function(next) {

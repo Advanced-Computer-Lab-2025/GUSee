@@ -82,7 +82,11 @@ const conferenceSchema = new mongoose.Schema({
   },
   deletedAt: {
     type: Date
-  }
+  },
+  attendees: [{
+    type: String,
+    default: []
+  }]
 });
 
 conferenceSchema.pre('save', function(next) {

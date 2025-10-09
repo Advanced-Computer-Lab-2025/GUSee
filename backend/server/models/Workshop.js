@@ -111,7 +111,11 @@ const workshopSchema = new mongoose.Schema({
   },
   deletedAt: {
     type: Date
-  }
+  },
+  registeredUsers: [{
+    type: String,
+    default: []
+  }]
 });
 
 workshopSchema.pre('save', function(next) {

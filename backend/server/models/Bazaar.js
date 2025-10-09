@@ -52,7 +52,11 @@ const bazaarSchema = new mongoose.Schema({
   },
   deletedAt: {
     type: Date
-  }
+  },
+  attendees: [{
+    type: String,
+    default: []
+  }]
 });
 
 bazaarSchema.pre('save', function(next) {
