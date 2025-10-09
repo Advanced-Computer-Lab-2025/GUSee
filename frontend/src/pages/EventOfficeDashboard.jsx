@@ -4,6 +4,7 @@ import { eventAPI } from '../services/api';
 import WorkshopApprovalDashboard from '../components/WorkshopApprovalDashboard';
 import ConferenceManagement from '../components/ConferenceManagement';
 import '../styles/EventsOffice.css';
+import VendorApplicationsList from '../components/VendorApplicationsList';
 
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -866,6 +867,10 @@ const EventOfficeDashboard = () => {
       // NEW: Conference Management Tab
       case 'conferences':
         return <ConferenceManagement />;
+
+      // NEW: Vendor Applications Tab
+      case 'vendor-applications':
+        return <VendorApplicationsList />;
       
       default:
         return (
@@ -896,6 +901,12 @@ const EventOfficeDashboard = () => {
                 <p className="stat-number">Manage</p>
                 <button onClick={() => setActiveView('conferences')}>View All</button>
               </div>
+              {/* New: Vendors stats */}
+              <div className="stat-card">
+                <h3>Vendor Applications</h3>
+                <p className="stat-number">Manage</p>
+                <button onClick={() => setActiveView('vendor-applications')}>Review</button>
+              </div>
             </div>
             
             <div className="quick-actions">
@@ -924,6 +935,12 @@ const EventOfficeDashboard = () => {
                   className="action-btn primary"
                 >
                   Review Workshops
+                </button>
+                <button 
+                  onClick={() => setActiveView('vendor-applications')}
+                  className="action-btn primary"
+                >
+                  Review Vendor Applications
                 </button>
               </div>
             </div>
@@ -996,6 +1013,12 @@ const EventOfficeDashboard = () => {
           className={activeView === 'conferences' ? 'active' : ''}
         >
           🎪 Conference Management
+        </button>
+        <button 
+          onClick={() => setActiveView('vendor-applications')}
+          className={activeView === 'vendor-applications' ? 'active' : ''}
+        >
+          🏢 Vendor Applications
         </button>
       </nav>
 

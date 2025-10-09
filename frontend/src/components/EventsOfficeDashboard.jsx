@@ -3,6 +3,7 @@ import WorkshopApprovalDashboard from './WorkshopApprovalDashboard';
 import ConferenceManagement from './ConferenceManagement';
 import { eventAPI } from '../services/api';
 import '../styles/EventOffice.css';
+import VendorApplicationsList from './VendorApplicationsList';
 
 // Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -533,6 +534,7 @@ const EventsOfficeDashboard = () => {
     { id: 'trips', name: '✈️ Trip Management', component: <TripManagement refreshTrigger={refreshKey} onRefresh={handleRefresh} /> },
     { id: 'workshops', name: '📋 Workshop Approval', component: <WorkshopApprovalDashboard /> },
     { id: 'conferences', name: '🎪 Conference Management', component: <ConferenceManagement /> },
+    { id: 'vendor-applications', name: '🏢 Vendor Applications', component: <VendorApplicationsList /> },
   ];
 
   const handleRefresh = () => {
@@ -587,6 +589,9 @@ const EventsOfficeDashboard = () => {
           </div>
           <div className="requirement-item">
             <strong>Req 46:</strong> Events Office can edit conference details
+          </div>
+           <div className="requirement-item">
+            <strong>Req 75:</strong> View vendor participation requests in bazaars and booths
           </div>
         </div>
       </div>
