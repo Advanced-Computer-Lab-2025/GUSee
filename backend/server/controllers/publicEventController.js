@@ -28,6 +28,7 @@ exports.getUpcoming = async (req, res, next) => {
     const startLower = from ? new Date(from) : now;
     const endUpper = to ? new Date(to) : null;
     const want = t => !type || type === t;
+
     const baseDate = () => {
       const f = { endDate: { $gte: now }, startDate: { $gte: startLower } };
       if (endUpper) f.startDate.$lte = endUpper;
@@ -35,10 +36,18 @@ exports.getUpcoming = async (req, res, next) => {
     };
 
     const queries = [];
-    if (want('bazaar')) queries.push(Bazaar.find(baseDate()).populate('vendors','name approved').lean());
-    if (want('trip')) queries.push(Trip.find(baseDate()).lean());
-    if (want('conference')) queries.push(Conference.find({ ...baseDate(), status: 'published' }).lean());
-    if (want('workshop')) queries.push(Workshop.find({ ...baseDate(), status: 'approved', isPublished: true }).lean());
+
+    if (want('bazaar')) {
+      let q = Bazaar.find(baseDate());
+      if (Bazaar.schema.path('vendors')) {
+        q = q.populate({ path: 'vendors', select: 'companyName email approved name' });
+      }
+      queries.push(q.lean());
+    }
+
+    if (want('trip'))        queries.push(Trip.find(baseDate()).lean());
+    if (want('conference'))  queries.push(Conference.find({ ...baseDate(), status: 'published' }).lean());
+    if (want('workshop'))    queries.push(Workshop.find({ ...baseDate(), status: 'approved', isPublished: true }).lean());
 
     const chunks = await Promise.all(queries);
     const all = chunks.flat().map(d => {
@@ -64,9 +73,17 @@ exports.searchEvents = async (req, res, next) => {
     const want = t => !type || type === t;
 
     const queries = [];
-    if (want('bazaar')) queries.push(Bazaar.find(nameFilter).populate('vendors','name approved').lean());
-    if (want('trip')) queries.push(Trip.find(nameFilter).lean());
-    if (want('conference')) queries.push(Conference.find({ ...nameFilter, status: 'published' }).lean());
+
+    if (want('bazaar')) {
+      let qy = Bazaar.find(nameFilter);
+      if (Bazaar.schema.path('vendors')) {
+        qy = qy.populate({ path: 'vendors', select: 'companyName email approved name' });
+      }
+      queries.push(qy.lean());
+    }
+
+    if (want('trip'))        queries.push(Trip.find(nameFilter).lean());
+    if (want('conference'))  queries.push(Conference.find({ ...nameFilter, status: 'published' }).lean());
     if (want('workshop')) {
       const profFilter = prof ? { professors: { $elemMatch: { $regex: prof, $options: 'i' } } } : {};
       queries.push(Workshop.find({ ...nameFilter, ...profFilter, status: 'approved', isPublished: true }).lean());

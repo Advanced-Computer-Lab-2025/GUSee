@@ -7,6 +7,8 @@ const publicEventRoutes = require('./server/routes/publicEventRoutes');
 const vendorRoutes = require('./server/routes/vendorRoutes');
 const secureEventRoutes = require('./server/routes/secureEventRoutes');
 const adminRoutes = require('./server/routes/admin');
+const registrationRoutes= require( "./server/routes/registrationRoutes");
+const gymScheduleRoutes = require("./server/routes/gymScheduleRoutes");
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -20,10 +22,12 @@ app.use(express.json()); // This line is crucial for parsing JSON bodies
 app.use('/api/auth', authRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/workshops', workshopRoutes);
-app.use('/api/events', publicEventRoutes); 
+//app.use('/api/events', publicEventRoutes); 
 app.use('/api/secure/events', secureEventRoutes);
+app.use("/api/secure/gym", gymScheduleRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/vendor', vendorRoutes);
+app.use("/api/secure/registrations", registrationRoutes);
 app.get('/', (req, res) => {
   res.send('Backend is running!');
 });
