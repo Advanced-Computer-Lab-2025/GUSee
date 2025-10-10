@@ -22,6 +22,16 @@ const HARDCODED_ACCOUNTS = {
       lastName: 'Office', 
       role: 'event_office'
     }
+  ],
+  professor: [
+    {
+      _id: '000000000000000000000001', 
+      email: 'prof@guc.edu.eg',
+      password: 'prof123',
+      firstName: 'John',
+      lastName: 'Doe',
+      role: 'professor'
+    }
   ]
 };
 
@@ -166,7 +176,7 @@ const login = async (req, res) => {
     const { email, password, role } = req.body;
 
     // hardcoded accounts (admin and event_office)
-    if (role === 'admin' || role === 'event_office') {
+    if (role === 'admin' || role === 'event_office'||HARDCODED_ACCOUNTS[role]) {
       const result = handleHardcodedLogin(role, email, password);
       if (!result) {
         return res.status(400).json({ message: 'Invalid credentials' });
