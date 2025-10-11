@@ -114,4 +114,142 @@ exports.applyForBooth = async (req, res) => {
   }
 };
 
+// Get vendor's accepted applications (bazaars and booths)
+exports.getMyAcceptedApplications = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+
+    // Get accepted bazaar applications with bazaar details
+    const bazaarApplications = await BazaarApplication.find({
+      vendorId: vendorId,
+      status: 'approved'
+    })
+    .populate('bazaarId', 'name location startDate endDate description')
+    .sort({ createdAt: -1 })
+    .lean();
+
+    // Get accepted booth applications
+    const boothApplications = await BoothApplication.find({
+      vendorId: vendorId,
+      status: 'approved'
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+
+    // Format the response
+    const formattedBazaarApps = bazaarApplications.map(app => ({
+      id: app._id,
+      type: 'bazaar',
+      bazaarName: app.bazaarId?.name || 'Unknown Bazaar',
+      location: app.bazaarId?.location || 'TBD',
+      startDate: app.bazaarId?.startDate,
+      endDate: app.bazaarId?.endDate,
+      description: app.bazaarId?.description,
+      boothSize: app.boothSize,
+      attendees: app.attendees,
+      status: app.status,
+      appliedAt: app.createdAt,
+      approvedAt: app.updatedAt
+    }));
+
+    const formattedBoothApps = boothApplications.map(app => ({
+      id: app._id,
+      type: 'booth',
+      boothSize: app.boothSize,
+      durationWeeks: app.durationWeeks,
+      boothLocation: app.boothLocation,
+      attendees: app.attendees,
+      status: app.status,
+      appliedAt: app.createdAt,
+      approvedAt: app.updatedAt
+    }));
+
+    const allApplications = [...formattedBazaarApps, ...formattedBoothApps]
+      .sort((a, b) => new Date(b.appliedAt) - new Date(a.appliedAt));
+
+    return res.status(200).json({
+      message: 'Accepted applications retrieved successfully',
+      count: allApplications.length,
+      applications: allApplications
+    });
+
+  } catch (err) {
+    console.error('Vendor getMyAcceptedApplications error:', err);
+    return res.status(500).json({ message: 'Server error fetching applications' });
+  }
+};
+
+// Get vendor's all applications (pending, approved, rejected)
+exports.getAllMyApplications = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+
+    // Get all bazaar applications with bazaar details
+    const bazaarApplications = await BazaarApplication.find({
+      vendorId: vendorId
+    })
+    .populate('bazaarId', 'name location startDate endDate description')
+    .sort({ createdAt: -1 })
+    .lean();
+
+    // Get all booth applications
+    const boothApplications = await BoothApplication.find({
+      vendorId: vendorId
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+
+    // Format the response
+    const formattedBazaarApps = bazaarApplications.map(app => ({
+      id: app._id,
+      type: 'bazaar',
+      bazaarName: app.bazaarId?.name || 'Unknown Bazaar',
+      location: app.bazaarId?.location || 'TBD',
+      startDate: app.bazaarId?.startDate,
+      endDate: app.bazaarId?.endDate,
+      description: app.bazaarId?.description,
+      boothSize: app.boothSize,
+      attendees: app.attendees,
+      status: app.status,
+      appliedAt: app.createdAt,
+      reviewedAt: app.updatedAt,
+      rejectionReason: app.rejectionReason || null
+    }));
+
+    const formattedBoothApps = boothApplications.map(app => ({
+      id: app._id,
+      type: 'booth',
+      boothSize: app.boothSize,
+      durationWeeks: app.durationWeeks,
+      boothLocation: app.boothLocation,
+      attendees: app.attendees,
+      status: app.status,
+      appliedAt: app.createdAt,
+      reviewedAt: app.updatedAt,
+      rejectionReason: app.rejectionReason || null
+    }));
+
+    const allApplications = [...formattedBazaarApps, ...formattedBoothApps]
+      .sort((a, b) => new Date(b.appliedAt) - new Date(a.appliedAt));
+
+    // Group by status for easier filtering
+    const applicationsByStatus = {
+      pending: allApplications.filter(app => app.status === 'pending'),
+      approved: allApplications.filter(app => app.status === 'approved'),
+      rejected: allApplications.filter(app => app.status === 'rejected')
+    };
+
+    return res.status(200).json({
+      message: 'All applications retrieved successfully',
+      count: allApplications.length,
+      applications: allApplications,
+      byStatus: applicationsByStatus
+    });
+
+  } catch (err) {
+    console.error('Vendor getAllMyApplications error:', err);
+    return res.status(500).json({ message: 'Server error fetching applications' });
+  }
+};
+
 

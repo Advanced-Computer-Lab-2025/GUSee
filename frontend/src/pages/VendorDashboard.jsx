@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import LogoutButton from '../components/LogoutButton';
-import { vendorAPI, boothAPI } from '../services/api';
+import { vendorAPI, boothAPI, vendorApplicationsAPI } from '../services/api';
 
 const VendorDashboard = () => {
   const [bazaars, setBazaars] = useState([]);
@@ -13,6 +13,15 @@ const VendorDashboard = () => {
   // Standalone booth application (independent from bazaars)
   const [showBoothForm, setShowBoothForm] = useState(false);
   const [boothForm, setBoothForm] = useState({ boothSize: '2x2', durationWeeks: 1, boothLocation: '', attendees: [{ name: '', email: '' }] });
+  // Accepted applications
+  const [acceptedApplications, setAcceptedApplications] = useState([]);
+  const [showAcceptedApplications, setShowAcceptedApplications] = useState(false);
+  const [loadingApplications, setLoadingApplications] = useState(false);
+  // All applications (pending, approved, rejected)
+  const [allApplications, setAllApplications] = useState([]);
+  const [showAllApplications, setShowAllApplications] = useState(false);
+  const [loadingAllApplications, setLoadingAllApplications] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'pending', 'approved', 'rejected'
 
   const handleToggleUpcoming = async () => {
     // If visible, hide and return
@@ -37,7 +46,75 @@ const VendorDashboard = () => {
     }
   };
 
+  const handleToggleAcceptedApplications = async () => {
+    // If visible, hide and return
+    if (showAcceptedApplications) {
+      setShowAcceptedApplications(false);
+      return;
+    }
+
+    // Otherwise, show; fetch data
+    setShowAcceptedApplications(true);
+    
+    try {
+      setError('');
+      setLoadingApplications(true);
+      const data = await vendorApplicationsAPI.getMyAcceptedApplications();
+      setAcceptedApplications(data.applications || []);
+    } catch (e) {
+      setError(e.message || 'Failed to load accepted applications');
+    } finally {
+      setLoadingApplications(false);
+    }
+  };
+
+  const handleToggleAllApplications = async () => {
+    // If visible, hide and return
+    if (showAllApplications) {
+      setShowAllApplications(false);
+      return;
+    }
+
+    // Otherwise, show; fetch data
+    setShowAllApplications(true);
+    
+    try {
+      setError('');
+      setLoadingAllApplications(true);
+      const data = await vendorApplicationsAPI.getAllMyApplications();
+      setAllApplications(data.applications || []);
+    } catch (e) {
+      setError(e.message || 'Failed to load applications');
+    } finally {
+      setLoadingAllApplications(false);
+    }
+  };
+
   const formatDate = (d) => new Date(d).toLocaleString();
+
+  const getStatusBadge = (status) => {
+    const styles = {
+      pending: { background: '#ffc107', color: '#000' },
+      approved: { background: '#28a745', color: '#fff' },
+      rejected: { background: '#dc3545', color: '#fff' }
+    };
+    
+    const labels = {
+      pending: '⏳ Pending',
+      approved: '✓ Approved',
+      rejected: '✗ Rejected'
+    };
+
+    return {
+      style: styles[status] || styles.pending,
+      label: labels[status] || 'Unknown'
+    };
+  };
+
+  const getFilteredApplications = () => {
+    if (statusFilter === 'all') return allApplications;
+    return allApplications.filter(app => app.status === statusFilter);
+  };
 
   const addAttendee = () => {
     if (form.attendees.length >= 5) return;
@@ -157,6 +234,20 @@ const VendorDashboard = () => {
             >
               Booth Application
             </button>
+            <button
+              onClick={handleToggleAcceptedApplications}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              My Accepted Applications
+            </button>
+            <button
+              onClick={handleToggleAllApplications}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              All My Applications
+            </button>
           </div>
 
           {loading && <p>Loading...</p>}
@@ -211,6 +302,176 @@ const VendorDashboard = () => {
               </div>
             </div>
           )}
+          
+          {showAcceptedApplications && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 800 }}>
+              <h3 style={{ marginTop: 0 }}>My Accepted Applications</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>View all your approved bazaar and booth applications.</p>
+              
+              {loadingApplications && <p>Loading applications...</p>}
+              
+              {!loadingApplications && acceptedApplications.length === 0 && (
+                <p style={{ color: '#666', fontStyle: 'italic' }}>No accepted applications yet.</p>
+              )}
+              
+              {!loadingApplications && acceptedApplications.length > 0 && (
+                <div className="event-list">
+                  {acceptedApplications.map((app, index) => (
+                    <div key={app.id || index} className="event-card" style={{ marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                        <h4 style={{ margin: 0, color: '#2c3e50' }}>
+                          {app.type === 'bazaar' ? app.bazaarName : 'Booth Setup'}
+                        </h4>
+                        <span style={{ 
+                          background: '#28a745', 
+                          color: 'white', 
+                          padding: '4px 8px', 
+                          borderRadius: '4px', 
+                          fontSize: '12px',
+                          fontWeight: '600'
+                        }}>
+                          ✓ Approved
+                        </span>
+                      </div>
+                      
+                      {app.type === 'bazaar' ? (
+                        <div>
+                          <p><strong>Location:</strong> {app.location}</p>
+                          <p><strong>Start Date:</strong> {formatDate(app.startDate)}</p>
+                          <p><strong>End Date:</strong> {formatDate(app.endDate)}</p>
+                          {app.description && <p><strong>Description:</strong> {app.description}</p>}
+                        </div>
+                      ) : (
+                        <div>
+                          <p><strong>Duration:</strong> {app.durationWeeks} week{app.durationWeeks > 1 ? 's' : ''}</p>
+                          <p><strong>Booth Location:</strong> {app.boothLocation}</p>
+                        </div>
+                      )}
+                      
+                      <p><strong>Booth Size:</strong> {app.boothSize}</p>
+                      <p><strong>Attendees:</strong> {app.attendees.length} person{app.attendees.length > 1 ? 's' : ''}</p>
+                      
+                      <div style={{ marginTop: '8px', fontSize: '14px', color: '#666' }}>
+                        <p style={{ margin: '4px 0' }}><strong>Applied:</strong> {formatDate(app.appliedAt)}</p>
+                        <p style={{ margin: '4px 0' }}><strong>Approved:</strong> {formatDate(app.approvedAt)}</p>
+                      </div>
+                      
+                      <div style={{ marginTop: '12px' }}>
+                        <strong>Attendee Details:</strong>
+                        <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+                          {app.attendees.map((attendee, idx) => (
+                            <li key={idx} style={{ margin: '4px 0' }}>
+                              {attendee.name} ({attendee.email})
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          
+          {showAllApplications && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 800 }}>
+              <h3 style={{ marginTop: 0 }}>All My Applications</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>View all your applications with their current status.</p>
+              
+              {/* Status Filter */}
+              <div style={{ marginBottom: '16px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <label style={{ fontWeight: '600' }}>Filter by status:</label>
+                <select 
+                  value={statusFilter} 
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  style={{ padding: '6px 12px', borderRadius: '4px', border: '1px solid #ddd' }}
+                >
+                  <option value="all">All Applications</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+              
+              {loadingAllApplications && <p>Loading applications...</p>}
+              
+              {!loadingAllApplications && getFilteredApplications().length === 0 && (
+                <p style={{ color: '#666', fontStyle: 'italic' }}>
+                  {statusFilter === 'all' ? 'No applications found.' : `No ${statusFilter} applications found.`}
+                </p>
+              )}
+              
+              {!loadingAllApplications && getFilteredApplications().length > 0 && (
+                <div className="event-list">
+                  {getFilteredApplications().map((app, index) => {
+                    const statusBadge = getStatusBadge(app.status);
+                    return (
+                      <div key={app.id || index} className="event-card" style={{ marginBottom: '16px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                          <h4 style={{ margin: 0, color: '#2c3e50' }}>
+                            {app.type === 'bazaar' ? app.bazaarName : 'Booth Setup'}
+                          </h4>
+                          <span style={{ 
+                            ...statusBadge.style,
+                            padding: '4px 8px', 
+                            borderRadius: '4px', 
+                            fontSize: '12px',
+                            fontWeight: '600'
+                          }}>
+                            {statusBadge.label}
+                          </span>
+                        </div>
+                        
+                        {app.type === 'bazaar' ? (
+                          <div>
+                            <p><strong>Location:</strong> {app.location}</p>
+                            <p><strong>Start Date:</strong> {formatDate(app.startDate)}</p>
+                            <p><strong>End Date:</strong> {formatDate(app.endDate)}</p>
+                            {app.description && <p><strong>Description:</strong> {app.description}</p>}
+                          </div>
+                        ) : (
+                          <div>
+                            <p><strong>Duration:</strong> {app.durationWeeks} week{app.durationWeeks > 1 ? 's' : ''}</p>
+                            <p><strong>Booth Location:</strong> {app.boothLocation}</p>
+                          </div>
+                        )}
+                        
+                        <p><strong>Booth Size:</strong> {app.boothSize}</p>
+                        <p><strong>Attendees:</strong> {app.attendees.length} person{app.attendees.length > 1 ? 's' : ''}</p>
+                        
+                        <div style={{ marginTop: '8px', fontSize: '14px', color: '#666' }}>
+                          <p style={{ margin: '4px 0' }}><strong>Applied:</strong> {formatDate(app.appliedAt)}</p>
+                          {app.status !== 'pending' && (
+                            <p style={{ margin: '4px 0' }}>
+                              <strong>{app.status === 'approved' ? 'Approved' : 'Reviewed'}:</strong> {formatDate(app.reviewedAt)}
+                            </p>
+                          )}
+                          {app.status === 'rejected' && app.rejectionReason && (
+                            <div style={{ marginTop: '8px', padding: '8px', background: '#f8d7da', borderRadius: '4px', border: '1px solid #f5c6cb' }}>
+                              <p style={{ margin: 0, color: '#721c24', fontWeight: '600' }}>Rejection Reason:</p>
+                              <p style={{ margin: '4px 0 0 0', color: '#721c24' }}>{app.rejectionReason}</p>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div style={{ marginTop: '12px' }}>
+                          <strong>Attendee Details:</strong>
+                          <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+                            {app.attendees.map((attendee, idx) => (
+                              <li key={idx} style={{ margin: '4px 0' }}>
+                                {attendee.name} ({attendee.email})
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+          
           {showList && !loading && !error && (
             bazaars.length === 0 ? (
               <p>No upcoming bazaars.</p>

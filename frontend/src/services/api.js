@@ -777,3 +777,29 @@ export const boothAPI = {
     return handleResponse(response);
   }
 };
+
+// Vendor applications API
+export const vendorApplicationsAPI = {
+  getMyAcceptedApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/applications/accepted`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      }
+    });
+    return handleResponse(response);
+  },
+  getAllMyApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/applications/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      }
+    });
+    return handleResponse(response);
+  }
+};
