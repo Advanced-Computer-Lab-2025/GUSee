@@ -102,11 +102,11 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
       }
 
       const vendor = new Vendor({
-        companyName: request.companyName,
-        email: request.email,
-        password: 'temp123',
-        status: 'active'
-      });
+      companyName: request.companyName,
+      email: request.email,
+      password: request.password, 
+      status: 'active'
+    });
       await vendor.save();
       created = { id: vendor._id, email: vendor.email, role: 'vendor' };
     } else {
@@ -115,12 +115,11 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
       if (existingUser) {
         return res.status(400).json({ message: 'User with this email already exists' });
       }
-
       const user = new User({
         firstName: request.firstName,
         lastName: request.lastName,
         email: request.email,
-        password: 'temp123',
+        password: request.password, // 👈 CHANGE 'temp123' to request.password
         role: role,
         status: 'active'
       });

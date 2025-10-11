@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema({
     enum: ['pending', 'active', 'blocked'],
     default: 'active'
   },
+  
   approvedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
