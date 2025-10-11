@@ -176,7 +176,7 @@ const login = async (req, res) => {
     const { email, password, role } = req.body;
 
     // hardcoded accounts (admin and event_office)
-    if (role === 'admin' || role === 'event_office'||HARDCODED_ACCOUNTS[role]) {
+    if (role === 'admin' || role === 'event_office') {
       const result = handleHardcodedLogin(role, email, password);
       if (!result) {
         return res.status(400).json({ message: 'Invalid credentials' });
@@ -206,6 +206,7 @@ const login = async (req, res) => {
     res.status(500).json({ message: 'Server error during login' });
   }
 };
+
 
 // Logout
 const logout = async (req, res) => {
@@ -237,5 +238,6 @@ const logout = async (req, res) => {
     res.status(500).json({ message: 'Server error during logout' });
   }
 };
+
 
 module.exports = { signup, login, logout };

@@ -9,6 +9,7 @@ const secureEventRoutes = require('./server/routes/secureEventRoutes');
 const adminRoutes = require('./server/routes/admin');
 const registrationRoutes= require( "./server/routes/registrationRoutes");
 const gymScheduleRoutes = require("./server/routes/gymScheduleRoutes");
+const courtRoutes = require('./server/routes/courtRoutes');
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -27,6 +28,7 @@ app.use('/api/secure/events', secureEventRoutes);
 app.use("/api/secure/gym", gymScheduleRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/vendor', vendorRoutes);
+app.use('/api/courts', courtRoutes);
 app.use("/api/secure/registrations", registrationRoutes);
 app.get('/', (req, res) => {
   res.send('Backend is running!');
