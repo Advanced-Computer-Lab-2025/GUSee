@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import LogoutButton from '../components/LogoutButton';
+import VendorApplicationsList from "../components/VendorApplicationsList"; // Import the component
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 
@@ -165,71 +166,53 @@ const AdminDashboard = () => {
   }, [tab, userFilter, headers]);
 
   // Handle approving registration request
-const handleApproveRequest = async (requestId, assignedRole) => {
-  try {
-    setError('');
-    console.log('Approving request:', requestId, 'with role:', assignedRole);
-    
-    const res = await fetch(`${API_ROOT}/api/admin/registration-requests/${requestId}/approve`, {
-      method: 'POST',
-      headers,
-      credentials: 'include',
-      body: JSON.stringify({ role: assignedRole })
-    });
+  const handleApproveRequest = async (requestId, assignedRole) => {
+    try {
+      setError('');
+      const res = await fetch(`${API_ROOT}/api/admin/registration-requests/${requestId}/approve`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ role: assignedRole })
+      });
 
-    console.log('Approve response status:', res.status);
-    
-    if (!res.ok) {
-      const errorText = await res.text();
-      console.error('Approve error response:', errorText);
-      throw new Error(`Failed to approve request: ${res.status} ${errorText}`);
+      if (!res.ok) {
+        throw new Error('Failed to approve request');
+      }
+
+      const result = await res.json();
+      
+      setRegistrationRequests(prev => prev.filter(req => req._id !== requestId));
+      setError(`Request approved! ${result.message}`);
+      setTimeout(() => setError(''), 5000);
+      
+    } catch (e) {
+      setError(e?.message || 'Failed to approve request');
     }
+  };
 
-    const result = await res.json();
-    console.log('Approve success:', result);
-    
-    setRegistrationRequests(prev => prev.filter(req => req._id !== requestId));
-    setError(`Request approved! ${result.message}`);
-    setTimeout(() => setError(''), 5000);
-    
-  } catch (e) {
-    console.error('Approve request error:', e);
-    setError(e?.message || 'Failed to approve request');
-  }
-};
+  // Handle rejecting registration request
+  const handleRejectRequest = async (requestId) => {
+    try {
+      setError('');
+      const res = await fetch(`${API_ROOT}/api/admin/registration-requests/${requestId}/reject`, {
+        method: 'POST',
+        headers,
+        credentials: 'include'
+      });
 
-// Handle rejecting registration request  
-const handleRejectRequest = async (requestId) => {
-  try {
-    setError('');
-    console.log('Rejecting request:', requestId);
-    
-    const res = await fetch(`${API_ROOT}/api/admin/registration-requests/${requestId}/reject`, {
-      method: 'POST',
-      headers,
-      credentials: 'include'
-    });
+      if (!res.ok) {
+        throw new Error('Failed to reject request');
+      }
 
-    console.log('Reject response status:', res.status);
-    
-    if (!res.ok) {
-      const errorText = await res.text();
-      console.error('Reject error response:', errorText);
-      throw new Error(`Failed to reject request: ${res.status} ${errorText}`);
+      setRegistrationRequests(prev => prev.filter(req => req._id !== requestId));
+      setError('Request rejected successfully!');
+      setTimeout(() => setError(''), 3000);
+      
+    } catch (e) {
+      setError(e?.message || 'Failed to reject request');
     }
-
-    const result = await res.json();
-    console.log('Reject success:', result);
-    
-    setRegistrationRequests(prev => prev.filter(req => req._id !== requestId));
-    setError('Request rejected successfully!');
-    setTimeout(() => setError(''), 3000);
-    
-  } catch (e) {
-    console.error('Reject request error:', e);
-    setError(e?.message || 'Failed to reject request');
-  }
-};
+  };
 
   const handleDelete = async (type, id) => {
     try {
@@ -361,10 +344,11 @@ const handleRejectRequest = async (requestId) => {
         <LogoutButton />
       </div>
 
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button onClick={() => changeTab('events')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='events'?'#111':'#fff', color: tab==='events'?'#fff':'#111' }}>Events</button>
         <button onClick={() => changeTab('users')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='users'?'#111':'#fff', color: tab==='users'?'#fff':'#111' }}>Users</button>
         <button onClick={() => changeTab('requests')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='requests'?'#111':'#fff', color: tab==='requests'?'#fff':'#111' }}>Registration Requests ({registrationRequests.length})</button>
+        <button onClick={() => changeTab('vendor-applications')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='vendor-applications'?'#111':'#fff', color: tab==='vendor-applications'?'#fff':'#111' }}>Vendor Applications</button>
         <button onClick={() => changeTab('create')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='create'?'#111':'#fff', color: tab==='create'?'#fff':'#111' }}>Create Accounts</button>
       </div>
 
@@ -555,6 +539,12 @@ const handleRejectRequest = async (requestId) => {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === 'vendor-applications' && (
+        <div>
+          <VendorApplicationsList />
         </div>
       )}
 
