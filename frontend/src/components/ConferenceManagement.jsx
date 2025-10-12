@@ -1,408 +1,466 @@
 import React, { useState, useEffect } from 'react';
+import { eventAPI } from '../services/api';
 
-const CourtReservation = () => {
-  const [courts, setCourts] = useState([]);
-  const [selectedDate, setSelectedDate] = useState('');
-  const [myReservations, setMyReservations] = useState([]);
-  const [loading, setLoading] = useState(false);
+const ConferenceManagement = () => {
+  const [conferences, setConferences] = useState([]);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingConference, setEditingConference] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [deletingIds, setDeletingIds] = useState(new Set());
 
-  // Get current student email from localStorage
-  const getStudentEmail = () => {
-    const userData = JSON.parse(localStorage.getItem('userData') || '{}');
-    console.log('📧 Student email:', userData.email);
-    return userData.email;
+  // Fetch all conferences
+  const fetchConferences = async () => {
+    try {
+      setLoading(true);
+      const response = await eventAPI.getConferences();
+      const activeConferences = (response.conferences || []).filter(
+      conf => !conf.deleted
+    );
+      setConferences(activeConferences);
+      setMessage('');
+    } catch (error) {
+      console.error('Error fetching conferences:', error);
+      setMessage('Error loading conferences: ' + error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    console.log('🎯 CourtReservation component mounted');
-    const today = new Date().toISOString().split('T')[0];
-    setSelectedDate(today);
-    loadCourtsAvailability(today);
-    loadMyReservations();
+    fetchConferences();
   }, []);
 
-  const loadCourtsAvailability = async (date) => {
+  // Create conference (Req 45)
+  const createConference = async (conferenceData) => {
     try {
-      setLoading(true);
-      setMessage('');
+      console.log('📦 Sending conference data:', conferenceData);
+      const result = await eventAPI.createConference(conferenceData);
+      console.log('✅ Conference creation response:', result);
+      setMessage('Conference created successfully!');
+      setShowCreateForm(false);
+      fetchConferences();
+    } catch (error) {
+      console.error('❌ Error creating conference:', error);
+      setMessage(`Error creating conference: ${error.message}`);
+    }
+  };
+
+  // Edit conference (Req 46)
+  const editConference = async (conferenceId, updates) => {
+    try {
+      await eventAPI.editConference(conferenceId, updates);
+      setMessage('Conference updated successfully!');
+      setEditingConference(null);
+      fetchConferences();
+    } catch (error) {
+      console.error('Error updating conference:', error);
+      setMessage('Error updating conference: ' + error.message);
+    }
+  };
+
+    const deleteConference = async (conferenceId) => {
+  if (window.confirm('Are you sure you want to delete this conference? This action cannot be undone.')) {
+    setDeletingIds(prev => new Set(prev).add(conferenceId));
+    
+    try {
+      await eventAPI.deleteConference(conferenceId);
+      setMessage('Conference deleted successfully!');
       
-      console.log('🔄 Loading courts for date:', date);
-      const apiUrl = `http://localhost:4000/api/courts/availability?date=${date}`;
-      console.log('🌐 API URL:', apiUrl);
-      
-      const response = await fetch(apiUrl);
-      
-      console.log('📊 Response status:', response.status);
-      console.log('📊 Response ok:', response.ok);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ API Error:', errorText);
-        throw new Error(`HTTP ${response.status}: ${errorText}`);
-      }
-      
-      const data = await response.json();
-      console.log('✅ API Response data:', data);
-      console.log('✅ Courts loaded:', data.courts?.length || 0);
-      
-      setCourts(data.courts || []);
+      // 🚨 IMPORTANT: Update the state to remove the deleted conference
+      setConferences(prevConferences => 
+        prevConferences.filter(conf => conf._id !== conferenceId)
+      );
       
     } catch (error) {
-      console.error('❌ Error loading courts:', error);
-      setMessage('❌ Failed to load courts: ' + error.message);
+      console.error('Error deleting conference:', error);
+      setMessage(`Error deleting conference: ${error.message}`);
     } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadMyReservations = async () => {
-    try {
-      const studentEmail = getStudentEmail();
-      if (!studentEmail) {
-        console.log('⚠️ No student email found');
-        setMessage('❌ Please log in to view reservations');
-        return;
-      }
-
-      console.log('📋 Loading reservations for:', studentEmail);
-      const response = await fetch(`http://localhost:4000/api/courts/reservations/my?studentEmail=${studentEmail}`);
-      
-      console.log('📊 Reservations response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Reservations error:', errorText);
-        throw new Error('Failed to load reservations');
-      }
-      
-      const data = await response.json();
-      console.log('✅ Reservations loaded:', data.reservations?.length || 0);
-      setMyReservations(data.reservations || []);
-    } catch (error) {
-      console.error('Failed to load reservations:', error);
-    }
-  };
-
-  const handleDateChange = (date) => {
-    console.log('📅 Date changed to:', date);
-    setSelectedDate(date);
-    loadCourtsAvailability(date);
-  };
-
-  const makeReservation = async (courtId, timeSlot) => {
-    try {
-      setLoading(true);
-      setMessage('');
-      
-      const studentEmail = getStudentEmail();
-      if (!studentEmail) {
-        setMessage('❌ Please log in to make reservations');
-        return;
-      }
-      
-      console.log('🎯 Making reservation:', { courtId, timeSlot, studentEmail });
-      
-      const response = await fetch('http://localhost:4000/api/courts/reservations', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          courtId,
-          date: selectedDate,
-          timeSlot,
-          studentEmail
-        })
+      setDeletingIds(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(conferenceId);
+        return newSet;
       });
-
-      console.log('📊 Reservation response status:', response.status);
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to make reservation');
-      }
-
-      setMessage('✅ Reservation created successfully!');
-      
-      // Reload data
-      setTimeout(() => {
-        loadCourtsAvailability(selectedDate);
-        loadMyReservations();
-      }, 1000);
-      
-    } catch (error) {
-      console.error('❌ Reservation error:', error);
-      setMessage('❌ ' + error.message);
-    } finally {
-      setLoading(false);
     }
-  };
+  }
+};
 
-  const cancelReservation = async (reservationId) => {
+  // Test functions for debugging
+  const testBackendConnection = async () => {
     try {
-      setLoading(true);
+      console.log('🧪 Testing backend connection...');
       
-      const studentEmail = getStudentEmail();
-      if (!studentEmail) {
-        setMessage('❌ Please log in to cancel reservations');
-        return;
-      }
-
-      const response = await fetch(`http://localhost:4000/api/courts/reservations/${reservationId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          studentEmail
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to cancel reservation');
-      }
-
-      setMessage('✅ Reservation cancelled successfully!');
+      // Test simple GET first
+      const testResponse = await eventAPI.getConferences();
+      console.log('✅ Backend connection test - GET works:', testResponse);
       
-      // Reload data
-      setTimeout(() => {
-        loadCourtsAvailability(selectedDate);
-        loadMyReservations();
-      }, 1000);
+      // Test conference creation with minimal data
+      const minimalData = {
+        name: "Minimal Test Conference",
+        startDate: new Date('2024-12-20').toISOString(),
+        endDate: new Date('2024-12-21').toISOString(),
+        description: "Minimal test",
+        agenda: "Test agenda",
+        requiredBudget: 1000,
+        fundingSource: "GUC"
+      };
+      
+      console.log('🧪 Testing with minimal data:', minimalData);
+      const result = await eventAPI.createConference(minimalData);
+      console.log('✅ Minimal test successful:', result);
+      setMessage('Minimal test conference created successfully!');
+      fetchConferences();
       
     } catch (error) {
-      console.error('❌ Cancel error:', error);
-      setMessage('❌ ' + error.message);
-    } finally {
-      setLoading(false);
+      console.error('❌ Backend test failed:', error);
+      setMessage(`Backend test failed: ${error.message}`);
     }
   };
 
-  const getCourtIcon = (type) => {
-    switch (type) {
-      case 'basketball': return '🏀';
-      case 'tennis': return '🎾';
-      case 'football': return '⚽';
-      default: return '🏟️';
+  const testConferenceAPI = async () => {
+    try {
+      console.log('🧪 Testing conference API endpoint...');
+      const result = await eventAPI.testConference();
+      console.log('✅ Conference API test successful:', result);
+      setMessage('Conference API test successful!');
+      fetchConferences();
+    } catch (error) {
+      console.error('❌ Conference API test failed:', error);
+      setMessage(`Conference API test failed: ${error.message}`);
     }
   };
 
-  const todaysReservations = myReservations.filter(res => 
-    new Date(res.date).toISOString().split('T')[0] === selectedDate
-  );
-
-  // Check if user is logged in
-  const isLoggedIn = () => {
-    const userData = JSON.parse(localStorage.getItem('userData') || '{}');
-    const loggedIn = !!(userData.email && userData.role === 'student');
-    console.log('🔐 User logged in:', loggedIn, userData);
-    return loggedIn;
-  };
-
-  if (!isLoggedIn()) {
-    return (
-      <div style={{ 
-        textAlign: 'center', 
-        padding: '40px',
-        background: '#fff3cd',
-        border: '1px solid #ffeaa7',
-        borderRadius: '8px',
-        margin: '20px',
-        maxWidth: '500px',
-        marginLeft: 'auto',
-        marginRight: 'auto'
-      }}>
-        <h2>🔐 Please Log In</h2>
-        <p>You need to be logged in as a student to access court reservations.</p>
-        <p><strong>Default password: "temp123"</strong></p>
-        <button 
-          onClick={() => window.location.href = '/login'}
-          style={{
-            padding: '10px 20px',
-            background: '#007bff',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            marginTop: '10px'
-          }}
-        >
-          Go to Login
-        </button>
-      </div>
-    );
+  if (loading) {
+    return <div className="loading">Loading conferences...</div>;
   }
 
-  console.log('🎨 Rendering component with:', {
-    courts: courts.length,
-    reservations: todaysReservations.length,
-    loading,
-    message
-  });
-
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '20px' }}>
-      <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-        <h1 style={{ marginBottom: '10px' }}>🏟️ Court Reservations</h1>
-        <p style={{ color: '#666', marginBottom: '20px' }}>
-          Reserve courts from 11:00 AM to 4:00 PM
-        </p>
-        
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ marginRight: '10px', fontWeight: 'bold' }}>
-            Select Date:
-          </label>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => handleDateChange(e.target.value)}
-            style={{
-              padding: '8px 12px',
-              borderRadius: '6px',
-              border: '1px solid #ccc',
-              fontSize: '16px'
-            }}
-            min={new Date().toISOString().split('T')[0]}
-          />
-        </div>
-      </div>
-
+    <div className="conference-management">
+      <h2>🎪 Conference Management</h2>
+      <p>Create and manage university conferences</p>
+      
       {message && (
-        <div style={{
-          padding: '12px',
-          marginBottom: '20px',
-          borderRadius: '6px',
-          background: message.includes('❌') ? '#ffebee' : '#e8f5e8',
-          color: message.includes('❌') ? '#c62828' : '#2e7d32',
-          textAlign: 'center',
-          fontWeight: 'bold'
-        }}>
+        <div className={`message ${message.includes('Error') || message.includes('failed') ? 'error' : 'success'}`}>
           {message}
         </div>
       )}
 
-      {/* Debug Info */}
-      <div style={{ 
-        background: '#f0f8ff', 
-        padding: '15px', 
-        borderRadius: '8px', 
-        marginBottom: '20px',
-        border: '1px solid #d1ecf1',
-        fontSize: '14px'
-      }}>
-        <h4 style={{ margin: '0 0 10px 0' }}>🔧 Debug Information</h4>
-        <p style={{ margin: '5px 0' }}><strong>Backend:</strong> http://localhost:4000</p>
-        <p style={{ margin: '5px 0' }}><strong>Selected Date:</strong> {selectedDate}</p>
-        <p style={{ margin: '5px 0' }}><strong>Courts Loaded:</strong> {courts.length}</p>
-        <p style={{ margin: '5px 0' }}><strong>My Reservations:</strong> {todaysReservations.length}</p>
-        <p style={{ margin: '5px 0' }}><strong>Loading:</strong> {loading ? 'Yes' : 'No'}</p>
+      <div className="conference-actions">
+        <button 
+          className="btn-primary"
+          onClick={() => setShowCreateForm(true)}
+        >
+          ➕ Create New Conference
+        </button>
+        <button 
+          onClick={testBackendConnection}
+          style={{background: 'purple', marginLeft: '10px'}}
+        >
+          🔧 Test Backend
+        </button>
+        <button 
+          onClick={testConferenceAPI}
+          style={{background: 'orange', marginLeft: '10px'}}
+        >
+          🐛 Test Conference API
+        </button>
       </div>
 
-      {/* My Reservations */}
-      <div style={{ marginBottom: '40px' }}>
-        <h2 style={{ borderBottom: '2px solid #333', paddingBottom: '10px' }}>
-          My Reservations for {selectedDate}
-        </h2>
-        {todaysReservations.length > 0 ? (
-          <div style={{ display: 'grid', gap: '10px' }}>
-            {todaysReservations.map((reservation) => (
-              <div key={reservation._id} style={{
-                padding: '15px',
-                border: '1px solid #4caf50',
-                borderRadius: '8px',
-                background: '#e8f5e8',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
-                <div>
-                  <strong>{reservation.courtId?.name || 'Unknown Court'}</strong> - {reservation.timeSlot}
-                </div>
-                <button
-                  onClick={() => cancelReservation(reservation._id)}
-                  disabled={loading}
-                  style={{
-                    padding: '6px 12px',
-                    background: '#f44336',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '4px',
-                    cursor: loading ? 'not-allowed' : 'pointer'
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p style={{ color: '#666', textAlign: 'center', padding: '20px' }}>
-            No reservations for this date.
-          </p>
-        )}
-      </div>
+      {/* Create Conference Form (Req 45) */}
+      {showCreateForm && (
+        <ConferenceForm
+          onSubmit={createConference}
+          onCancel={() => setShowCreateForm(false)}
+        />
+      )}
 
-      {/* Available Courts */}
-      <div>
-        <h2 style={{ borderBottom: '2px solid #333', paddingBottom: '10px', marginBottom: '20px' }}>
-          Available Courts ({courts.length})
-        </h2>
-        {loading ? (
-          <p style={{ textAlign: 'center', padding: '40px' }}>Loading courts...</p>
-        ) : courts.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
-            <p>No courts available.</p>
-            <p>Check that the backend is running and court routes are working.</p>
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-            {courts.map((court) => (
-              <div key={court._id} style={{
-                border: '1px solid #ddd',
-                borderRadius: '12px',
-                padding: '20px',
-                background: 'white',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '15px' }}>
-                  <span style={{ fontSize: '2em', marginRight: '10px' }}>{getCourtIcon(court.type)}</span>
-                  <div>
-                    <h3 style={{ margin: 0 }}>{court.name}</h3>
-                    <p style={{ margin: 0, color: '#666', fontSize: '14px' }}>{court.location}</p>
-                  </div>
-                </div>
+      {/* Edit Conference Form (Req 46) */}
+      {editingConference && (
+        <ConferenceForm
+          conference={editingConference}
+          onSubmit={(data) => editConference(editingConference._id, data)}
+          onCancel={() => setEditingConference(null)}
+          isEditing={true}
+        />
+      )}
 
-                <div style={{ marginTop: '15px' }}>
-                  <h4 style={{ marginBottom: '10px' }}>Available Time Slots:</h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {court.availableSlots.map((slotInfo) => (
-                      <button
-                        key={slotInfo.slot}
-                        onClick={() => makeReservation(court._id, slotInfo.slot)}
-                        disabled={!slotInfo.available || loading}
-                        style={{
-                          padding: '10px',
-                          border: `1px solid ${slotInfo.available ? '#4caf50' : '#ccc'}`,
-                          background: slotInfo.available ? '#e8f5e8' : '#f5f5f5',
-                          color: slotInfo.available ? '#2e7d32' : '#999',
-                          borderRadius: '6px',
-                          cursor: slotInfo.available ? 'pointer' : 'not-allowed',
-                          fontWeight: 'bold'
-                        }}
-                      >
-                        {slotInfo.slot} {slotInfo.available ? '✅' : '❌'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+      <div className="conferences-list">
+        <h3>All Conferences ({conferences.length})</h3>
+        
+        {conferences.length === 0 ? (
+          <p>No conferences created yet</p>
+        ) : (
+          conferences.map((conference) => (
+            <ConferenceCard 
+              key={conference._id}
+              conference={conference}
+              onEdit={() => setEditingConference(conference)}
+              onDelete={deleteConference}
+              isDeleting={deletingIds.has(conference._id)}
+            />
+          ))
         )}
       </div>
     </div>
   );
 };
 
-export default CourtReservation;
+// Conference Form Component (Used for both create and edit)
+const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) => {
+  const [formData, setFormData] = useState({
+    name: conference?.name || '',
+    startDate: conference?.startDate ? new Date(conference.startDate).toISOString().split('T')[0] : '',
+    endDate: conference?.endDate ? new Date(conference.endDate).toISOString().split('T')[0] : '',
+    description: conference?.description || '',
+    agenda: conference?.agenda || '',
+    websiteLink: conference?.websiteLink || '',
+    requiredBudget: conference?.requiredBudget || '',
+    fundingSource: conference?.fundingSource || 'GUC',
+    extraResources: conference?.extraResources || '',
+    location: conference?.location || 'GUC Cairo',
+    capacity: conference?.capacity || '',
+    registrationDeadline: conference?.registrationDeadline ? new Date(conference.registrationDeadline).toISOString().split('T')[0] : ''
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    
+    // Format dates properly for the backend
+    const formattedData = {
+      ...formData,
+      startDate: new Date(formData.startDate).toISOString(),
+      endDate: new Date(formData.endDate).toISOString(),
+      registrationDeadline: formData.registrationDeadline 
+        ? new Date(formData.registrationDeadline).toISOString()
+        : undefined,
+      capacity: formData.capacity ? parseInt(formData.capacity) : undefined,
+      requiredBudget: parseFloat(formData.requiredBudget)
+    };
+    
+    console.log('📦 Formatted conference data:', formattedData);
+    onSubmit(formattedData);
+  };
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  return (
+    <div className="conference-form-overlay">
+      <div className="conference-form">
+        <h3>{isEditing ? 'Edit Conference' : 'Create New Conference'}</h3>
+        
+        <form onSubmit={handleSubmit}>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Conference Name *</label>
+              <input
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Start Date *</label>
+              <input
+                type="date"
+                name="startDate"
+                value={formData.startDate}
+                onChange={handleChange}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label>End Date *</label>
+              <input
+                type="date"
+                name="endDate"
+                value={formData.endDate}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Description *</label>
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              required
+              rows="3"
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Agenda *</label>
+            <textarea
+              name="agenda"
+              value={formData.agenda}
+              onChange={handleChange}
+              required
+              rows="3"
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Required Budget *</label>
+              <input
+                type="number"
+                name="requiredBudget"
+                value={formData.requiredBudget}
+                onChange={handleChange}
+                required
+                min="0"
+                step="0.01"
+              />
+            </div>
+            <div className="form-group">
+              <label>Funding Source *</label>
+              <select
+                name="fundingSource"
+                value={formData.fundingSource}
+                onChange={handleChange}
+                required
+              >
+                <option value="GUC">GUC</option>
+                <option value="external">External</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Website Link</label>
+              <input
+                type="url"
+                name="websiteLink"
+                value={formData.websiteLink}
+                onChange={handleChange}
+                placeholder="https://example.com"
+              />
+            </div>
+            <div className="form-group">
+              <label>Location</label>
+              <select
+                name="location"
+                value={formData.location}
+                onChange={handleChange}
+              >
+                <option value="GUC Cairo">GUC Cairo</option>
+                <option value="GUC Berlin">GUC Berlin</option>
+                <option value="Online">Online</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Extra Resources</label>
+            <textarea
+              name="extraResources"
+              value={formData.extraResources}
+              onChange={handleChange}
+              rows="2"
+              placeholder="Any additional resources or requirements..."
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Capacity</label>
+              <input
+                type="number"
+                name="capacity"
+                value={formData.capacity}
+                onChange={handleChange}
+                min="1"
+              />
+            </div>
+            <div className="form-group">
+              <label>Registration Deadline</label>
+              <input
+                type="date"
+                name="registrationDeadline"
+                value={formData.registrationDeadline}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button type="submit" className="btn-primary">
+              {isEditing ? 'Update Conference' : 'Create Conference'}
+            </button>
+            <button type="button" onClick={onCancel} className="btn-secondary">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Conference Card Component
+const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) => {
+  return (
+    <div className="conference-card">
+      <div className="conference-header">
+        <h4>{conference.name}</h4>
+        <span className={`status-badge ${conference.status}`}>
+          {conference.status}
+        </span>
+      </div>
+      
+      <div className="conference-details">
+        <p><strong>Dates:</strong> {new Date(conference.startDate).toLocaleDateString()} - {new Date(conference.endDate).toLocaleDateString()}</p>
+        <p><strong>Location:</strong> {conference.location}</p>
+        <p><strong>Budget:</strong> ${conference.requiredBudget} ({conference.fundingSource})</p>
+        {conference.capacity && <p><strong>Capacity:</strong> {conference.capacity}</p>}
+        <p><strong>Description:</strong> {conference.description}</p>
+        {conference.websiteLink && (
+          <p><strong>Website:</strong> <a href={conference.websiteLink} target="_blank" rel="noopener noreferrer">{conference.websiteLink}</a></p>
+        )}
+      </div>
+
+      <div className="conference-actions">
+        <button 
+          className="btn-edit"
+          onClick={onEdit}
+          disabled={isDeleting}
+        >
+          ✏️ Edit
+        </button>
+          <button 
+          className="btn-delete"
+          onClick={() => onDelete(conference._id)}
+          disabled={isDeleting}
+          style={{
+            backgroundColor: isDeleting ? '#6c757d' : '#dc3545',
+            color: 'white',
+            border: 'none',
+            padding: '8px 12px',
+            borderRadius: '4px',
+            cursor: isDeleting ? 'not-allowed' : 'pointer',
+            marginLeft: '8px'
+          }}
+        >
+          {isDeleting ? '⏳ Deleting...' : '🗑️ Delete'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default ConferenceManagement;
