@@ -3,6 +3,8 @@ const Vendor = require('../models/Vendor');
 const RegistrationRequest = require('../models/RegistrationRequest');
 const { v4: uuidv4 } = require('uuid'); 
 const { storeSession } = require('../middleware/requireAdmin');
+const crypto = require('crypto');
+const { sendVerificationEmail } = require('../utils/emailService'); 
 
 const HARDCODED_ACCOUNTS = {
   admin: [
@@ -35,7 +37,11 @@ const HARDCODED_ACCOUNTS = {
   ]
 };
 
-// Move handleHardcodedLogin to the top, right after HARDCODED_ACCOUNTS
+// Generate verification token
+const generateVerificationToken = () => {
+  return crypto.randomBytes(32).toString('hex');
+};
+
 const handleHardcodedLogin = (role, email, password) => {
   const accounts = HARDCODED_ACCOUNTS[role];
   const account = accounts.find(acc => acc.email === email);
@@ -103,6 +109,11 @@ const handleDatabaseLogin = async (Model, email, password, role = null) => {
     throw new Error('Your account has been blocked. Please contact administrator.');
   }
 
+  // NEW: Check email verification for non-vendor users
+  if (Model.modelName === 'User' && !entity.isEmailVerified) {
+    throw new Error('Please verify your email before logging in. Check your inbox for verification link.');
+  }
+
   const isMatch = await entity.comparePassword(password);
   if (!isMatch) return null;
 
@@ -144,23 +155,23 @@ const signup = async (req, res) => {
       });
     }
 
-    // For other roles - create registration request instead of direct user
-    const registrationRequest = new RegistrationRequest({
-      firstName: req.body.firstName,
-      lastName: req.body.lastName,
-      email: req.body.email,
-      password: req.body.password, // 👈 ADD THIS LINE - CRITICAL!
-      requestedRole: role,
-      idNumber: req.body.idNumber,
-      companyName: req.body.companyName
-    });
+    // For ALL roles including student - create registration request
+const registrationRequest = new RegistrationRequest({
+  firstName: req.body.firstName,
+  lastName: req.body.lastName,
+  email: req.body.email,
+  password: req.body.password,
+  requestedRole: role,
+  idNumber: req.body.idNumber,
+  companyName: req.body.companyName
+});
 
-    await registrationRequest.save();
+await registrationRequest.save();
 
-    return res.status(201).json({ 
-      message: 'Registration request submitted. Please wait for admin approval.',
-      requestId: registrationRequest._id
-    });
+return res.status(201).json({ 
+  message: 'Registration request submitted. Please wait for admin approval.',
+  requestId: registrationRequest._id
+});
 
   } catch (err) {
     console.error(err);
@@ -171,7 +182,7 @@ const signup = async (req, res) => {
   }
 };
 
-// Login
+// Login 
 const login = async (req, res) => {
   try {
     const { email, password, role } = req.body;
@@ -201,13 +212,12 @@ const login = async (req, res) => {
 
   } catch (err) {
     console.error(err);
-    if (err.message.includes('pending') || err.message.includes('blocked')) {
+    if (err.message.includes('pending') || err.message.includes('blocked') || err.message.includes('verify')) {
       return res.status(400).json({ message: err.message });
     }
     res.status(500).json({ message: 'Server error during login' });
   }
 };
-
 
 // Logout
 const logout = async (req, res) => {
@@ -239,6 +249,5 @@ const logout = async (req, res) => {
     res.status(500).json({ message: 'Server error during logout' });
   }
 };
-
 
 module.exports = { signup, login, logout };

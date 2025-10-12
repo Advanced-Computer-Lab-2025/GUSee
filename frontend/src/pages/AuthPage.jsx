@@ -101,12 +101,30 @@ const AuthPage = () => {
             role: formData.role
           });
         }
-        setMessage('Signup successful! Please login.');
+
+        // UPDATED: Show different messages based on role
+        if (formData.role === 'student') {
+          setMessage('Student account created! Please check your email for verification link before logging in.');
+        } else if (['staff', 'ta', 'professor'].includes(formData.role)) {
+          setMessage('Registration request submitted! Please wait for admin approval. You will receive a verification email after approval.');
+        } else {
+          setMessage('Registration request submitted! Please wait for admin approval.');
+        }
+        
         setIsLogin(true); 
       }
       
     } catch (error) {
-      setMessage(error.message || 'Something went wrong');
+      // UPDATED: Handle verification errors specifically
+      const errorMsg = error.message || 'Something went wrong';
+      
+      if (errorMsg.includes('verify your email') || errorMsg.includes('verification')) {
+        setMessage(`${errorMsg} Please check your email for the verification link.`);
+      } else if (errorMsg.includes('pending admin approval')) {
+        setMessage('Your account is pending admin approval. Please wait for approval and check your email afterwards.');
+      } else {
+        setMessage(errorMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -137,6 +155,21 @@ const AuthPage = () => {
       <div className="auth-card">
         <h2>{isLogin ? 'Login' : 'Sign Up'}</h2>
         
+        {/* ADDED: Verification info note */}
+        {!isLogin && (
+          <div className="verification-note" style={{
+            backgroundColor: '#e3f2fd',
+            padding: '10px',
+            borderRadius: '4px',
+            marginBottom: '15px',
+            fontSize: '14px'
+          }}>
+            <strong>Note:</strong> {formData.role === 'student' 
+              ? 'Students will receive verification email immediately' 
+              : 'Staff/TA/Professor will receive verification email after admin approval'}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit}>
           {/* Role Selection */}
           <div className="form-group">
@@ -256,7 +289,7 @@ const AuthPage = () => {
         </form>
 
         {message && (
-          <div className={`message ${message.includes('successful') ? 'success' : 'error'}`}>
+          <div className={`message ${message.includes('successful') || message.includes('created') || message.includes('submitted') ? 'success' : 'error'}`}>
             {message}
           </div>
         )}

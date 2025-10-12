@@ -7,6 +7,13 @@ const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
 const Bazaar = require('../models/Bazaar');
 const requireAdmin = require('../middleware/requireAdmin');
+const crypto = require('crypto');
+const { sendVerificationEmail } = require('../utils/emailService');
+
+// Generate verification token
+const generateVerificationToken = () => {
+  return crypto.randomBytes(32).toString('hex');
+};
 
 // Get all pending registration requests
 router.get('/registration-requests', requireAdmin, async (req, res) => {
@@ -20,7 +27,6 @@ router.get('/registration-requests', requireAdmin, async (req, res) => {
       console.log('Found DB requests:', requests.length);
     } catch (dbError) {
       console.log('DB error, using dummy data:', dbError.message);
-      // Fallback to dummy data if DB not available
       requests = [
         {
           _id: '1',
@@ -70,11 +76,9 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
 
     let request;
     try {
-      // Try to find in database first
       request = await RegistrationRequest.findById(id);
     } catch (dbError) {
       console.log('DB error finding request, using dummy approval');
-      // For dummy data, just return success
       return res.json({ 
         message: 'Registration approved successfully. User can now login.',
         user: {
@@ -93,7 +97,6 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
       return res.status(400).json({ message: 'Request has already been processed' });
     }
 
-    // If approving as vendor, create Vendor; otherwise create User
     let created;
     if (role === 'vendor') {
       const existingVendor = await Vendor.findOne({ email: request.email });
@@ -102,11 +105,11 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
       }
 
       const vendor = new Vendor({
-      companyName: request.companyName,
-      email: request.email,
-      password: request.password, 
-      status: 'active'
-    });
+        companyName: request.companyName,
+        email: request.email,
+        password: request.password, 
+        status: 'active'
+      });
       await vendor.save();
       created = { id: vendor._id, email: vendor.email, role: 'vendor' };
     } else {
@@ -115,16 +118,31 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
       if (existingUser) {
         return res.status(400).json({ message: 'User with this email already exists' });
       }
+
+      // For ALL roles (student/staff/ta/professor): create user
       const user = new User({
         firstName: request.firstName,
         lastName: request.lastName,
         email: request.email,
-        password: request.password, // 👈 CHANGE 'temp123' to request.password
+        password: request.password,
         role: role,
-        status: 'active'
+        status: 'active',
+        isEmailVerified: false 
       });
       await user.save();
+      
       created = { id: user._id, email: user.email, role: user.role };
+
+      // Send verification email with USER ID
+      const emailSent = await sendVerificationEmail(
+        request.email, 
+        user._id, 
+        role === 'student' ? 'student' : 'staff'
+      );
+
+      if (!emailSent) {
+        console.error('Failed to send verification email to:', request.email);
+      }
     }
 
     // Update request status
@@ -133,7 +151,8 @@ router.post('/registration-requests/:id/approve', requireAdmin, async (req, res)
     await request.save();
 
     res.json({ 
-      message: 'Registration approved successfully. User can now login.',
+      message: 'Registration approved successfully. ' + 
+        (role === 'vendor' ? 'Vendor can now login.' : 'Verification email sent. User must verify email before login.'),
       user: created
     });
   } catch (error) {
@@ -151,11 +170,9 @@ router.post('/registration-requests/:id/reject', requireAdmin, async (req, res) 
 
     let request;
     try {
-      // Try to find in database first
       request = await RegistrationRequest.findById(id);
     } catch (dbError) {
       console.log('DB error finding request, using dummy rejection');
-      // For dummy data, just return success
       return res.json({ message: 'Registration request rejected' });
     }
 

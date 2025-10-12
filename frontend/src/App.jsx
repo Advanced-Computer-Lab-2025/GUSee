@@ -11,7 +11,7 @@ import EventOfficeDashboard from "./pages/EventOfficeDashboard";
 import "./index.css";
 import EventsExplorePage from "./pages/EventsExplorePage";
 import GymPage from "./pages/GymPage";
-
+import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 function RoleSwitch() {
   const userRole = localStorage.getItem("userRole");
@@ -30,18 +30,27 @@ function RoleSwitch() {
 export default function App() {
   const sessionId = localStorage.getItem("sessionId");
 
-  // If not logged in, always show AuthPage for any route
-  if (!sessionId) return <AuthPage />;
-
-  // Logged in: use proper routes
   return (
     <Routes>
-      <Route path="/events" element={<EventsExplorePage />} />
-      <Route path="/gym" element={<GymPage />} />  
-      <Route path="/" element={<RoleSwitch />} />
-      {/* fallback: anything unknown -> home */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* PUBLIC ROUTES - accessible without login */}
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
+      
+      {/* If logged in, show protected routes */}
+      {sessionId ? (
+        <>
+          <Route path="/events" element={<EventsExplorePage />} />
+          <Route path="/gym" element={<GymPage />} />  
+          <Route path="/" element={<RoleSwitch />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </>
+      ) : (
+        /* If not logged in, only show auth page for root, otherwise specific public routes */
+        <>
+          <Route path="/" element={<AuthPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="*" element={<AuthPage />} />
+        </>
+      )}
     </Routes>
   );
 }
-

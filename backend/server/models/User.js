@@ -14,9 +14,13 @@ const userSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['pending', 'active', 'blocked'],
-    default: 'active'
+    default: 'pending' 
   },
-  
+  isEmailVerified: {
+    type: Boolean,
+    default: false
+  },
+
   approvedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
