@@ -26,7 +26,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/verify', verificationRoutes); // ADD THIS - verification routes
 app.use('/api/events', eventRoutes);
 app.use('/api/workshops', workshopRoutes);
-//app.use('/api/events', publicEventRoutes); 
+app.use('/api/events', publicEventRoutes); 
 app.use('/api/secure/events', secureEventRoutes);
 app.use("/api/secure/gym", gymScheduleRoutes);
 app.use('/api/admin', adminRoutes);

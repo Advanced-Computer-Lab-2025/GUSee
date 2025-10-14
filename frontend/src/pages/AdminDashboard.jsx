@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import LogoutButton from '../components/LogoutButton';
-import VendorApplicationsList from "../components/VendorApplicationsList"; // Import the component
+import VendorApplicationsList from '../components/VendorApplicationsList';
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 
@@ -17,33 +17,32 @@ const AdminDashboard = () => {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // events summary & lists
   const [counts, setCounts] = useState({ bazaar: 0, trip: 0, conference: 0, workshop: 0 });
   const [lists, setLists] = useState({ bazaar: [], trip: [], conference: [], workshop: [] });
   const [source, setSource] = useState('');
-  const [tab, setTab] = useState(() => {
-    return localStorage.getItem('adminDashboardTab') || 'events';
-  });
 
-  const changeTab = (newTab) => {
-    setTab(newTab);
-    localStorage.setItem('adminDashboardTab', newTab);
-  };
-  
+  // tabs
+  const [tab, setTab] = useState(() => localStorage.getItem('adminDashboardTab') || 'events');
+  const changeTab = (t) => { setTab(t); localStorage.setItem('adminDashboardTab', t); };
+
+  // users
   const [users, setUsers] = useState([]);
   const [usersSource, setUsersSource] = useState('');
   const [userFilter, setUserFilter] = useState('');
+
+  // create admin/event_office
   const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', password: '', role: 'admin' });
-  
+
+  // registration requests
   const [registrationRequests, setRegistrationRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
 
+  // local “soft delete” for dummy datasets
   const LS_KEY = 'adminDummyDeleted';
-  const loadDeletedMap = () => {
-    try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch { return {}; }
-  };
-  const saveDeletedMap = (m) => {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(m || {})); } catch { /* ignore */ }
-  };
+  const loadDeletedMap = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch { return {}; } };
+  const saveDeletedMap = (m) => { try { localStorage.setItem(LS_KEY, JSON.stringify(m || {})); } catch { /* ignore */ } };
   const markDeleted = (type, id, on) => {
     const m = loadDeletedMap();
     const set = new Set(m[type] || []);
@@ -53,6 +52,49 @@ const AdminDashboard = () => {
     return m;
   };
 
+  // ====== NEW: Search state for events ======
+  const [q, setQ] = useState('');                  // event name (regex on name)
+  const [typeFilter, setTypeFilter] = useState(''); // bazaar | trip | conference | workshop | ''
+  const [prof, setProf] = useState('');            // professor name (workshops)
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState([]); // flat, normalized {id, kind, ...}
+
+  const groupByKind = (arr = []) => arr.reduce((acc, it) => {
+    const k = it.kind || 'unknown';
+    (acc[k] ||= []).push(it);
+    return acc;
+  }, {});
+
+  const runSearch = async (e) => {
+    if (e) e.preventDefault();
+    setSearching(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('q', q.trim());
+      if (typeFilter) params.set('type', typeFilter);
+      if (prof.trim()) params.set('prof', prof.trim());
+      const url = `${API_ROOT}/api/events/search?${params.toString()}`;
+      const res = await fetch(url, { headers, credentials: 'include' });
+      const txt = await res.text();
+      let json; try { json = JSON.parse(txt); } catch {}
+      if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
+      setSearchResults(Array.isArray(json?.results) ? json.results : []);
+    } catch (e2) {
+      setError(e2?.message || 'Search failed');
+      setSearchResults([]);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const clearSearch = () => {
+    setQ(''); setTypeFilter(''); setProf('');
+    setSearchResults([]);
+  };
+  // ====== /Search ======
+
+  // Load events summary/lists (admin endpoint; will fallback to dummy)
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -60,8 +102,9 @@ const AdminDashboard = () => {
       try {
         const res = await fetch(`${API_ROOT}/api/secure/events/admin?dummy=1`, { headers, credentials: 'include' });
         const txt = await res.text();
-        let json; try { json = JSON.parse(txt); } catch { /* ignore */ }
+        let json; try { json = JSON.parse(txt); } catch {}
         if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
+
         const incomingCounts = json?.counts || {};
         const incomingLists = json?.results || {};
         const incomingSource = json?.source || '';
@@ -96,20 +139,12 @@ const AdminDashboard = () => {
   // Load registration requests when tab is active
   useEffect(() => {
     if (tab !== 'requests') return;
-    
     const loadRegistrationRequests = async () => {
       setRequestsLoading(true);
       setError('');
       try {
-        const res = await fetch(`${API_ROOT}/api/admin/registration-requests`, { 
-          headers, 
-          credentials: 'include' 
-        });
-        
-        if (!res.ok) {
-          throw new Error('Failed to load registration requests');
-        }
-        
+        const res = await fetch(`${API_ROOT}/api/admin/registration-requests`, { headers, credentials: 'include' });
+        if (!res.ok) throw new Error('Failed to load registration requests');
         const data = await res.json();
         setRegistrationRequests(data.requests || []);
       } catch (e) {
@@ -119,10 +154,10 @@ const AdminDashboard = () => {
         setRequestsLoading(false);
       }
     };
-    
     loadRegistrationRequests();
   }, [tab, headers]);
 
+  // Load users when tab is active
   useEffect(() => {
     if (tab !== 'users') return;
     (async () => {
@@ -132,30 +167,28 @@ const AdminDashboard = () => {
         const url = `${API_ROOT}/api/secure/events/admin-users${userFilter ? `?status=${encodeURIComponent(userFilter)}` : ''}`;
         const res = await fetch(url, { headers, credentials: 'include' });
         const txt = await res.text();
-        let json; try { json = JSON.parse(txt); } catch { /* ignore */ }
+        let json; try { json = JSON.parse(txt); } catch {}
         if (!res.ok) {
           if (res.status === 401 || res.status === 403) {
             const dummyRes = await fetch(`${API_ROOT}/api/secure/events/admin-users?dummy=1`, { headers, credentials: 'include' });
             const dummyTxt = await dummyRes.text();
-            let dummyJson; try { dummyJson = JSON.parse(dummyTxt); } catch { /* ignore */ }
+            let dummyJson; try { dummyJson = JSON.parse(dummyTxt); } catch {}
             if (dummyRes.ok) {
               setUsersSource(dummyJson?.source || '');
-              const dummyUsersWithVisualState = Array.isArray(dummyJson?.results) ? dummyJson.results.map(user => ({
-                ...user,
-                _deletedLocal: user.status === 'blocked'
-              })) : [];
-              setUsers(dummyUsersWithVisualState);
+              const mapped = Array.isArray(dummyJson?.results)
+                ? dummyJson.results.map(user => ({ ...user, _deletedLocal: user.status === 'blocked' }))
+                : [];
+              setUsers(mapped);
               return;
             }
           }
           throw new Error(json?.message || txt || `HTTP ${res.status}`);
         }
         setUsersSource(json?.source || '');
-        const usersWithVisualState = Array.isArray(json?.results) ? json.results.map(user => ({
-          ...user,
-          _deletedLocal: user.status === 'blocked'
-        })) : [];
-        setUsers(usersWithVisualState);
+        const usersWithState = Array.isArray(json?.results)
+          ? json.results.map(user => ({ ...user, _deletedLocal: user.status === 'blocked' }))
+          : [];
+        setUsers(usersWithState);
       } catch (e) {
         setError(e?.message || 'Failed to load users');
         setUsers([]);
@@ -165,7 +198,7 @@ const AdminDashboard = () => {
     })();
   }, [tab, userFilter, headers]);
 
-  // Handle approving registration request
+  // Approve/Reject registration requests
   const handleApproveRequest = async (requestId, assignedRole) => {
     try {
       setError('');
@@ -175,23 +208,16 @@ const AdminDashboard = () => {
         credentials: 'include',
         body: JSON.stringify({ role: assignedRole })
       });
-
-      if (!res.ok) {
-        throw new Error('Failed to approve request');
-      }
-
+      if (!res.ok) throw new Error('Failed to approve request');
       const result = await res.json();
-      
       setRegistrationRequests(prev => prev.filter(req => req._id !== requestId));
       setError(`Request approved! ${result.message}`);
       setTimeout(() => setError(''), 5000);
-      
     } catch (e) {
       setError(e?.message || 'Failed to approve request');
     }
   };
 
-  // Handle rejecting registration request
   const handleRejectRequest = async (requestId) => {
     try {
       setError('');
@@ -200,20 +226,16 @@ const AdminDashboard = () => {
         headers,
         credentials: 'include'
       });
-
-      if (!res.ok) {
-        throw new Error('Failed to reject request');
-      }
-
+      if (!res.ok) throw new Error('Failed to reject request');
       setRegistrationRequests(prev => prev.filter(req => req._id !== requestId));
       setError('Request rejected successfully!');
       setTimeout(() => setError(''), 3000);
-      
     } catch (e) {
       setError(e?.message || 'Failed to reject request');
     }
   };
 
+  // Delete/Restore events (soft for dummy or soft-delete + restore for DB)
   const handleDelete = async (type, id) => {
     try {
       if (source === 'dummy') {
@@ -225,14 +247,10 @@ const AdminDashboard = () => {
         setCounts(prev => ({ ...prev, [type]: Math.max(0, (prev[type] || 1) - 1) }));
         return;
       }
-
       const res = await fetch(`${API_ROOT}/api/secure/events/admin/${type}/${id}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include'
+        method: 'DELETE', headers, credentials: 'include'
       });
-      const txt = await res.text();
-      let json; try { json = JSON.parse(txt); } catch { /* ignore */ }
+      const txt = await res.text(); let json; try { json = JSON.parse(txt); } catch {}
       if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
       setLists(prev => ({
         ...prev,
@@ -255,14 +273,10 @@ const AdminDashboard = () => {
         setCounts(prev => ({ ...prev, [type]: (prev[type] || 0) + 1 }));
         return;
       }
-
       const res = await fetch(`${API_ROOT}/api/secure/events/admin/${type}/${item._id}/restore`, {
-        method: 'PUT',
-        headers,
-        credentials: 'include'
+        method: 'PUT', headers, credentials: 'include'
       });
-      const txt = await res.text();
-      let json; try { json = JSON.parse(txt); } catch { /* ignore */ }
+      const txt = await res.text(); let json; try { json = JSON.parse(txt); } catch {}
       if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
       setLists(prev => ({
         ...prev,
@@ -274,22 +288,27 @@ const AdminDashboard = () => {
     }
   };
 
+  // Block/Unblock users (uses dummy=1 for your current backend)
   const deleteUser = async (id) => {
     try {
-      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/block?dummy=1`, { method: 'PUT', headers, credentials: 'include' });
+      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/block?dummy=1`, {
+        method: 'PUT', headers, credentials: 'include'
+      });
       if (!res.ok) throw new Error('Delete failed');
       setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'blocked', _deletedLocal: true } : u));
-    } catch (e) { 
+    } catch {
       setUsers(prev => prev.map(u => u._id === id ? { ...u, _deletedLocal: true } : u));
     }
   };
 
   const undoUser = async (id) => {
     try {
-      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/unblock?dummy=1`, { method: 'PUT', headers, credentials: 'include' });
+      const res = await fetch(`${API_ROOT}/api/secure/events/admin-users/${id}/unblock?dummy=1`, {
+        method: 'PUT', headers, credentials: 'include'
+      });
       if (!res.ok) throw new Error('Undo failed');
       setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'active', _deletedLocal: false } : u));
-    } catch (e) { 
+    } catch {
       setUsers(prev => prev.map(u => u._id === id ? { ...u, _deletedLocal: false } : u));
     }
   };
@@ -339,7 +358,7 @@ const AdminDashboard = () => {
   return (
     <div className="dashboard" style={{ display: 'grid', gap: 16 }}>
       <div>
-        <h1>Admin's Dashboard</h1>
+        <h1>Admin&apos;s Dashboard</h1>
         <p>Welcome, {userData.firstName} {userData.lastName}!</p>
         <LogoutButton />
       </div>
@@ -353,10 +372,10 @@ const AdminDashboard = () => {
       </div>
 
       {error && (
-        <div style={{ 
-          color: error.includes('approved') ? '#2d6' : '#b00020', 
-          padding: '12px', 
-          borderRadius: '8px', 
+        <div style={{
+          color: error.includes('approved') ? '#2d6' : '#b00020',
+          padding: '12px',
+          borderRadius: '8px',
           background: error.includes('approved') ? '#f0fff0' : '#fff0f0',
           border: `1px solid ${error.includes('approved') ? '#2d6' : '#b00020'}`
         }}>
@@ -367,6 +386,74 @@ const AdminDashboard = () => {
 
       {tab === 'events' && (
         <>
+          {/* ====== Search Box ====== */}
+          <form onSubmit={runSearch} style={{ display: 'grid', gap: 8, padding: 12, border: '1px solid #eee', borderRadius: 12 }}>
+            <div style={{ fontWeight: 700 }}>Search Events</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr auto auto', gap: 8 }}>
+              <input
+                placeholder="Event name…"
+                value={q}
+                onChange={(e)=>setQ(e.target.value)}
+                style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }}
+              />
+              <select
+                value={typeFilter}
+                onChange={(e)=>setTypeFilter(e.target.value)}
+                style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }}
+              >
+                <option value="">All types</option>
+                <option value="bazaar">Bazaar</option>
+                <option value="trip">Trip</option>
+                <option value="conference">Conference</option>
+                <option value="workshop">Workshop</option>
+              </select>
+              <input
+                placeholder="Professor name (for workshops)…"
+                value={prof}
+                onChange={(e)=>setProf(e.target.value)}
+                style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }}
+              />
+              <button
+                type="submit"
+                disabled={searching}
+                style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #111', background: '#111', color: '#fff' }}
+              >
+                {searching ? 'Searching…' : 'Search'}
+              </button>
+              <button
+                type="button"
+                onClick={clearSearch}
+                style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #ddd', background: '#fff' }}
+              >
+                Clear
+              </button>
+            </div>
+            {searchResults.length > 0 && (
+              <div style={{ fontSize: 12, color: '#666' }}>
+                Found {searchResults.length} result{searchResults.length === 1 ? '' : 's'}
+              </div>
+            )}
+          </form>
+
+          {/* ====== Search Results (if any) ====== */}
+          {searchResults.length > 0 && (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {(() => {
+                const grouped = groupByKind(searchResults);
+                const mapToListItem = (x) => ({ _id: x.id, ...x }); // adapt to renderList shape
+                return (
+                  <>
+                    {grouped.bazaar && renderList('Bazaars (search)', 'bazaar', grouped.bazaar.map(mapToListItem))}
+                    {grouped.trip && renderList('Trips (search)', 'trip', grouped.trip.map(mapToListItem))}
+                    {grouped.conference && renderList('Conferences (search)', 'conference', grouped.conference.map(mapToListItem))}
+                    {grouped.workshop && renderList('Workshops (search)', 'workshop', grouped.workshop.map(mapToListItem))}
+                  </>
+                );
+              })()}
+            </div>
+          )}
+
+          {/* ====== Summary cards ====== */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px,1fr))', gap: 12 }}>
             <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
               <div style={{ fontSize: 12, color: '#666' }}>Bazaars</div>
@@ -386,6 +473,7 @@ const AdminDashboard = () => {
             </div>
           </div>
 
+          {/* ====== Default lists (always shown below) ====== */}
           <div style={{ display: 'grid', gap: 12 }}>
             {renderList('Bazaars', 'bazaar', lists.bazaar)}
             {renderList('Trips', 'trip', lists.trip)}
@@ -447,50 +535,33 @@ const AdminDashboard = () => {
       {tab === 'requests' && (
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ fontWeight: 700, fontSize: '18px' }}>Pending Registration Requests ({registrationRequests.length})</div>
-          
           {requestsLoading && <div>Loading requests...</div>}
-          
           {registrationRequests.length === 0 && !requestsLoading && (
             <div style={{ color: '#666', padding: 40, textAlign: 'center', border: '2px dashed #ddd', borderRadius: '12px' }}>
               No pending registration requests.
             </div>
           )}
-
           <div style={{ display: 'grid', gap: 16 }}>
             {registrationRequests.map(request => (
-              <div key={request._id} style={{ 
-                border: '1px solid #e0e0e0', 
-                borderRadius: 12, 
-                padding: 20,
-                background: '#fafafa'
-              }}>
+              <div key={request._id} style={{ border: '1px solid #e0e0e0', borderRadius: 12, padding: 20, background: '#fafafa' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 20, alignItems: 'center' }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: '16px', marginBottom: '4px' }}>
                       {request.requestedRole === 'vendor' ? request.companyName : `${request.firstName} ${request.lastName}`}
                     </div>
                     <div style={{ fontSize: 14, color: '#666' }}>{request.email}</div>
-                    {request.idNumber && (
-                      <div style={{ fontSize: 12, color: '#666' }}>ID: {request.idNumber}</div>
-                    )}
+                    {request.idNumber && <div style={{ fontSize: 12, color: '#666' }}>ID: {request.idNumber}</div>}
                   </div>
-                  
                   <div>
                     <div style={{ fontSize: 14, color: '#666' }}>Requested Role</div>
                     <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>{request.requestedRole}</div>
                   </div>
-                  
                   <div>
                     <div style={{ fontSize: 14, color: '#666', marginBottom: '6px' }}>Assign Role</div>
-                    <select 
+                    <select
                       id={`role-select-${request._id}`}
                       defaultValue={request.requestedRole}
-                      style={{ 
-                        padding: '8px 12px', 
-                        borderRadius: 6, 
-                        border: '1px solid #ccc',
-                        width: '100%'
-                      }}
+                      style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid #ccc', width: '100%' }}
                     >
                       <option value="student">Student</option>
                       <option value="staff">Staff</option>
@@ -499,40 +570,24 @@ const AdminDashboard = () => {
                       <option value="vendor">Vendor</option>
                     </select>
                   </div>
-                  
                   <div style={{ display: 'flex', gap: 10 }}>
                     <button
                       onClick={() => {
                         const select = document.getElementById(`role-select-${request._id}`);
                         handleApproveRequest(request._id, select.value);
                       }}
-                      style={{ 
-                        padding: '10px 16px', 
-                        borderRadius: 6, 
-                        border: '1px solid #2d6', 
-                        background: '#2d6', 
-                        color: '#fff',
-                        cursor: 'pointer'
-                      }}
+                      style={{ padding: '10px 16px', borderRadius: 6, border: '1px solid #2d6', background: '#2d6', color: '#fff', cursor: 'pointer' }}
                     >
                       Approve
                     </button>
                     <button
                       onClick={() => handleRejectRequest(request._id)}
-                      style={{ 
-                        padding: '10px 16px', 
-                        borderRadius: 6, 
-                        border: '1px solid #b00020', 
-                        background: '#fff', 
-                        color: '#b00020',
-                        cursor: 'pointer'
-                      }}
+                      style={{ padding: '10px 16px', borderRadius: 6, border: '1px solid #b00020', background: '#fff', color: '#b00020', cursor: 'pointer' }}
                     >
                       Reject
                     </button>
                   </div>
                 </div>
-                
                 <div style={{ marginTop: 12, fontSize: 12, color: '#666' }}>
                   Requested on: {new Date(request.createdAt).toLocaleDateString()}
                 </div>
@@ -561,24 +616,24 @@ const AdminDashboard = () => {
               <option value="event_office">Event Office</option>
             </select>
             <div>
-              <button onClick={async ()=>{
-                setLoading(true); setError('');
-                try{
-                  const res = await fetch(`${API_ROOT}/api/secure/events/admin-users?dummy=1`, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify(createForm),
-                    credentials: 'include'
-                  });
-                  const txt = await res.text();
-                  let json; try{ json = JSON.parse(txt);} catch { /* ignore */ }
-                  if(!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
-                  setCreateForm({ firstName: '', lastName: '', email: '', password: '', role: 'admin' });
-                  changeTab('users');
-                  setUserFilter('');
-                }catch(e){ setError(e?.message || 'Create failed'); }
-                finally{ setLoading(false); }
-              }} style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #111', background: '#111', color: '#fff' }}>Create</button>
+              <button
+                onClick={async ()=>{
+                  setLoading(true); setError('');
+                  try{
+                    const res = await fetch(`${API_ROOT}/api/secure/events/admin-users?dummy=1`, {
+                      method: 'POST', headers, body: JSON.stringify(createForm), credentials: 'include'
+                    });
+                    const txt = await res.text(); let json; try{ json = JSON.parse(txt);} catch {}
+                    if(!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
+                    setCreateForm({ firstName: '', lastName: '', email: '', password: '', role: 'admin' });
+                    changeTab('users'); setUserFilter('');
+                  }catch(e){ setError(e?.message || 'Create failed'); }
+                  finally{ setLoading(false); }
+                }}
+                style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #111', background: '#111', color: '#fff' }}
+              >
+                Create
+              </button>
             </div>
           </div>
         </div>

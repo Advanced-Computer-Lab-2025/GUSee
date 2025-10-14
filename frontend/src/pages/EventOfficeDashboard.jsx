@@ -7,7 +7,7 @@ import '../styles/EventsOffice.css';
 import VendorApplicationsList from '../components/VendorApplicationsList';
 import CreateGymSession from '../components/CreateGymSession';
 import GymSessionManagement from '../components/GymSessionManagement';
-
+const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
   const [formData, setFormData] = useState({
@@ -625,7 +625,45 @@ const EventOfficeDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [editingBazaar, setEditingBazaar] = useState(null);
   const [editingTrip, setEditingTrip] = useState(null);
-
+  const [q, setQ] = useState('');             // event name
+  const [typeFilter, setTypeFilter] = useState(''); // bazaar | trip | conference | workshop | ''
+  const [prof, setProf] = useState('');       // professor (workshops)
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState([]); // normalized results from API
+  const [searchError, setSearchError] = useState('');
+  
+  const runSearch = async (e) => {
+    if (e) e.preventDefault();
+    setSearching(true);
+    setSearchError('');
+    try {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('q', q.trim());
+      if (typeFilter) params.set('type', typeFilter);
+      if (prof.trim()) params.set('prof', prof.trim());
+  
+      // Use PUBLIC endpoint to avoid session errors:
+      const url = `${API_ROOT}/api/events/search?${params.toString()}`;
+      const res = await fetch(url, { method: 'GET', credentials: 'include' });
+      const txt = await res.text();
+     let json; try { json = JSON.parse(txt); } catch {}
+      if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
+      setSearchResults(Array.isArray(json?.results) ? json.results : []);
+    } catch (err) {
+      setSearchResults([]);
+      setSearchError(err?.message || 'Search failed');
+    } finally {
+      setSearching(false);
+    }
+  };
+  
+  const clearSearch = () => {
+    setQ('');
+    setTypeFilter('');
+    setProf('');
+    setSearchResults([]);
+    setSearchError('');
+  };
   useEffect(() => {
     if (activeView === 'bazaars' || activeView === 'dashboard') {
       loadBazaars();
@@ -881,6 +919,67 @@ const EventOfficeDashboard = () => {
       default:
         return (
           <div className="dashboard-content">
+             {/* 🔎 Events Search */}
+      <div className="content-section" style={{ marginBottom: 16 }}>
+        <h3>Search Events</h3>
+        <form onSubmit={runSearch} className="search-bar" style={{ display: 'grid', gap: 8 }}>
+          <div className="search-row" style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr auto auto', gap: 8 }}>
+            <input
+              type="text"
+              placeholder="Event name…"
+              value={q}
+             onChange={(e)=>setQ(e.target.value)}
+            />
+            <select value={typeFilter} onChange={(e)=>setTypeFilter(e.target.value)}>
+              <option value="">All types</option>
+              <option value="bazaar">Bazaar</option>
+              <option value="trip">Trip</option>
+              <option value="conference">Conference</option>
+             <option value="workshop">Workshop</option>
+            </select>
+            <input
+              type="text"
+              placeholder="Professor (workshops)"
+              value={prof}
+              onChange={(e)=>setProf(e.target.value)}
+            />
+           <button type="submit" className="action-btn primary" disabled={searching}>
+             {searching ? 'Searching…' : 'Search'}
+            </button>
+           <button type="button" onClick={clearSearch} className="action-btn">
+              Clear
+            </button>
+          </div>
+          {searchError && <div className="message error">{searchError}</div>}
+         {searchResults.length > 0 && (
+            <div className="message info">Found {searchResults.length} result{searchResults.length === 1 ? '' : 's'}</div>
+          )}
+        </form>
+
+        {/* Results list */}
+        {searchResults.length > 0 && (
+         <div className="event-list" style={{ marginTop: 12 }}>
+            {searchResults.map((ev) => (
+             <div key={ev.id} className="event-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h4>{ev.name}</h4>
+                  <span className="tag">{ev.kind}</span>
+                </div>
+                {ev.location && <p><strong>Location:</strong> {ev.location}</p>}
+                {ev.startDate && <p><strong>Starts:</strong> {new Date(ev.startDate).toLocaleString()}</p>}
+                {ev.endDate && <p><strong>Ends:</strong> {new Date(ev.endDate).toLocaleString()}</p>}
+                {Array.isArray(ev.professors) && ev.professors.length > 0 && (
+                  <p><strong>Professors:</strong> {ev.professors.join(', ')}</p>
+                )}
+                {typeof ev.price === 'number' && <p><strong>Price:</strong> {ev.price}</p>}
+                {typeof ev.capacity === 'number' && <p><strong>Capacity:</strong> {ev.capacity}</p>}
+                {ev.agenda && <p><strong>Agenda:</strong> {ev.agenda}</p>}
+                {ev.description && <p style={{ opacity: 0.9 }}>{ev.description}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+     </div>
             <div className="stats-grid">
               <div className="stat-card">
                 <h3>Bazaars</h3>

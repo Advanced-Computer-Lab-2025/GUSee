@@ -23,10 +23,10 @@ const normalize = (doc, kind) => ({
   vendors: Array.isArray(doc.vendors) ? doc.vendors : undefined,
 });
 
-// Sanity probe
+// sanity
 router.get('/test', (_req, res) => res.json({ ok: true, where: 'public events' }));
 
-// GET /api/events/upcoming
+// GET /api/events/upcoming (PUBLIC)
 router.get('/upcoming', async (req, res, next) => {
   try {
     const { type, from, to, page = 1, limit = 50 } = req.query;
@@ -42,18 +42,23 @@ router.get('/upcoming', async (req, res, next) => {
     };
 
     const queries = [];
-    if (want('bazaar')) queries.push(Bazaar.find(baseDate()).populate('vendors','name approved').lean());
-    if (want('trip')) queries.push(Trip.find(baseDate()).lean());
-    if (want('conference')) queries.push(Conference.find({ ...baseDate(), status: 'published' }).lean());
-    if (want('workshop')) queries.push(Workshop.find({ ...baseDate(), status: 'approved', isPublished: true }).lean());
+    if (want('bazaar')) {
+      let q = Bazaar.find(baseDate());
+      if (Bazaar.schema.path('vendors')) {
+        q = q.populate({ path: 'vendors', select: 'companyName email approved name' });
+      }
+      queries.push(q.lean());
+    }
+    if (want('trip'))        queries.push(Trip.find(baseDate()).lean());
+    if (want('conference'))  queries.push(Conference.find({ ...baseDate(), status: 'published' }).lean());
+    if (want('workshop'))    queries.push(Workshop.find({ ...baseDate(), status: 'approved', isPublished: true }).lean());
 
     const chunks = await Promise.all(queries);
     const all = chunks.flat().map(d => {
-      const kind =
-        d?.price != null ? 'trip' :
-        Array.isArray(d?.professors) ? 'workshop' :
-        d?.requiredBudget != null ? 'conference' :
-        'bazaar';
+      const kind = d?.price != null ? 'trip'
+                  : Array.isArray(d?.professors) ? 'workshop'
+                  : d?.requiredBudget != null ? 'conference'
+                  : 'bazaar';
       return normalize(d, kind);
     }).sort((a,b)=> new Date(a.startDate) - new Date(b.startDate));
 
@@ -65,7 +70,7 @@ router.get('/upcoming', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// GET /api/events/search
+// GET /api/events/search (PUBLIC)
 router.get('/search', async (req, res, next) => {
   try {
     const { q, type, prof, page = 1, limit = 50 } = req.query;
@@ -73,9 +78,15 @@ router.get('/search', async (req, res, next) => {
     const want = (t) => !type || type === t;
 
     const queries = [];
-    if (want('bazaar')) queries.push(Bazaar.find(nameFilter).populate('vendors','name approved').lean());
-    if (want('trip')) queries.push(Trip.find(nameFilter).lean());
-    if (want('conference')) queries.push(Conference.find({ ...nameFilter, status: 'published' }).lean());
+    if (want('bazaar')) {
+      let qy = Bazaar.find(nameFilter);
+      if (Bazaar.schema.path('vendors')) {
+        qy = qy.populate({ path: 'vendors', select: 'companyName email approved name' });
+      }
+      queries.push(qy.lean());
+    }
+    if (want('trip'))        queries.push(Trip.find(nameFilter).lean());
+    if (want('conference'))  queries.push(Conference.find({ ...nameFilter, status: 'published' }).lean());
     if (want('workshop')) {
       const profFilter = prof ? { professors: { $elemMatch: { $regex: prof, $options: 'i' } } } : {};
       queries.push(Workshop.find({ ...nameFilter, ...profFilter, status: 'approved', isPublished: true }).lean());
@@ -83,11 +94,10 @@ router.get('/search', async (req, res, next) => {
 
     const chunks = await Promise.all(queries);
     const all = chunks.flat().map(d => {
-      const kind =
-        d?.price != null ? 'trip' :
-        Array.isArray(d?.professors) ? 'workshop' :
-        d?.requiredBudget != null ? 'conference' :
-        'bazaar';
+      const kind = d?.price != null ? 'trip'
+                  : Array.isArray(d?.professors) ? 'workshop'
+                  : d?.requiredBudget != null ? 'conference'
+                  : 'bazaar';
       return normalize(d, kind);
     }).sort((a,b)=> new Date(a.startDate) - new Date(b.startDate));
 
