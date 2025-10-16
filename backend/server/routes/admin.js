@@ -246,6 +246,139 @@ router.get('/booth-applications', requireAdmin, async (req, res) => {
   }
 });
 
+// Add these routes to your existing admin.js file
+
+// Get all users with filtering
+router.get('/users', requireAdmin, async (req, res) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    
+    if (status) {
+      filter.status = status;
+    }
+
+    const users = await User.find(filter)
+      .select('firstName lastName email role status createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    console.log(`Found ${users.length} users with filter:`, filter);
+
+    res.json({ 
+      users,
+      count: users.length
+    });
+  } catch (error) {
+    console.error('Error in GET /api/admin/users:', error);
+    res.status(500).json({ message: 'Server error fetching users', error: error.message });
+  }
+});
+
+// Block a user
+router.put('/users/:id/block', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (user.role === 'admin') {
+      return res.status(400).json({ message: 'Cannot block admin users' });
+    }
+
+    user.status = 'blocked';
+    await user.save();
+
+    res.json({ 
+      message: 'User blocked successfully',
+      user: {
+        id: user._id,
+        email: user.email,
+        status: user.status
+      }
+    });
+  } catch (error) {
+    console.error('Error in PUT /api/admin/users/:id/block:', error);
+    res.status(500).json({ message: 'Server error blocking user', error: error.message });
+  }
+});
+
+// Unblock a user
+router.put('/users/:id/unblock', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.status = 'active';
+    await user.save();
+
+    res.json({ 
+      message: 'User unblocked successfully',
+      user: {
+        id: user._id,
+        email: user.email,
+        status: user.status
+      }
+    });
+  } catch (error) {
+    console.error('Error in PUT /api/admin/users/:id/unblock:', error);
+    res.status(500).json({ message: 'Server error unblocking user', error: error.message });
+  }
+});
+
+// Create admin/event_office account
+router.post('/users', requireAdmin, async (req, res) => {
+  try {
+    const { firstName, lastName, email, password, role } = req.body;
+
+    // Validate role
+    if (!['admin', 'event_office'].includes(role)) {
+      return res.status(400).json({ message: 'Role must be admin or event_office' });
+    }
+
+    // Check if user already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ message: 'User with this email already exists' });
+    }
+
+    // Create new admin/event_office user
+    const user = new User({
+      firstName,
+      lastName,
+      email,
+      password,
+      role,
+      status: 'active', // Auto-activate admin/event_office accounts
+      isEmailVerified: true // Skip email verification for admin accounts
+    });
+
+    await user.save();
+
+    res.status(201).json({
+      message: `${role} account created successfully`,
+      user: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role,
+        status: user.status
+      }
+    });
+  } catch (error) {
+    console.error('Error in POST /api/admin/users:', error);
+    res.status(500).json({ message: 'Server error creating user', error: error.message });
+  }
+});
+
 router.put('/booth-applications/:id/approve', requireAdmin, async (req, res) => {
   try {
     const app = await BoothApplication.findById(req.params.id);
