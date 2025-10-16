@@ -90,6 +90,8 @@ const removeSession = (sessionId) => {
   console.log('Removed session:', sessionId);
 };
 
+// Export both the middleware and the helper functions
 module.exports = requireAdmin;
 module.exports.storeSession = storeSession;
 module.exports.removeSession = removeSession;
+module.exports.HARDCODED_ADMINS = HARDCODED_ADMINS; // Export this too if needed
