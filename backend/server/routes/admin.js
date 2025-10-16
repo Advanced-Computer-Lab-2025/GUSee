@@ -405,4 +405,122 @@ router.put('/booth-applications/:id/reject', requireAdmin, async (req, res) => {
   }
 });
 
+// Get all events with filtering, searching, and pagination
+router.get('/events', requireAdmin, async (req, res) => {
+  try {
+    const { type, status, page = 1, limit = 20, search } = req.query;
+    
+    console.log('GET /api/admin/events - Query:', req.query);
+
+    // Import your actual event models
+    const Bazaar = require('../models/Bazaar');
+    const Trip = require('../models/Trip');
+    const Conference = require('../models/Conference');
+    const Workshop = require('../models/Workshop');
+    
+    const events = [];
+    const filter = { deleted: { $ne: true } }; // Exclude deleted events
+    
+    // Apply filters if provided
+    if (status) filter.status = status;
+    if (search) {
+      filter.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Fetch events based on type filter - using your actual models
+    if (!type || type === 'bazaar') {
+      const bazaars = await Bazaar.find(filter)
+        .select('name description startDate endDate location status createdAt updatedAt registrationDeadline')
+        .sort({ createdAt: -1 })
+        .lean();
+      events.push(...bazaars.map(b => ({ 
+        ...b, 
+        kind: 'bazaar', 
+        _id: b._id.toString(),
+        location: b.location,
+        registrationDeadline: b.registrationDeadline
+      })));
+    }
+
+    if (!type || type === 'trip') {
+      const trips = await Trip.find(filter)
+        .select('name description startDate endDate location status createdAt updatedAt price capacity registrationDeadline')
+        .sort({ createdAt: -1 })
+        .lean();
+      events.push(...trips.map(t => ({ 
+        ...t, 
+        kind: 'trip', 
+        _id: t._id.toString(),
+        destination: t.location,
+        price: t.price,
+        capacity: t.capacity,
+        registrationDeadline: t.registrationDeadline
+      })));
+    }
+
+    if (!type || type === 'conference') {
+      const conferences = await Conference.find(filter)
+        .select('name description startDate endDate location status createdAt updatedAt requiredBudget fundingSource capacity registrationDeadline')
+        .sort({ createdAt: -1 })
+        .lean();
+      events.push(...conferences.map(c => ({ 
+        ...c, 
+        kind: 'conference', 
+        _id: c._id.toString(),
+        venue: c.location,
+        requiredBudget: c.requiredBudget,
+        fundingSource: c.fundingSource,
+        capacity: c.capacity,
+        registrationDeadline: c.registrationDeadline
+      })));
+    }
+
+    if (!type || type === 'workshop') {
+      const workshops = await Workshop.find(filter)
+        .select('name description startDate endDate location status createdAt updatedAt professors requiredBudget fundingSource capacity registrationDeadline faculty agenda')
+        .sort({ createdAt: -1 })
+        .lean();
+      events.push(...workshops.map(w => ({ 
+        ...w, 
+        kind: 'workshop', 
+        _id: w._id.toString(),
+        professor: w.professors?.[0] || 'Unknown Professor',
+        professors: w.professors,
+        requiredBudget: w.requiredBudget,
+        fundingSource: w.fundingSource,
+        capacity: w.capacity,
+        registrationDeadline: w.registrationDeadline,
+        faculty: w.faculty,
+        agenda: w.agenda
+      })));
+    }
+
+    // Sort all events by creation date (newest first)
+    events.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    // Pagination
+    const startIndex = (page - 1) * limit;
+    const endIndex = startIndex + parseInt(limit);
+    const paginatedEvents = events.slice(startIndex, endIndex);
+
+    console.log(`Found ${events.length} events, returning ${paginatedEvents.length}`);
+
+    res.json({
+      events: paginatedEvents,
+      total: events.length,
+      page: parseInt(page),
+      totalPages: Math.ceil(events.length / limit),
+      hasNext: endIndex < events.length,
+      hasPrev: startIndex > 0
+    });
+
+  } catch (error) {
+    console.error('Error in GET /api/admin/events:', error);
+    res.status(500).json({ message: 'Server error fetching events', error: error.message });
+  }
+});
+
 module.exports = router;

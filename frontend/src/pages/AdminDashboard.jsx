@@ -1,19 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import LogoutButton from '../components/LogoutButton';
 import VendorApplicationsList from '../components/VendorApplicationsList';
+import AllEventsView from '../components/AllEventsView';
+
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 
 const AdminDashboard = () => {
   const userData = JSON.parse(localStorage.getItem('userData') || '{}');
   const sessionId = localStorage.getItem('sessionId') || '';
+  console.log('🧩 Session ID used by AdminDashboard:', sessionId);
 
-  const headers = useMemo(() => ({
-    'Content-Type': 'application/json',
-    Authorization: sessionId ? `Session ${sessionId}` : undefined,
-    'x-session-id': sessionId || undefined,
-    'session-id': sessionId || undefined,
-  }), [sessionId]);
+  const headers = useMemo(() => {
+  const h = {
+      'Content-Type': 'application/json',
+    };
+    if (sessionId) {
+      h.Authorization = `Session ${sessionId}`;
+      h['x-session-id'] = sessionId;
+      h['session-id'] = sessionId;
+    }
+    return h;
+  }, [sessionId]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -51,32 +59,19 @@ const AdminDashboard = () => {
     return acc;
   }, {});
 
-  const runSearch = async (e) => {
+  const [searchTrigger, setSearchTrigger] = useState(0); // new state to trigger refresh
+
+  const runSearch = (e) => {
     if (e) e.preventDefault();
-    setSearching(true);
-    setError('');
-    try {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (typeFilter) params.set('type', typeFilter);
-      if (prof.trim()) params.set('prof', prof.trim());
-      const url = `${API_ROOT}/api/events/search?${params.toString()}`;
-      const res = await fetch(url, { headers, credentials: 'include' });
-      const txt = await res.text();
-      let json; try { json = JSON.parse(txt); } catch {}
-      if (!res.ok) throw new Error(json?.message || txt || `HTTP ${res.status}`);
-      setSearchResults(Array.isArray(json?.results) ? json.results : []);
-    } catch (e2) {
-      setError(e2?.message || 'Search failed');
-      setSearchResults([]);
-    } finally {
-      setSearching(false);
-    }
+    // bump the trigger value to refresh AllEventsView
+    setSearchTrigger(prev => prev + 1);
   };
 
   const clearSearch = () => {
-    setQ(''); setTypeFilter(''); setProf('');
-    setSearchResults([]);
+    setQ('');
+    setTypeFilter('');
+    setProf('');
+    setSearchTrigger(prev => prev + 1);
   };
 
   // Load events summary/lists
@@ -319,100 +314,10 @@ const AdminDashboard = () => {
       {loading && <div>Loading…</div>}
 
       {/* Events tab content remains the same */}
-      {tab === 'events' && (
-        <>
-          {/* Your existing events search and display code */}
-          <form onSubmit={runSearch} style={{ display: 'grid', gap: 8, padding: 12, border: '1px solid #eee', borderRadius: 12 }}>
-            <div style={{ fontWeight: 700 }}>Search Events</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr auto auto', gap: 8 }}>
-              <input
-                placeholder="Event name…"
-                value={q}
-                onChange={(e)=>setQ(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }}
-              />
-              <select
-                value={typeFilter}
-                onChange={(e)=>setTypeFilter(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }}
-              >
-                <option value="">All types</option>
-                <option value="bazaar">Bazaar</option>
-                <option value="trip">Trip</option>
-                <option value="conference">Conference</option>
-                <option value="workshop">Workshop</option>
-              </select>
-              <input
-                placeholder="Professor name (for workshops)…"
-                value={prof}
-                onChange={(e)=>setProf(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: '1px solid #ddd' }}
-              />
-              <button
-                type="submit"
-                disabled={searching}
-                style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #111', background: '#111', color: '#fff' }}
-              >
-                {searching ? 'Searching…' : 'Search'}
-              </button>
-              <button
-                type="button"
-                onClick={clearSearch}
-                style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #ddd', background: '#fff' }}
-              >
-                Clear
-              </button>
-            </div>
-            {searchResults.length > 0 && (
-              <div style={{ fontSize: 12, color: '#666' }}>
-                Found {searchResults.length} result{searchResults.length === 1 ? '' : 's'}
-              </div>
-            )}
-          </form>
-
-          {searchResults.length > 0 && (
-            <div style={{ display: 'grid', gap: 12 }}>
-              {(() => {
-                const grouped = groupByKind(searchResults);
-                const mapToListItem = (x) => ({ _id: x.id, ...x });
-                return (
-                  <>
-                    {grouped.bazaar && renderList('Bazaars (search)', 'bazaar', grouped.bazaar.map(mapToListItem))}
-                    {grouped.trip && renderList('Trips (search)', 'trip', grouped.trip.map(mapToListItem))}
-                    {grouped.conference && renderList('Conferences (search)', 'conference', grouped.conference.map(mapToListItem))}
-                    {grouped.workshop && renderList('Workshops (search)', 'workshop', grouped.workshop.map(mapToListItem))}
-                  </>
-                );
-              })()}
-            </div>
-          )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px,1fr))', gap: 12 }}>
-            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-              <div style={{ fontSize: 12, color: '#666' }}>Bazaars</div>
-              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.bazaar ?? 0}</div>
-            </div>
-            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-              <div style={{ fontSize: 12, color: '#666' }}>Trips</div>
-              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.trip ?? 0}</div>
-            </div>
-            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-              <div style={{ fontSize: 12, color: '#666' }}>Conferences</div>
-              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.conference ?? 0}</div>
-            </div>
-            <div style={{ background: '#f7f7f7', borderRadius: 12, padding: 12 }}>
-              <div style={{ fontSize: 12, color: '#666' }}>Workshops</div>
-              <div style={{ fontSize: 28, fontWeight: 800 }}>{counts.workshop ?? 0}</div>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gap: 12 }}>
-            {renderList('Bazaars', 'bazaar', lists.bazaar)}
-            {renderList('Trips', 'trip', lists.trip)}
-            {renderList('Conferences', 'conference', lists.conference)}
-            {renderList('Workshops', 'workshop', lists.workshop)}
-          </div>
-        </>
+     {tab === 'events' && (
+        <div>
+          <AllEventsView headers={headers} API_ROOT={API_ROOT} />
+        </div>
       )}
 
       {/* Updated Users tab */}
