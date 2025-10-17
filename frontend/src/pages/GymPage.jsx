@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom"; // ← ADD THIS IMPORT
 
 const API = (import.meta.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
 export default function GymPage() {
+  const navigate = useNavigate(); // ← ADD THIS LINE
+
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -59,6 +62,25 @@ export default function GymPage() {
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
+      {/* === BACK BUTTON === */}
+      <div style={{ marginBottom: 16 }}>
+        <button
+          onClick={() => navigate(-1)}
+          style={{
+            padding: "8px 16px",
+            borderRadius: "8px",
+            border: "1px solid #ddd",
+            background: "#fff",
+            cursor: "pointer",
+            fontSize: "14px",
+            fontWeight: "500"
+          }}
+        >
+          ← Back to Dashboard
+        </button>
+      </div>
+      {/* === END BACK BUTTON === */}
+
       {/* page styles (kept here so you don't need extra files) */}
       <style>{`
         .toolbar {
