@@ -803,3 +803,33 @@ export const vendorApplicationsAPI = {
     return handleResponse(response);
   }
 };
+
+export const registrationAPI = {
+  register: async ({ kind, eventId, fullName, email, schoolId, eventName }) => {
+    const res = await fetch(`${API_BASE}/secure/registrations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',              // IMPORTANT: send cookie/session
+      body: JSON.stringify({ kind, eventId, fullName, email, schoolId, eventName }),
+    });
+    return handleResponse(res);            // { ok, registration } | { message: "Already registered" }
+  },
+
+  mine: async () => {
+    const res = await fetch(`${API_BASE}/secure/registrations/mine`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    return handleResponse(res);            // { registrations: [...] }
+  },
+
+  unregisterById: async (registrationId) => {
+    const res = await fetch(`${API_BASE}/secure/registrations/${registrationId}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    return handleResponse(res);            // null (204) or { ok: true }
+  },
+};

@@ -33,6 +33,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/vendor', vendorRoutes);
 app.use('/api/courts', courtRoutes);
 app.use("/api/secure/registrations", registrationRoutes);
+
 app.get('/', (req, res) => {
   res.send('Backend is running!');
 });

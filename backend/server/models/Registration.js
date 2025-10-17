@@ -1,23 +1,27 @@
 // backend/server/models/Registration.js
 const mongoose = require("mongoose");
+const { Schema } = mongoose;
 
-const RegistrationSchema = new mongoose.Schema(
+const RegistrationSchema = new Schema(
   {
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, // optional
-    kind: { type: String, enum: ["workshop", "trip"], required: true },
-    eventId: { type: String, required: true },
+    userId:   { type: Schema.Types.ObjectId, ref: "User", required: true },
+    kind:     { type: String, enum: ["workshop", "trip", "bazaar", "conference"], required: true },
+    eventId:  { type: Schema.Types.ObjectId, required: true }, // matches your event models' _id type
 
-    // collected from the form
     fullName: { type: String, required: true },
-    email: { type: String, required: true },
-    schoolId: { type: String, required: true }, // student/staff id
+    email:    { type: String, required: true },
+    schoolId: { type: String, required: true },
 
-    // optional denormalized bits for quick views
-    eventName: { type: String },
+    eventName:{ type: String },
   },
   { timestamps: true }
 );
 
-RegistrationSchema.index({ kind: 1, eventId: 1, email: 1 }, { unique: true }); // prevent duplicate registrations
+// Primary uniqueness: one registration per (user,event)
+RegistrationSchema.index({ userId: 1, kind: 1, eventId: 1 }, { unique: true });
+
+// Optional policy: also stop duplicate same-email for same event across accounts.
+// Uncomment IFF you want that rule.
+// RegistrationSchema.index({ email: 1, kind: 1, eventId: 1 }, { unique: true });
 
 module.exports = mongoose.model("Registration", RegistrationSchema);
