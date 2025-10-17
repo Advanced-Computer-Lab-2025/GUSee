@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import LogoutButton from "../components/LogoutButton";
-import { Link } from "react-router-dom";
 import EventsExplorePage from "./EventsExplorePage";
 import CourtReservation from "../components/CourtReservation";
+import GymPage from "./GymPage";
 
 export default function StudentDashboard() {
   const userData = JSON.parse(localStorage.getItem("userData") || "{}");
@@ -36,7 +36,7 @@ export default function StudentDashboard() {
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           <button
             onClick={() => setActiveTab("events")}
             style={{
@@ -65,19 +65,20 @@ export default function StudentDashboard() {
           >
             🏟️ Courts
           </button>
-          <Link
-            to="/gym"
+          <button
+            onClick={() => setActiveTab("gym")}  // ← CHANGED TO BUTTON
             style={{
-              background: "#fff",
-              color: "#111",
+              background: activeTab === "gym" ? "#fff" : "transparent",  // ← ADDED ACTIVE STATE
+              color: activeTab === "gym" ? "#111" : "#fff",  // ← ADDED ACTIVE STATE
+              border: "1px solid #fff",
               borderRadius: "8px",
-              padding: "8px 14px",
-              textDecoration: "none",
+              padding: "8px 16px",
+              cursor: "pointer",
               fontWeight: "600",
             }}
           >
             💪 Gym
-          </Link>
+          </button>
         </div>
       </header>
 
@@ -85,6 +86,7 @@ export default function StudentDashboard() {
       <main style={{ flex: 1, padding: "24px 30px" }}>
         {activeTab === "events" && <EventsExplorePage />}
         {activeTab === "courts" && <CourtReservation />}
+        {activeTab === "gym" && <GymPage />} 
       </main>
 
       {/* ===== Logout Button ===== */}

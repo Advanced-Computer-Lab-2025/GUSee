@@ -784,6 +784,6 @@ router.get('/gym-sessions', async (req, res) => {
   }
 });
 
-router.post('/gym-sessions/create', eventController.createGymSession);
+router.post('/gym-sessions', eventController.createGymSession);
 
 module.exports = router;
