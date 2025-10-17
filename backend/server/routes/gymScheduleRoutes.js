@@ -1,9 +1,64 @@
-// routes/gymScheduleRoutes.js  (CommonJS)
+// routes/gymScheduleRoutes.js
 const express = require("express");
 const router = express.Router();
+const GymSession = require("../models/GymSession");
+const auth = require("../middleware/auth");
 
-// Adjust this path to where your model lives:
-const GymSession = require("../models/GymSession"); // <- no .js needed if your env resolves it
+// POST /api/secure/gym/sessions - Create a new gym session
+router.post("/sessions", auth, async (req, res) => {
+  try {
+    console.log('📥 Creating gym session:', req.body);
+    
+    // Validate required fields
+    const required = ['name', 'type', 'date', 'startTime', 'endTime', 'duration', 'maxParticipants'];
+    for (const field of required) {
+      if (!req.body[field]) {
+        return res.status(400).json({ 
+          success: false,
+          message: `${field} is required` 
+        });
+      }
+    }
+
+    // Validate duration
+    if (req.body.duration < 15) {
+      return res.status(400).json({
+        success: false,
+        message: 'Session must be at least 15 minutes long'
+      });
+    }
+
+    // Validate maxParticipants
+    if (req.body.maxParticipants < 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Must have at least 1 participant'
+      });
+    }
+
+    // Create the session
+    const gymSession = new GymSession({
+      ...req.body,
+      createdBy: req.user.userId // From auth middleware
+    });
+
+    const savedSession = await gymSession.save();
+    console.log('✅ Gym session created:', savedSession._id);
+    
+    res.status(201).json({
+      success: true,
+      message: 'Gym session created successfully',
+      session: savedSession
+    });
+    
+  } catch (error) {
+    console.error('❌ Gym session creation error:', error);
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
 
 // GET /api/secure/gym/sessions?month=YYYY-MM[&type=...]
 router.get("/sessions", async (req, res) => {
@@ -89,6 +144,107 @@ router.get("/sessions/calendar", async (req, res) => {
     return res.json({ year, months });
   } catch (err) {
     return res.status(500).json({ message: err?.message || "Failed to build calendar" });
+  }
+});
+
+// GET /api/secure/gym/sessions/all - Get all gym sessions (for management)
+router.get("/sessions/all", auth, async (req, res) => {
+  try {
+    const sessions = await GymSession.find()
+      .populate('createdBy', 'name email')
+      .sort({ date: 1, startTime: 1 });
+    
+    res.json({
+      success: true,
+      sessions
+    });
+  } catch (error) {
+    console.error('❌ Error fetching all gym sessions:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching gym sessions'
+    });
+  }
+});
+
+// GET /api/secure/gym/sessions/:id - Get gym session by ID
+router.get("/sessions/:id", auth, async (req, res) => {
+  try {
+    const session = await GymSession.findById(req.params.id)
+      .populate('createdBy', 'name email');
+    
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: 'Gym session not found'
+      });
+    }
+    
+    res.json({
+      success: true,
+      session
+    });
+  } catch (error) {
+    console.error('❌ Error fetching gym session:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching gym session'
+    });
+  }
+});
+
+// PUT /api/secure/gym/sessions/:id - Update gym session
+router.put("/sessions/:id", auth, async (req, res) => {
+  try {
+    const session = await GymSession.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+    
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: 'Gym session not found'
+      });
+    }
+    
+    res.json({
+      success: true,
+      message: 'Gym session updated successfully',
+      session
+    });
+  } catch (error) {
+    console.error('❌ Error updating gym session:', error);
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// DELETE /api/secure/gym/sessions/:id - Delete gym session
+router.delete("/sessions/:id", auth, async (req, res) => {
+  try {
+    const session = await GymSession.findByIdAndDelete(req.params.id);
+    
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: 'Gym session not found'
+      });
+    }
+    
+    res.json({
+      success: true,
+      message: 'Gym session deleted successfully'
+    });
+  } catch (error) {
+    console.error('❌ Error deleting gym session:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error deleting gym session'
+    });
   }
 });
 

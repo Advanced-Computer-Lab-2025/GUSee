@@ -130,6 +130,20 @@ const CreateGymSession = ({ onSuccess, onCancel }) => {
     e.preventDefault();
     setMessage('');
 
+    // Debug: Check authentication status
+    const sessionId = localStorage.getItem('sessionId');
+    const userRole = localStorage.getItem('userRole');
+    console.log('🔐 Auth Debug:', { 
+      hasSessionId: !!sessionId, 
+      userRole,
+      sessionIdPreview: sessionId ? sessionId.substring(0, 10) + '...' : 'No session ID'
+    });
+
+    if (!sessionId) {
+      setMessage('❌ Error: You are not logged in. Please log in first.');
+      return;
+    }
+
     // Final duration check before submission
     if (formData.startTime && formData.endTime) {
       const start = new Date(`2000-01-01T${formData.startTime}`);
@@ -157,7 +171,9 @@ const CreateGymSession = ({ onSuccess, onCancel }) => {
         status: 'scheduled'
       };
 
-      console.log('📤 Creating gym session:', sessionData);
+      console.log('📤 Creating gym session with data:', sessionData);
+      console.log('🔑 Using session-id:', sessionId);
+      
       const result = await eventAPI.createGymSession(sessionData);
       console.log('✅ Gym session created:', result);
       
@@ -184,7 +200,20 @@ const CreateGymSession = ({ onSuccess, onCancel }) => {
       
     } catch (error) {
       console.error('❌ Gym session creation failed:', error);
-      setMessage(`❌ Error: ${error.message || 'Failed to create session'}`);
+      
+      // Enhanced error handling
+      let errorMessage = error.message || 'Failed to create session';
+      
+      if (errorMessage.includes('401') || errorMessage.includes('Unauthorized')) {
+        errorMessage = 'Your session has expired. Please log in again.';
+        setTimeout(() => {
+          window.location.href = '/auth';
+        }, 3000);
+      } else if (errorMessage.includes('404')) {
+        errorMessage = 'Server endpoint not found. Please check the API configuration.';
+      }
+      
+      setMessage(`❌ Error: ${errorMessage}`);
     } finally {
       setLoading(false);
     }
@@ -214,6 +243,20 @@ const CreateGymSession = ({ onSuccess, onCancel }) => {
         <p>Schedule a new fitness session for students and staff</p>
         <div className="duration-requirement">
           ⚡ <strong>Requirement:</strong> Sessions must be at least 15 minutes long
+        </div>
+        
+        {/* Debug info */}
+        <div style={{ 
+          backgroundColor: '#f0f8ff', 
+          padding: '10px', 
+          borderRadius: '4px', 
+          marginTop: '10px',
+          fontSize: '12px',
+          border: '1px solid #d1ecf1'
+        }}>
+          <strong>Session Debug:</strong> 
+          Logged in as: {localStorage.getItem('userRole') || 'Not logged in'} | 
+          Session ID: {localStorage.getItem('sessionId') ? 'Present' : 'Missing'}
         </div>
       </div>
 
@@ -444,7 +487,7 @@ const CreateGymSession = ({ onSuccess, onCancel }) => {
 
         {/* Message */}
         {message && (
-          <div className={`message ${message.includes('❌') ? 'error' : 'success'}`}>
+          <div className={`message ${message.includes('❌') ? 'error' : message.includes('🎉') ? 'success' : 'info'}`}>
             {message}
           </div>
         )}
