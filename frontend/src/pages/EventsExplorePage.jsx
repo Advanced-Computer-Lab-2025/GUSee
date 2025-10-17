@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom"; // ← ADD THIS LINE
+
 
 /** ================== CONFIG ================== **/
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -263,6 +265,7 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine }) => {
 
 /** ================== PAGE ================== **/
 export default function EventsExplorePage() {
+  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [type, setType] = useState("");              // '', bazaar, trip, conference, workshop
   const [prof, setProf] = useState("");              // when type==='workshop'
@@ -475,6 +478,24 @@ export default function EventsExplorePage() {
   /** ================== RENDER ================== **/
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: 16, display: "grid", gap: 16 }}>
+      {/* === BACK BUTTON === */}
+      <div style={{ marginBottom: 16 }}>
+        <button
+          onClick={() => navigate(-1)}
+          style={{
+            padding: "8px 16px",
+            borderRadius: "8px",
+            border: "1px solid #ddd",
+            background: "#fff",
+            cursor: "pointer",
+            fontSize: "14px",
+            fontWeight: "500"
+          }}
+        >
+          ← Back to Dashboard
+        </button>
+      </div>
+      {/* === END BACK BUTTON === */}
       <div style={{ display: "grid", gap: 8 }}>
         <h1 style={{ margin: 0 }}>Events</h1>
 
