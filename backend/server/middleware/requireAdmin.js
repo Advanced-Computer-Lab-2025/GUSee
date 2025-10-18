@@ -45,21 +45,69 @@ const requireAdmin = async function(req, res, next) {
       return res.status(401).json({ message: 'Missing Authorization token or session id' });
     }
 
-    // Check in-memory session store
+    // Check in-memory session store first
     const sessionData = activeSessions.get(sessionId);
     console.log('Session data from memory:', sessionData);
     
-    if (!sessionData) {
-      console.log('Invalid session - not found in active sessions');
-      return res.status(401).json({ message: 'Invalid or expired session' });
-    }
+    let user = null;
 
-    // Get user data from hardcoded admins
-    const user = HARDCODED_ADMINS[sessionData.email];
-    console.log('Hardcoded user found:', user);
+    if (sessionData) {
+      // Try to get user from hardcoded admins first
+      user = HARDCODED_ADMINS[sessionData.email];
+      console.log('Hardcoded user found:', user);
+      
+      // If not found in hardcoded, try database
+      if (!user) {
+        try {
+          const User = require('../models/User');
+          const dbUser = await User.findOne({ 
+            email: sessionData.email, 
+            role: { $in: ['admin', 'event_office'] },
+            sessionId: sessionId
+          });
+          
+          if (dbUser) {
+            user = {
+              _id: dbUser._id,
+              firstName: dbUser.firstName,
+              lastName: dbUser.lastName,
+              email: dbUser.email,
+              role: dbUser.role,
+              status: dbUser.status
+            };
+            console.log('Database user found:', user);
+          }
+        } catch (dbErr) {
+          console.log('Database lookup failed:', dbErr.message);
+        }
+      }
+    } else {
+      // If not in memory, try database lookup by sessionId
+      try {
+        const User = require('../models/User');
+        const dbUser = await User.findOne({ 
+          sessionId: sessionId, 
+          role: { $in: ['admin', 'event_office'] }
+        });
+        
+        if (dbUser) {
+          user = {
+            _id: dbUser._id,
+            firstName: dbUser.firstName,
+            lastName: dbUser.lastName,
+            email: dbUser.email,
+            role: dbUser.role,
+            status: dbUser.status
+          };
+          console.log('Database user found by sessionId:', user);
+        }
+      } catch (dbErr) {
+        console.log('Database sessionId lookup failed:', dbErr.message);
+      }
+    }
     
     if (!user) {
-      console.log('User not found in hardcoded admins');
+      console.log('User not found in hardcoded admins or database');
       return res.status(401).json({ message: 'Invalid or expired session' });
     }
 

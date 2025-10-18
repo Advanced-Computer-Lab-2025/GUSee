@@ -209,6 +209,54 @@ const AdminDashboard = () => {
     }
   };
 
+  // Delete admin/event_office account
+  const deleteUser = async (id, userEmail, userRole) => {
+    // Check if it's a hardcoded account
+    const hardcodedEmails = ['admin@guc.edu.eg', 'events@guc.edu.eg'];
+    if (hardcodedEmails.includes(userEmail)) {
+      setError('Cannot delete hardcoded admin accounts');
+      return;
+    }
+
+    // Check if trying to delete self
+    if (userEmail === userData.email) {
+      setError('Cannot delete your own account');
+      return;
+    }
+
+    // Check if it's admin or event_office
+    if (!['admin', 'event_office'].includes(userRole)) {
+      setError('Can only delete admin or event_office accounts');
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to delete this ${userRole} account? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError('');
+      const res = await fetch(`${API_ROOT}/api/admin/users/${id}`, {
+        method: 'DELETE', headers, credentials: 'include'
+      });
+      
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Failed to delete user');
+      }
+      
+      const result = await res.json();
+      setUsers(prev => prev.filter(u => u._id !== id));
+      setError(`Account deleted successfully! ${result.message}`);
+      setTimeout(() => setError(''), 5000);
+    } catch (e) {
+      setError(e?.message || 'Failed to delete user');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Create admin/event_office account
   const handleCreateAccount = async () => {
     setLoading(true);
@@ -334,22 +382,29 @@ const AdminDashboard = () => {
           </div>
 
           <div style={{ border: '1px solid #eee', borderRadius: 12, overflow: 'hidden' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr', gap: 0, background: '#fafafa', padding: '8px 12px', fontWeight: 700 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr 1fr', gap: 0, background: '#fafafa', padding: '8px 12px', fontWeight: 700 }}>
               <div>Name</div>
               <div>Email</div>
               <div>Role</div>
               <div>Status</div>
-              <div>Actions</div>
+              <div>Block/Unblock</div>
+              <div>Delete</div>
             </div>
             {users.map(u => {
               const isBlocked = u.status === 'blocked';
               const isPending = u.status === 'pending';
+              const isHardcoded = ['admin@guc.edu.eg', 'events@guc.edu.eg'].includes(u.email);
+              const isCurrentUser = u.email === userData.email;
+              const canDelete = ['admin', 'event_office'].includes(u.role) && !isHardcoded && !isCurrentUser;
+              
               return (
-                <div key={u._id} style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr', gap: 0, padding: '10px 12px', borderTop: '1px solid #f0f0f0', alignItems: 'center', opacity: isBlocked ? 0.5 : 1 }}>
+                <div key={u._id} style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 2fr 1fr 1fr 1fr', gap: 0, padding: '10px 12px', borderTop: '1px solid #f0f0f0', alignItems: 'center', opacity: isBlocked ? 0.5 : 1 }}>
                   <div>
                     {u.firstName} {u.lastName}
                     {isBlocked && <span style={{ marginLeft: 6, fontSize: 12, color: '#a00' }}>(blocked)</span>}
                     {isPending && <span style={{ marginLeft: 6, fontSize: 12, color: '#ff9800' }}>(pending)</span>}
+                    {isHardcoded && <span style={{ marginLeft: 6, fontSize: 12, color: '#666' }}>(hardcoded)</span>}
+                    {isCurrentUser && <span style={{ marginLeft: 6, fontSize: 12, color: '#2196f3' }}>(you)</span>}
                   </div>
                   <div>{u.email}</div>
                   <div style={{ textTransform: 'capitalize' }}>{u.role}</div>
@@ -360,17 +415,17 @@ const AdminDashboard = () => {
                     {!isBlocked ? (
                       <button 
                         onClick={() => blockUser(u._id)} 
-                        disabled={u.role === 'admin'}
+                        disabled={u.role === 'admin' || isHardcoded}
                         style={{ 
                           padding: '4px 8px', 
                           borderRadius: 6, 
                           border: '1px solid #b00020', 
                           background: '#fff', 
-                          color: u.role === 'admin' ? '#aaa' : '#b00020', 
-                          cursor: u.role === 'admin' ? 'default' : 'pointer' 
+                          color: (u.role === 'admin' || isHardcoded) ? '#aaa' : '#b00020', 
+                          cursor: (u.role === 'admin' || isHardcoded) ? 'default' : 'pointer' 
                         }}
                       >
-                        {u.role === 'admin' ? 'Cannot Block' : 'Block'}
+                        {(u.role === 'admin' || isHardcoded) ? 'Cannot Block' : 'Block'}
                       </button>
                     ) : (
                       <button 
@@ -379,6 +434,32 @@ const AdminDashboard = () => {
                       >
                         Unblock
                       </button>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {canDelete ? (
+                      <button 
+                        onClick={() => deleteUser(u._id, u.email, u.role)} 
+                        style={{ 
+                          padding: '4px 8px', 
+                          borderRadius: 6, 
+                          border: '1px solid #d32f2f', 
+                          background: '#fff', 
+                          color: '#d32f2f', 
+                          cursor: 'pointer' 
+                        }}
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <span style={{ 
+                        padding: '4px 8px', 
+                        fontSize: '12px', 
+                        color: '#aaa',
+                        textAlign: 'center'
+                      }}>
+                        {isHardcoded ? 'Protected' : isCurrentUser ? 'Self' : 'N/A'}
+                      </span>
                     )}
                   </div>
                 </div>

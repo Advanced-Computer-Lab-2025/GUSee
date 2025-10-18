@@ -17,6 +17,27 @@ const AuthPage = () => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
+  // Test backend connection
+  const testConnection = async () => {
+    try {
+      setMessage('Testing connection...');
+      const response = await fetch('http://localhost:4000/', {
+        method: 'GET',
+        credentials: 'include'
+      });
+      
+      if (response.ok) {
+        const data = await response.text();
+        setMessage(`✅ Backend is running! Response: ${data.substring(0, 100)}...`);
+      } else {
+        setMessage(`❌ Backend responded with status: ${response.status}`);
+      }
+    } catch (error) {
+      console.error('Connection test failed:', error);
+      setMessage(`❌ Cannot connect to backend: ${error.message}`);
+    }
+  };
+
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -115,15 +136,19 @@ const AuthPage = () => {
       }
       
     } catch (error) {
-      // UPDATED: Handle verification errors specifically
-      const errorMsg = error.message || 'Something went wrong';
+      console.error('Login/Signup error:', error);
       
-      if (errorMsg.includes('verify your email') || errorMsg.includes('verification')) {
-        setMessage(`${errorMsg} Please check your email for the verification link.`);
-      } else if (errorMsg.includes('pending admin approval')) {
+      // Handle network connectivity issues
+      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+        setMessage('Network error: Unable to connect to server. Please check if the backend is running on port 4000.');
+      } else if (error.message.includes('Failed to fetch')) {
+        setMessage('Connection failed: Cannot reach the server. Please ensure the backend is running and accessible.');
+      } else if (error.message.includes('verify your email') || error.message.includes('verification')) {
+        setMessage(`${error.message} Please check your email for the verification link.`);
+      } else if (error.message.includes('pending admin approval')) {
         setMessage('Your account is pending admin approval. Please wait for approval and check your email afterwards.');
       } else {
-        setMessage(errorMsg);
+        setMessage(error.message || 'Something went wrong');
       }
     } finally {
       setLoading(false);
@@ -288,8 +313,26 @@ const AuthPage = () => {
           </button>
         </form>
 
+        {/* Test Connection Button */}
+        <div style={{ marginTop: '10px', textAlign: 'center' }}>
+          <button 
+            type="button" 
+            onClick={testConnection}
+            style={{
+              padding: '8px 16px',
+              fontSize: '12px',
+              backgroundColor: '#f0f0f0',
+              border: '1px solid #ccc',
+              borderRadius: '4px',
+              cursor: 'pointer'
+            }}
+          >
+            Test Backend Connection
+          </button>
+        </div>
+
         {message && (
-          <div className={`message ${message.includes('successful') || message.includes('created') || message.includes('submitted') ? 'success' : 'error'}`}>
+          <div className={`message ${message.includes('successful') || message.includes('created') || message.includes('submitted') || message.includes('✅') ? 'success' : 'error'}`}>
             {message}
           </div>
         )}

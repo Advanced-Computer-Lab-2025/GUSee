@@ -187,16 +187,30 @@ const login = async (req, res) => {
   try {
     const { email, password, role } = req.body;
 
-    // hardcoded accounts (admin and event_office)
+    // For admin and event_office roles, try both hardcoded and database accounts
     if (role === 'admin' || role === 'event_office') {
-      const result = handleHardcodedLogin(role, email, password);
+      // First try hardcoded accounts
+      let result = handleHardcodedLogin(role, email, password);
+      
+      // If hardcoded login fails, try database accounts
+      if (!result) {
+        try {
+          result = await handleDatabaseLogin(User, email, password, role);
+        } catch (dbErr) {
+          if (dbErr.message.includes('blocked')) {
+            return res.status(400).json({ message: dbErr.message });
+          }
+          // If database login fails, continue with hardcoded failure
+        }
+      }
+      
       if (!result) {
         return res.status(400).json({ message: 'Invalid credentials' });
       }
       return res.status(200).json(result);
     }
 
-    // database accounts
+    // database accounts for other roles
     let result;
     if (role === 'vendor') {
       result = await handleDatabaseLogin(Vendor, email, password);

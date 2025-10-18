@@ -523,4 +523,49 @@ router.get('/events', requireAdmin, async (req, res) => {
   }
 });
 
+// Delete admin/event_office account
+router.delete('/users/:id', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Check if user is admin or event_office
+    if (!['admin', 'event_office'].includes(user.role)) {
+      return res.status(400).json({ message: 'Can only delete admin or event_office accounts' });
+    }
+
+    // Check if it's a hardcoded account (protect hardcoded accounts)
+    const hardcodedEmails = ['admin@guc.edu.eg', 'events@guc.edu.eg'];
+    if (hardcodedEmails.includes(user.email)) {
+      return res.status(403).json({ message: 'Cannot delete hardcoded admin accounts' });
+    }
+
+    // Check if trying to delete self
+    if (user.email === req.user.email) {
+      return res.status(400).json({ message: 'Cannot delete your own account' });
+    }
+
+    // Delete the user
+    await User.findByIdAndDelete(id);
+
+    res.json({
+      message: `${user.role} account deleted successfully`,
+      deletedUser: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    console.error('Error in DELETE /api/admin/users/:id:', error);
+    res.status(500).json({ message: 'Server error deleting user', error: error.message });
+  }
+});
+
 module.exports = router;
