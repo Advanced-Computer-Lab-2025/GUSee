@@ -225,6 +225,15 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine }) => {
           </div>
         )}
 
+        {ev.allowedRoles && ev.allowedRoles.length > 0 && (
+          <div>
+            <b>👥 Allowed Roles:</b>{" "}
+            <span style={{ color: "#666" }}>
+              {ev.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ')}
+            </span>
+          </div>
+        )}
+
         {isMine ? (
           <div style={{ marginTop: 8 }}>
             <button

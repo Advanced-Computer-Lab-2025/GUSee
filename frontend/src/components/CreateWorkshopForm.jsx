@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { eventAPI } from "../services/api";
+import RoleSelectionModal from "./RoleSelectionModal";
 
 export default function CreateWorkshopForm({ onBack, onSuccess }) {
   const [formData, setFormData] = useState({
@@ -18,16 +19,25 @@ export default function CreateWorkshopForm({ onBack, onSuccess }) {
     extraResources: "",
     capacity: "",
     registrationDeadline: "",
+    allowedRoles: []
   });
 
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
       [name]: value
+    }));
+  };
+
+  const handleRolesSave = (selectedRoles) => {
+    setFormData(prev => ({
+      ...prev,
+      allowedRoles: selectedRoles
     }));
   };
 
@@ -63,6 +73,7 @@ export default function CreateWorkshopForm({ onBack, onSuccess }) {
         extraResources: formData.extraResources.trim(),
         capacity: parseInt(formData.capacity),
         registrationDeadline: registrationDeadline,
+        allowedRoles: formData.allowedRoles,
         createdBy: professorData._id,
         status: 'pending'
       };
@@ -90,6 +101,7 @@ export default function CreateWorkshopForm({ onBack, onSuccess }) {
         extraResources: "",
         capacity: "",
         registrationDeadline: "",
+        allowedRoles: []
       });
 
       // Call success callback if provided
@@ -412,6 +424,29 @@ export default function CreateWorkshopForm({ onBack, onSuccess }) {
               />
               <p className="form-hint">Optional: List any additional resources required</p>
             </div>
+
+            {/* Allowed Roles */}
+            <div className="form-group md:col-span-2">
+              <label className="form-label">
+                Allowed Roles
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={formData.allowedRoles.length > 0 ? formData.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ') : 'No roles selected'}
+                  readOnly
+                  className="form-input flex-1"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                >
+                  Role selection
+                </button>
+              </div>
+              <p className="form-hint">Select roles that can register for this workshop</p>
+            </div>
           </div>
         </div>
 
@@ -455,6 +490,13 @@ export default function CreateWorkshopForm({ onBack, onSuccess }) {
           </div>
         )}
       </form>
+
+      <RoleSelectionModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleRolesSave}
+        initialSelectedRoles={formData.allowedRoles}
+      />
     </div>
   );
 }

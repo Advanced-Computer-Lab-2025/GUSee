@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { eventAPI } from '../services/api';
+import RoleSelectionModal from './RoleSelectionModal';
 
 const CreateTripForm = ({ onSuccess, onCancel }) => {
   const [formData, setFormData] = useState({
@@ -10,15 +11,25 @@ const CreateTripForm = ({ onSuccess, onCancel }) => {
     endDate: '',
     description: '',
     capacity: '',
-    registrationDeadline: ''
+    registrationDeadline: '',
+    allowedRoles: []
   });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [name]: value
+    });
+  };
+
+  const handleRolesSave = (selectedRoles) => {
+    setFormData({
+      ...formData,
+      allowedRoles: selectedRoles
     });
   };
 
@@ -139,6 +150,26 @@ const CreateTripForm = ({ onSuccess, onCancel }) => {
           />
         </div>
 
+        <div className="form-group">
+          <label>Allowed Roles</label>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={formData.allowedRoles.length > 0 ? formData.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ') : 'No roles selected'}
+              readOnly
+              className="form-input flex-1"
+            />
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+            >
+              Role selection
+            </button>
+          </div>
+          <small>Select roles that can register for this trip</small>
+        </div>
+
         <div className="form-actions">
           <button type="submit" disabled={loading}>
             {loading ? 'Creating...' : 'Create Trip'}
@@ -154,6 +185,13 @@ const CreateTripForm = ({ onSuccess, onCancel }) => {
           </div>
         )}
       </form>
+
+      <RoleSelectionModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleRolesSave}
+        initialSelectedRoles={formData.allowedRoles}
+      />
     </div>
   );
 };

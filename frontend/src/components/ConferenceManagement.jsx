@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
+import RoleSelectionModal from './RoleSelectionModal';
 
 const handleExportRegistrations = async (eventId, eventName) => {
   try {
@@ -229,8 +230,10 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
     extraResources: conference?.extraResources || '',
     location: conference?.location || 'GUC Cairo',
     capacity: conference?.capacity || '',
-    registrationDeadline: conference?.registrationDeadline ? new Date(conference.registrationDeadline).toISOString().split('T')[0] : ''
+    registrationDeadline: conference?.registrationDeadline ? new Date(conference.registrationDeadline).toISOString().split('T')[0] : '',
+    allowedRoles: conference?.allowedRoles || []
   });
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -252,9 +255,17 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
   };
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [name]: value
+    });
+  };
+
+  const handleRolesSave = (selectedRoles) => {
+    setFormData({
+      ...formData,
+      allowedRoles: selectedRoles
     });
   };
 
@@ -408,6 +419,26 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
             </div>
           </div>
 
+          <div className="form-group">
+            <label>Allowed Roles</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={formData.allowedRoles.length > 0 ? formData.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ') : 'No roles selected'}
+                readOnly
+                className="form-input flex-1"
+              />
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(true)}
+                className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+              >
+                Role selection
+              </button>
+            </div>
+            <small>Select roles that can register for this conference</small>
+          </div>
+
           <div className="form-actions">
             <button type="submit" className="btn-primary">
               {isEditing ? 'Update Conference' : 'Create Conference'}
@@ -417,6 +448,15 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
             </button>
           </div>
         </form>
+
+        {isModalOpen && (
+          <RoleSelectionModal
+            isOpen={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            selectedRoles={formData.allowedRoles}
+            onSave={handleRolesSave}
+          />
+        )}
       </div>
     </div>
   );
@@ -424,6 +464,9 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
 
 // Conference Card Component
 const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) => {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [allowedRoles, setAllowedRoles] = useState(conference.allowedRoles || []);
+
   // Determine event status based on dates
   const getEventStatus = () => {
     const now = new Date();
@@ -440,6 +483,12 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
   };
 
   const eventStatus = getEventStatus();
+
+  const handleRolesSave = (selectedRoles) => {
+    setAllowedRoles(selectedRoles);
+    // TODO: Implement API call to update conference allowedRoles
+    console.log('Updating allowed roles for conference:', conference._id, selectedRoles);
+  };
 
   return (
     <div className="conference-card">
@@ -461,6 +510,9 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
         <p><strong>Budget:</strong> ${conference.requiredBudget} ({conference.fundingSource})</p>
         {conference.capacity && <p><strong>Capacity:</strong> {conference.capacity}</p>}
         <p><strong>Description:</strong> {conference.description}</p>
+        {conference.allowedRoles && conference.allowedRoles.length > 0 && (
+          <p><strong>👥 Allowed Roles:</strong> {conference.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ')}</p>
+        )}
         {conference.websiteLink && (
           <p><strong>Website:</strong> <a href={conference.websiteLink} target="_blank" rel="noopener noreferrer">{conference.websiteLink}</a></p>
         )}
@@ -474,6 +526,22 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
         >
           ✏️ Edit
         </button>
+
+        {/* Export Registrations Button */}
+        <button
+          className="export-btn"
+          onClick={() => handleExportRegistrations(conference._id, conference.name)}
+        >
+          📊 Export Registrations
+        </button>
+
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="role-btn"
+        >
+          👥 Manage Roles
+        </button>
+
           <button
           className="btn-delete"
           onClick={() => onDelete(conference._id)}
@@ -489,14 +557,6 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
           }}
         >
           {isDeleting ? '⏳ Deleting...' : '🗑️ Delete'}
-        </button>
-
-        {/* Export Registrations Button */}
-        <button
-          className="export-btn"
-          onClick={() => handleExportRegistrations(conference._id, conference.name)}
-        >
-          📊 Export Registrations
         </button>
       </div>
     </div>

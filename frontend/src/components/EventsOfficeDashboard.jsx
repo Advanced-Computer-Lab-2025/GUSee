@@ -5,6 +5,7 @@ import { eventAPI } from '../services/api';
 import GymSessionManagement from './GymSessionManagement';
 import '../styles/EventOffice.css';
 import VendorApplicationsList from './VendorApplicationsList';
+import RoleSelectionModal from './RoleSelectionModal';
 
 // Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -14,16 +15,26 @@ const CreateBazaarForm = ({ onSuccess, onCancel }) => {
     endDate: '',
     location: '',
     description: '',
-    registrationDeadline: ''
+    registrationDeadline: '',
+    allowedRoles: []
   });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [showRoleModal, setShowRoleModal] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value
     });
+  };
+
+  const handleRolesSave = (selectedRoles) => {
+    setFormData({
+      ...formData,
+      allowedRoles: selectedRoles
+    });
+    setShowRoleModal(false);
   };
 
   const handleSubmit = async (e) => {
@@ -36,7 +47,7 @@ const CreateBazaarForm = ({ onSuccess, onCancel }) => {
       const result = await eventAPI.createBazaar(formData);
       console.log('✅ Bazaar created:', result);
       setMessage('Bazaar created successfully!');
-      
+
       // Reset form
       setFormData({
         name: '',
@@ -44,16 +55,17 @@ const CreateBazaarForm = ({ onSuccess, onCancel }) => {
         endDate: '',
         location: '',
         description: '',
-        registrationDeadline: ''
+        registrationDeadline: '',
+        allowedRoles: []
       });
-      
+
       // Call success callback to reload data
       setTimeout(() => {
         if (onSuccess) {
           onSuccess();
         }
       }, 1000);
-      
+
     } catch (error) {
       console.error('❌ Bazaar creation failed:', error);
       setMessage(`Error: ${error.message}`);
@@ -63,91 +75,126 @@ const CreateBazaarForm = ({ onSuccess, onCancel }) => {
   };
 
   return (
-    <div className="form-container">
-      <h3>Create New Bazaar</h3>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <input
-            type="text"
-            name="name"
-            placeholder="Bazaar Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Start Date & Time</label>
-          <input
-            type="datetime-local"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>End Date & Time</label>
-          <input
-            type="datetime-local"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="text"
-            name="location"
-            placeholder="Location"
-            value={formData.location}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <textarea
-            name="description"
-            placeholder="Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="3"
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Registration Deadline</label>
-          <input
-            type="datetime-local"
-            name="registrationDeadline"
-            value={formData.registrationDeadline}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" disabled={loading}>
-            {loading ? 'Creating...' : 'Create Bazaar'}
-          </button>
-          <button type="button" onClick={onCancel} className="cancel-btn">
-            Cancel
-          </button>
-        </div>
-
-        {message && (
-          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-            {message}
+    <>
+      <div className="form-container">
+        <h3>Create New Bazaar</h3>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <input
+              type="text"
+              name="name"
+              placeholder="Bazaar Name"
+              value={formData.name}
+              onChange={handleChange}
+              required
+            />
           </div>
-        )}
-      </form>
-    </div>
+
+          <div className="form-group">
+            <label>Start Date & Time</label>
+            <input
+              type="datetime-local"
+              name="startDate"
+              value={formData.startDate}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>End Date & Time</label>
+            <input
+              type="datetime-local"
+              name="endDate"
+              value={formData.endDate}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <input
+              type="text"
+              name="location"
+              placeholder="Location"
+              value={formData.location}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <textarea
+              name="description"
+              placeholder="Description"
+              value={formData.description}
+              onChange={handleChange}
+              required
+              rows="3"
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Registration Deadline</label>
+            <input
+              type="datetime-local"
+              name="registrationDeadline"
+              value={formData.registrationDeadline}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Allowed Roles</label>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <span style={{ color: '#666' }}>
+                {formData.allowedRoles.length > 0
+                  ? formData.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ')
+                  : 'No roles selected'
+                }
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowRoleModal(true)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '4px',
+                  border: '1px solid #ddd',
+                  background: '#f8f9fa',
+                  cursor: 'pointer'
+                }}
+              >
+                Select Roles
+              </button>
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button type="submit" disabled={loading}>
+              {loading ? 'Creating...' : 'Create Bazaar'}
+            </button>
+            <button type="button" onClick={onCancel} className="cancel-btn">
+              Cancel
+            </button>
+          </div>
+
+          {message && (
+            <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+              {message}
+            </div>
+          )}
+        </form>
+      </div>
+
+      {showRoleModal && (
+        <RoleSelectionModal
+          selectedRoles={formData.allowedRoles}
+          onSave={handleRolesSave}
+          onCancel={() => setShowRoleModal(false)}
+        />
+      )}
+    </>
   );
 };
 
@@ -161,16 +208,26 @@ const CreateTripForm = ({ onSuccess, onCancel }) => {
     endDate: '',
     description: '',
     capacity: '',
-    registrationDeadline: ''
+    registrationDeadline: '',
+    allowedRoles: []
   });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [showRoleModal, setShowRoleModal] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value
     });
+  };
+
+  const handleRolesSave = (selectedRoles) => {
+    setFormData({
+      ...formData,
+      allowedRoles: selectedRoles
+    });
+    setShowRoleModal(false);
   };
 
   const handleSubmit = async (e) => {
@@ -187,7 +244,7 @@ const CreateTripForm = ({ onSuccess, onCancel }) => {
       });
       console.log('✅ Trip created:', result);
       setMessage('Trip created successfully!');
-      
+
       // Reset form
       setFormData({
         name: '',
@@ -197,16 +254,17 @@ const CreateTripForm = ({ onSuccess, onCancel }) => {
         endDate: '',
         description: '',
         capacity: '',
-        registrationDeadline: ''
+        registrationDeadline: '',
+        allowedRoles: []
       });
-      
+
       // Call success callback to reload data
       setTimeout(() => {
         if (onSuccess) {
           onSuccess();
         }
       }, 1000);
-      
+
     } catch (error) {
       console.error('❌ Trip creation failed:', error);
       setMessage(`Error: ${error.message}`);
@@ -216,116 +274,151 @@ const CreateTripForm = ({ onSuccess, onCancel }) => {
   };
 
   return (
-    <div className="form-container">
-      <h3>Create New Trip</h3>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <input
-            type="text"
-            name="name"
-            placeholder="Trip Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="text"
-            name="location"
-            placeholder="Location"
-            value={formData.location}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="number"
-            name="price"
-            placeholder="Price"
-            value={formData.price}
-            onChange={handleChange}
-            min="0"
-            step="0.01"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Start Date & Time</label>
-          <input
-            type="datetime-local"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>End Date & Time</label>
-          <input
-            type="datetime-local"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <textarea
-            name="description"
-            placeholder="Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="3"
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="number"
-            name="capacity"
-            placeholder="Capacity"
-            value={formData.capacity}
-            onChange={handleChange}
-            min="1"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Registration Deadline</label>
-          <input
-            type="datetime-local"
-            name="registrationDeadline"
-            value={formData.registrationDeadline}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" disabled={loading}>
-            {loading ? 'Creating...' : 'Create Trip'}
-          </button>
-          <button type="button" onClick={onCancel} className="cancel-btn">
-            Cancel
-          </button>
-        </div>
-
-        {message && (
-          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-            {message}
+    <>
+      <div className="form-container">
+        <h3>Create New Trip</h3>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <input
+              type="text"
+              name="name"
+              placeholder="Trip Name"
+              value={formData.name}
+              onChange={handleChange}
+              required
+            />
           </div>
-        )}
-      </form>
-    </div>
+
+          <div className="form-group">
+            <input
+              type="text"
+              name="location"
+              placeholder="Location"
+              value={formData.location}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <input
+              type="number"
+              name="price"
+              placeholder="Price"
+              value={formData.price}
+              onChange={handleChange}
+              min="0"
+              step="0.01"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Start Date & Time</label>
+            <input
+              type="datetime-local"
+              name="startDate"
+              value={formData.startDate}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>End Date & Time</label>
+            <input
+              type="datetime-local"
+              name="endDate"
+              value={formData.endDate}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <textarea
+              name="description"
+              placeholder="Description"
+              value={formData.description}
+              onChange={handleChange}
+              required
+              rows="3"
+            />
+          </div>
+
+          <div className="form-group">
+            <input
+              type="number"
+              name="capacity"
+              placeholder="Capacity"
+              value={formData.capacity}
+              onChange={handleChange}
+              min="1"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Registration Deadline</label>
+            <input
+              type="datetime-local"
+              name="registrationDeadline"
+              value={formData.registrationDeadline}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Allowed Roles</label>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <span style={{ color: '#666' }}>
+                {formData.allowedRoles.length > 0
+                  ? formData.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ')
+                  : 'No roles selected'
+                }
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowRoleModal(true)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '4px',
+                  border: '1px solid #ddd',
+                  background: '#f8f9fa',
+                  cursor: 'pointer'
+                }}
+              >
+                Select Roles
+              </button>
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button type="submit" disabled={loading}>
+              {loading ? 'Creating...' : 'Create Trip'}
+            </button>
+            <button type="button" onClick={onCancel} className="cancel-btn">
+              Cancel
+            </button>
+          </div>
+
+          {message && (
+            <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+              {message}
+            </div>
+          )}
+        </form>
+      </div>
+
+      {showRoleModal && (
+        <RoleSelectionModal
+          selectedRoles={formData.allowedRoles}
+          onSave={handleRolesSave}
+          onCancel={() => setShowRoleModal(false)}
+        />
+      )}
+    </>
   );
 };
 
@@ -416,6 +509,9 @@ const BazaarManagement = ({ refreshTrigger, onRefresh }) => {
                 <p><strong>⏰ Ends:</strong> {formatDate(bazaar.endDate)}</p>
                 <p><strong>📝 Description:</strong> {bazaar.description}</p>
                 <p><strong>⏳ Reg Deadline:</strong> {formatDate(bazaar.registrationDeadline)}</p>
+                {bazaar.allowedRoles && bazaar.allowedRoles.length > 0 && (
+                  <p><strong>👥 Allowed Roles:</strong> {bazaar.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ')}</p>
+                )}
                 <p><strong>Status:</strong> <span className="status-badge">{(bazaar.status || 'active')}</span></p>
               </div>
             </div>
@@ -515,6 +611,9 @@ const TripManagement = ({ refreshTrigger, onRefresh }) => {
                 <p><strong>⏰ Ends:</strong> {formatDate(trip.endDate)}</p>
                 <p><strong>📝 Description:</strong> {trip.description}</p>
                 <p><strong>⏳ Reg Deadline:</strong> {formatDate(trip.registrationDeadline)}</p>
+                {trip.allowedRoles && trip.allowedRoles.length > 0 && (
+                  <p><strong>👥 Allowed Roles:</strong> {trip.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ')}</p>
+                )}
                 <p><strong>Status:</strong> <span className="status-badge">{(trip.status || 'active')}</span></p>
               </div>
             </div>

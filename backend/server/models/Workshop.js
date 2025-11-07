@@ -115,6 +115,11 @@ const workshopSchema = new mongoose.Schema({
   registeredUsers: [{
     type: String,
     default: []
+  }],
+  allowedRoles: [{
+    type: String,
+    enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
+    default: []
   }]
 });
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
+import RoleSelectionModal from './RoleSelectionModal';
 
 const handleExportRegistrations = async (eventId, eventName) => {
   try {
@@ -123,6 +124,8 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
   const [revisionNotes, setRevisionNotes] = useState('');
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [allowedRoles, setAllowedRoles] = useState(workshop.allowedRoles || []);
 
   // Determine event status based on dates
   const getEventStatus = () => {
@@ -141,6 +144,12 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
 
   const eventStatus = getEventStatus();
 
+  const handleRolesSave = (selectedRoles) => {
+    setAllowedRoles(selectedRoles);
+    // TODO: Implement API call to update workshop allowedRoles
+    console.log('Updating allowed roles for workshop:', workshop._id, selectedRoles);
+  };
+
   return (
     <div className="workshop-card">
       <div className="event-status-label">
@@ -154,7 +163,7 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
           {workshop.status}
         </span>
       </div>
-      
+
       <div className="workshop-details">
         <p><strong>Professor:</strong> {workshop.createdBy?.name || 'Unknown'}</p>
         <p><strong>Location:</strong> {workshop.location}</p>
@@ -163,13 +172,32 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
         <p><strong>Capacity:</strong> {workshop.capacity} participants</p>
         <p><strong>Description:</strong> {workshop.description}</p>
         <p><strong>Agenda:</strong> {workshop.agenda}</p>
-        
+
+        <div className="allowed-roles-section">
+          <p><strong>Allowed Roles:</strong></p>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={allowedRoles.length > 0 ? allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ') : 'No roles selected'}
+              readOnly
+              className="form-input flex-1"
+            />
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+            >
+              Role selection
+            </button>
+          </div>
+        </div>
+
         {workshop.rejectionReason && (
           <p className="rejection-reason">
             <strong>Rejection Reason:</strong> {workshop.rejectionReason}
           </p>
         )}
-        
+
         {workshop.revisionNotes && (
           <p className="revision-notes">
             <strong>Revision Notes:</strong> {workshop.revisionNotes}
@@ -220,7 +248,7 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
             onChange={(e) => setRejectionReason(e.target.value)}
             rows="3"
           />
-          <button 
+          <button
             onClick={() => {
               onReject(workshop._id, rejectionReason);
               setRejectionReason('');
@@ -243,7 +271,7 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
             onChange={(e) => setRevisionNotes(e.target.value)}
             rows="3"
           />
-          <button 
+          <button
             onClick={() => {
               onRequestEdits(workshop._id, revisionNotes);
               setRevisionNotes('');
@@ -256,6 +284,13 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
           <button onClick={() => setShowEditForm(false)}>Cancel</button>
         </div>
       )}
+
+      <RoleSelectionModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleRolesSave}
+        initialSelectedRoles={allowedRoles}
+      />
     </div>
   );
 };

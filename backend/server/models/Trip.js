@@ -66,6 +66,11 @@ const tripSchema = new mongoose.Schema({
   participants: [{
     type: String,
     default: []
+  }],
+  allowedRoles: [{
+    type: String,
+    enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
+    default: []
   }]
 });
 

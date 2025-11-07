@@ -86,6 +86,11 @@ const conferenceSchema = new mongoose.Schema({
   attendees: [{
     type: String,
     default: []
+  }],
+  allowedRoles: [{
+    type: String,
+    enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
+    default: []
   }]
 });
 

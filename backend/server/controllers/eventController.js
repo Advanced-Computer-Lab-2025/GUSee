@@ -12,10 +12,6 @@ let EVENT_OFFICE_OBJECT_ID = null;
 
 // ========== IMPROVED MIDDLEWARE ========== //
 
-// In eventController.js - FIX the verifyEventOffice middleware:
-
-// In eventController.js - FIX the verifyEventOffice middleware:
-
 const verifyEventOffice = async (req, res, next) => {
   try {
     console.log('🔐 Verifying Event Office access...');
@@ -101,7 +97,7 @@ const createBazaar = async (req, res) => {
   try {
     console.log('📦 Creating bazaar with data:', req.body);
 
-    const { name, startDate, endDate, location, description, registrationDeadline } = req.body;
+    const { name, startDate, endDate, location, description, registrationDeadline, allowedRoles } = req.body;
 
     // Validate required fields
     if (!name || !startDate || !endDate || !location || !description || !registrationDeadline) {
@@ -132,7 +128,8 @@ const createBazaar = async (req, res) => {
       description: description.trim(),
       registrationDeadline: deadline,
       createdBy: req.user._id.toString(), // Ensure string format
-      status: 'active'
+      status: 'active',
+      allowedRoles: allowedRoles || []
     });
 
     await bazaar.save();
@@ -217,7 +214,7 @@ const createTrip = async (req, res) => {
   try {
     console.log('📦 Creating trip with data:', req.body);
 
-    const { name, location, price, startDate, endDate, description, capacity, registrationDeadline } = req.body;
+    const { name, location, price, startDate, endDate, description, capacity, registrationDeadline, allowedRoles } = req.body;
 
     // Validate required fields
     if (!name || !location || !price || !startDate || !endDate || !description || !capacity || !registrationDeadline) {
@@ -258,7 +255,8 @@ const createTrip = async (req, res) => {
       capacity: parseInt(capacity),
       registrationDeadline: deadline,
       createdBy: req.user._id.toString(), // Ensure string format
-      status: 'active'
+      status: 'active',
+      allowedRoles: allowedRoles || []
     });
 
     await trip.save();
@@ -500,10 +498,10 @@ const createConference = async (req, res) => {
   try {
     console.log('📦 Creating conference with data:', req.body);
     
-    const { 
-      name, startDate, endDate, description, agenda, 
+    const {
+      name, startDate, endDate, description, agenda,
       websiteLink, requiredBudget, fundingSource, extraResources,
-      location, capacity, registrationDeadline
+      location, capacity, registrationDeadline, allowedRoles
     } = req.body;
 
     // Validate required fields
@@ -534,7 +532,8 @@ const createConference = async (req, res) => {
       capacity: capacity ? parseInt(capacity) : undefined,
       registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : undefined,
       status: 'published',
-      isPublic: true
+      isPublic: true,
+      allowedRoles: allowedRoles || []
     });
 
     await conference.save();

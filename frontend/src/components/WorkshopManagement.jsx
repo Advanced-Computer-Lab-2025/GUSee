@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
+import RoleSelectionModal from './RoleSelectionModal';
 
 const WorkshopManagement = () => {
   const [workshops, setWorkshops] = useState([]);
@@ -103,6 +104,9 @@ const WorkshopManagement = () => {
 
 // Individual workshop card component
 const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [allowedRoles, setAllowedRoles] = useState(workshop.allowedRoles || []);
+
   // Determine event status based on dates
   const getEventStatus = () => {
     const now = new Date();
@@ -119,6 +123,12 @@ const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
   };
 
   const eventStatus = getEventStatus();
+
+  const handleRolesSave = (selectedRoles) => {
+    setAllowedRoles(selectedRoles);
+    // TODO: Implement API call to update workshop allowedRoles
+    console.log('Updating allowed roles for workshop:', workshop._id, selectedRoles);
+  };
 
   return (
     <div className="workshop-card">
@@ -165,6 +175,13 @@ const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
         </button>
 
         <button
+          onClick={() => setIsModalOpen(true)}
+          className="role-btn"
+        >
+          👥 Manage Roles
+        </button>
+
+        <button
           className="btn-archive"
           onClick={() => onArchive(workshop._id, workshop.name)}
           disabled={new Date(workshop.startDate) <= new Date()}
@@ -180,6 +197,13 @@ const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
           Delete
         </button>
       </div>
+
+      <RoleSelectionModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleRolesSave}
+        initialSelectedRoles={allowedRoles}
+      />
     </div>
   );
 };

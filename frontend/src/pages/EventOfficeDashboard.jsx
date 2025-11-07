@@ -11,6 +11,7 @@ import CreateGymSession from '../components/CreateGymSession';
 import GymSessionManagement from '../components/GymSessionManagement';
 import EventSearch from '../components/EventSearch';
 import AllEventsView from '../components/AllEventsView';
+import RoleSelectionModal from '../components/RoleSelectionModal';
 
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -631,6 +632,8 @@ const EventOfficeDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [editingBazaar, setEditingBazaar] = useState(null);
   const [editingTrip, setEditingTrip] = useState(null);
+  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
+  const [selectedRoles, setSelectedRoles] = useState([]);
 
   useEffect(() => {
     if (activeView === 'bazaars' || activeView === 'dashboard') {
@@ -891,6 +894,12 @@ const EventOfficeDashboard = () => {
                         📊 Export Registrations
                       </button>
                       <button
+                        onClick={() => setIsRoleModalOpen(true)}
+                        className="role-btn"
+                      >
+                        👥 Manage Roles
+                      </button>
+                      <button
                         onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
                         disabled={new Date(bazaar.startDate) <= new Date()}
                         className="delete-btn"
@@ -963,6 +972,12 @@ const EventOfficeDashboard = () => {
                         className="export-btn"
                       >
                         📊 Export Registrations
+                      </button>
+                      <button
+                        onClick={() => setIsRoleModalOpen(true)}
+                        className="role-btn"
+                      >
+                        👥 Manage Roles
                       </button>
                       <button
                         onClick={() => handleDeleteTrip(trip._id, trip.name)}
@@ -1196,6 +1211,15 @@ const EventOfficeDashboard = () => {
       <main className="dashboard-main">
         {renderContent()}
       </main>
+
+      {isRoleModalOpen && (
+        <RoleSelectionModal
+          isOpen={isRoleModalOpen}
+          onClose={() => setIsRoleModalOpen(false)}
+          selectedRoles={selectedRoles}
+          onRolesChange={setSelectedRoles}
+        />
+      )}
     </div>
   );
 };
