@@ -1,9 +1,16 @@
 // components/GymSessionManagement.jsx
 import React, { useState, useEffect } from 'react';
 import CreateGymSession from './CreateGymSession';
+import { Calendar, momentLocalizer, Views } from 'react-big-calendar';
+import moment from 'moment';
+import 'react-big-calendar/lib/css/react-big-calendar.css';
+import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import { eventAPI } from '../services/api';
 import "../styles/GymSessions.css";
+import "../styles/GymSessionsCalendar.css";
 import RoleSelectionModal from './RoleSelectionModal';
+
+const localizer = momentLocalizer(moment);
 
 const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
   const [sessions, setSessions] = useState([]);
@@ -13,6 +20,9 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState([]);
   const [currentSessionForRoles, setCurrentSessionForRoles] = useState(null);
+  const [view, setView] = useState('calendar'); // 'calendar' or 'list'
+  const [selectedSession, setSelectedSession] = useState(null);
+  const [currentView, setCurrentView] = useState('week'); // Add this state
 
   const loadSessions = async () => {
     try {
@@ -104,6 +114,79 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
     }
   };
 
+// Convert gym sessions to calendar events
+const calendarEvents = sessions.map(session => {
+  const sessionDate = new Date(session.date);
+  const [startHour, startMinute] = session.startTime.split(':').map(Number);
+  const [endHour, endMinute] = session.endTime.split(':').map(Number);
+  
+  const startDateTime = new Date(sessionDate);
+  startDateTime.setHours(startHour, startMinute, 0, 0);
+  
+  const endDateTime = new Date(sessionDate);
+  endDateTime.setHours(endHour, endMinute, 0, 0);
+
+  return {
+    id: session._id,
+    title: `${session.name} (${session.type})`,
+    start: startDateTime,
+    end: endDateTime,
+    resource: session,
+    type: session.type,
+    instructor: session.instructor,
+    location: session.location,
+    capacity: `${session.currentParticipants || 0}/${session.maxParticipants}`,
+    status: session.status
+  };
+});
+
+// Handle calendar event click
+const handleSelectEvent = (event) => {
+  setSelectedSession(event.resource);
+};
+
+// Handle time slot click (for creating new sessions)
+const handleSelectSlot = (slotInfo) => {
+  console.log('Selected time slot:', slotInfo);
+  // You could use this to pre-fill the create form with the selected time
+};
+
+// Custom event styling
+const eventStyleGetter = (event) => {
+  const typeColors = {
+    yoga: '#4CAF50',
+    pilates: '#2196F3',
+    aerobics: '#FF9800',
+    zumba: '#E91E63',
+    cross_circuit: '#9C27B0',
+    kick_boxing: '#F44336',
+    default: '#607D8B'
+  };
+
+  const backgroundColor = typeColors[event.type] || typeColors.default;
+
+  return {
+    style: {
+      backgroundColor,
+      borderRadius: '5px',
+      opacity: 0.8,
+      color: 'white',
+      border: '0px',
+      display: 'block'
+    }
+  };
+};
+
+// Session type legend
+const sessionTypes = [
+  { type: 'yoga', color: '#4CAF50', label: 'Yoga' },
+  { type: 'pilates', color: '#2196F3', label: 'Pilates' },
+  { type: 'aerobics', color: '#FF9800', label: 'Aerobics' },
+  { type: 'zumba', color: '#E91E63', label: 'Zumba' },
+  { type: 'cross_circuit', color: '#9C27B0', label: 'Cross Circuit' },
+  { type: 'kick_boxing', color: '#F44336', label: 'Kick Boxing' }
+];
+
   // Debug: Log current state
   useEffect(() => {
     console.log('📊 Current sessions state:', {
@@ -125,14 +208,30 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
 
   return (
     <div className="gym-session-management">
-      <div className="management-header">
+    <div className="management-header">
         <h2>🏋️ Gym Session Management</h2>
-        <button 
-          onClick={() => setShowCreateForm(true)}
-          className="btn-primary"
-        >
-          ➕ Create New Session
-        </button>
+        <div className="header-actions">
+          <button 
+            onClick={() => setShowCreateForm(true)}
+            className="btn-primary"
+          >
+            ➕ Create New Session
+          </button>
+          <div className="view-toggle">
+            <button 
+              onClick={() => setView('calendar')}
+              className={view === 'calendar' ? 'btn-primary' : 'btn-secondary'}
+            >
+              📅 Calendar View
+            </button>
+            <button 
+              onClick={() => setView('list')}
+              className={view === 'list' ? 'btn-primary' : 'btn-secondary'}
+            >
+              📋 List View
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="management-actions">
@@ -142,6 +241,22 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
         <span className="session-count">
           📊 Total Sessions: <strong>{sessions.length}</strong>
         </span>
+      </div>
+
+            {/* Session Type Legend */}
+      <div className="session-legend">
+        <h4>Session Types:</h4>
+        <div className="legend-items">
+          {sessionTypes.map(st => (
+            <div key={st.type} className="legend-item">
+              <span 
+                className="type-color" 
+                style={{ backgroundColor: st.color }}
+              ></span>
+              <span>{st.label}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {error && (
@@ -164,16 +279,33 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
         <div className="empty-state">
           <div className="empty-icon">🏋️</div>
           <h3>No Gym Sessions Found</h3>
-          <p>No gym sessions were found in the database.</p>
-          <p style={{ fontSize: '14px', color: '#666', marginTop: '10px' }}>
-            Check the browser console for detailed error information.
-          </p>
+          <p>Create your first gym session to get started!</p>
           <button 
             onClick={() => setShowCreateForm(true)}
             className="btn-primary"
           >
             Create Your First Session
           </button>
+        </div>
+      ) : view === 'calendar' ? (
+        <div className="calendar-container">
+          <Calendar
+            localizer={localizer}
+            events={calendarEvents}
+            startAccessor="start"
+            endAccessor="end"
+            style={{ height: 600 }}
+            eventPropGetter={eventStyleGetter}
+            onSelectEvent={handleSelectEvent}
+            onSelectSlot={handleSelectSlot}
+            selectable
+            views={['month', 'week', 'day', 'agenda']}
+            view={currentView}  // ← Use the state variable
+            onView={(view) => setCurrentView(view)} // ← Add this to handle view changes
+            popup
+            step={30}
+            timeslots={2}
+          />
         </div>
       ) : (
         <div className="sessions-grid">
@@ -298,7 +430,58 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
           })}
         </div>
       )}
-            {/* Role Selection Modal */}
+
+            {/* Session Details Modal */}
+      {selectedSession && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h3>{selectedSession.name}</h3>
+              <button onClick={() => setSelectedSession(null)}>×</button>
+            </div>
+            <div className="modal-body">
+              <p><strong>Type:</strong> {selectedSession.type}</p>
+              <p><strong>Instructor:</strong> {selectedSession.instructor}</p>
+              <p><strong>Date:</strong> {new Date(selectedSession.date).toLocaleDateString()}</p>
+              <p><strong>Time:</strong> {selectedSession.startTime} - {selectedSession.endTime}</p>
+              <p><strong>Location:</strong> {selectedSession.location}</p>
+              <p><strong>Capacity:</strong> {selectedSession.currentParticipants || 0}/{selectedSession.maxParticipants}</p>
+              {selectedSession.description && (
+                <p><strong>Description:</strong> {selectedSession.description}</p>
+              )}
+              <div className="modal-actions">
+                <button 
+                  onClick={() => handleExportRegistrations(selectedSession._id, selectedSession.name)}
+                  className="btn-secondary"
+                >
+                  📊 Export Registrations
+                </button>
+                <button 
+                  onClick={() => {
+                    setCurrentSessionForRoles({
+                      sessionId: selectedSession._id,
+                      sessionName: selectedSession.name
+                    });
+                    setIsRoleModalOpen(true);
+                    setSelectedSession(null);
+                  }}
+                  className="role-btn"
+                >
+                  👥 Manage Roles
+                </button>
+                <button 
+                  onClick={() => setSelectedSession(null)}
+                  className="btn-primary"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Role Selection Modal */}
       {isRoleModalOpen && (
         <RoleSelectionModal
           isOpen={isRoleModalOpen}
