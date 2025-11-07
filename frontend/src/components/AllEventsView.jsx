@@ -71,6 +71,81 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
     setFilters(prev => ({ ...prev, page: newPage }));
   };
 
+  const handleDeleteEvent = async (eventId, eventType, eventName) => {
+  if (!window.confirm(`Are you sure you want to delete the ${eventType} "${eventName}"? This action cannot be undone.`)) {
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setError('');
+
+    // Map event types to endpoints
+    const endpointMap = {
+      bazaar: 'bazaars',
+      trip: 'trips',
+      conference: 'conferences',
+      workshop: 'workshops'
+    };
+
+    const endpoint = endpointMap[eventType];
+    if (!endpoint) {
+      throw new Error('Invalid event type');
+    }
+
+    console.log(`Deleting ${eventType} with ID:`, eventId);
+
+    const res = await fetch(`${API_ROOT}/api/admin/events/${endpoint}/${eventId}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include'
+    });
+
+    console.log('Delete response status:', res.status);
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.log('Delete error response:', errorText);
+      let errorData;
+      try {
+        errorData = JSON.parse(errorText);
+      } catch {
+        errorData = { message: errorText };
+      }
+      throw new Error(errorData.message || `Failed to delete ${eventType}`);
+    }
+
+    const result = await res.json();
+    console.log('Delete success response:', result);
+    
+    // Show success message
+    setError(`${eventType.charAt(0).toUpperCase() + eventType.slice(1)} deleted successfully!`);
+    setTimeout(() => setError(''), 5000);
+
+    // Remove the event from local state immediately
+    setEvents(prevEvents => {
+      const updatedEvents = prevEvents.filter(event => event._id !== eventId);
+      console.log(`Removed event from local state. Before: ${prevEvents.length}, After: ${updatedEvents.length}`);
+      return updatedEvents;
+    });
+
+    // Also reload from server to ensure consistency
+    setTimeout(() => {
+      console.log('Refreshing events from server...');
+      loadEvents();
+    }, 100);
+
+  } catch (err) {
+    console.error(`Error deleting ${eventType}:`, err);
+    setError(err?.message || `Failed to delete ${eventType}`);
+    
+    // Reload on error to ensure we have correct state
+    loadEvents();
+  } finally {
+    setLoading(false);
+  }
+};
+
   const getEventTypeColor = (type) => {
     const colors = {
       bazaar: '#4CAF50',
@@ -330,7 +405,7 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
         </div>
       )}
 
-      {!loading && events.length > 0 && (
+            {!loading && events.length > 0 && (
         <>
           <div style={{ 
             display: 'grid', 
@@ -421,17 +496,39 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
                   marginTop: 12, 
                   paddingTop: 12, 
                   borderTop: '1px solid #f0f0f0',
-                  fontSize: 12,
-                  color: '#999'
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
                 }}>
-                  Created: {formatDate(event.createdAt)}
-                  {event.updatedAt && ` • Updated: ${formatDate(event.updatedAt)}`}
+                  <div style={{ fontSize: 12, color: '#999' }}>
+                    Created: {formatDate(event.createdAt)}
+                    {event.updatedAt && ` • Updated: ${formatDate(event.updatedAt)}`}
+                  </div>
+                  
+                  {/* Delete Button - Bottom Right Corner */}
+                  <button
+                    onClick={() => handleDeleteEvent(event._id, event.kind, event.name)}
+                    disabled={loading}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 6,
+                      border: '1px solid #d32f2f',
+                      background: '#fff',
+                      color: '#d32f2f',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      opacity: loading ? 0.6 : 1
+                    }}
+                  >
+                    {loading ? 'Deleting...' : 'Delete'}
+                  </button>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Pagination */}
+          {/* Pagination - MOVED OUTSIDE the events grid */}
           {pagination.totalPages > 1 && (
             <div style={{ 
               display: 'flex', 

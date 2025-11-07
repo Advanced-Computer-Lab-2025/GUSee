@@ -9,6 +9,7 @@ const Bazaar = require('../models/Bazaar');
 const requireAdmin = require('../middleware/requireAdmin');
 const crypto = require('crypto');
 const { sendVerificationEmail } = require('../utils/emailService');
+const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop } = require('../controllers/eventController');
 
 // Generate verification token
 const generateVerificationToken = () => {
@@ -567,5 +568,19 @@ router.delete('/users/:id', requireAdmin, async (req, res) => {
     res.status(500).json({ message: 'Server error deleting user', error: error.message });
   }
 });
+
+// ========== EVENT DELETION ROUTES FOR ADMIN (Requirement 48) ========== //
+
+// Delete Bazaar (Admin)
+router.delete('/events/bazaars/:id', requireAdmin, deleteBazaar);
+
+// Delete Trip (Admin)
+router.delete('/events/trips/:id', requireAdmin, deleteTrip);
+
+// Delete Conference (Admin)
+router.delete('/events/conferences/:id', requireAdmin, deleteConference);
+
+// Delete Workshop (Admin)
+router.delete('/events/workshops/:id', requireAdmin, deleteWorkshop);
 
 module.exports = router;
