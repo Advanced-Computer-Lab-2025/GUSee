@@ -53,7 +53,7 @@ const gymSessionSchema = new mongoose.Schema({
   status: {
     type: String,
     default: 'scheduled',
-    enum: ['scheduled', 'cancelled', 'completed']
+    enum: ['scheduled', 'cancelled', 'completed', 'archived']
   }
 }, {
   timestamps: true

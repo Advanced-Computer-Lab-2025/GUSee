@@ -266,3 +266,72 @@
 .delete-btn:hover:not(:disabled) {
   background-color: #c82333;
 }
+
+.archive-btn {
+  padding: 8px 16px;
+  background-color: #ffc107;
+  color: black;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.archive-btn:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+}
+
+.archive-btn:hover:not(:disabled) {
+  background-color: #e0a800;
+}
+
+.status-badge.active { background: #d1edff; color: #004085; }
+.status-badge.archived { background: #d4edda; color: #155724; }
+.status-badge.deleted { background: #f8d7da; color: #721c24; }
+.status-badge.pending { background: #fff3cd; color: #856404; }
+
+/* Event Status Label */
+.event-status-label {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+}
+
+.event-status {
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.event-status.live {
+  background: #dc3545;
+  color: white;
+}
+
+.event-status.upcoming {
+  background: #ffc107;
+  color: black;
+}
+
+.event-status.archived {
+  background: #6c757d;
+  color: white;
+}
+
+/* Ensure cards have relative positioning for absolute status label */
+.workshop-card,
+.conference-card,
+.session-card,
+.event-card {
+  position: relative;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+  background: #fafafa;
+}

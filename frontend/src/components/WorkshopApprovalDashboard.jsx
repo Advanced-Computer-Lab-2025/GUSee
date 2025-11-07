@@ -114,11 +114,33 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
 
+  // Determine event status based on dates
+  const getEventStatus = () => {
+    const now = new Date();
+    const startDate = new Date(workshop.startDate);
+    const endDate = new Date(workshop.endDate);
+
+    if (now >= startDate && now <= endDate) {
+      return 'Live';
+    } else if (now < startDate) {
+      return 'Upcoming';
+    } else {
+      return 'Archived';
+    }
+  };
+
+  const eventStatus = getEventStatus();
+
   return (
     <div className="workshop-card">
+      <div className="event-status-label">
+        <span className={`event-status ${eventStatus.toLowerCase()}`}>
+          {eventStatus}
+        </span>
+      </div>
       <div className="workshop-header">
         <h4>{workshop.name}</h4>
-        <span className={`status-badge ${workshop.status}`}>
+        <span className={`status-badge ${workshop.status.toLowerCase()}`}>
           {workshop.status}
         </span>
       </div>

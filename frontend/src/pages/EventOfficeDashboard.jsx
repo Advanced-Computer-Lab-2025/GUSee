@@ -624,6 +624,8 @@ const EventOfficeDashboard = () => {
   const [activeView, setActiveView] = useState('dashboard');
   const [bazaars, setBazaars] = useState([]);
   const [trips, setTrips] = useState([]);
+  const [archivedBazaars, setArchivedBazaars] = useState([]);
+  const [archivedTrips, setArchivedTrips] = useState([]);
   const [loading, setLoading] = useState(false);
   const [editingBazaar, setEditingBazaar] = useState(null);
   const [editingTrip, setEditingTrip] = useState(null);
@@ -641,8 +643,8 @@ const EventOfficeDashboard = () => {
     try {
       setLoading(true);
       const response = await eventAPI.getBazaars();
-      const activeBazaars = (response.bazaars || []).filter(bazaar => !bazaar.deleted);
-      setBazaars(activeBazaars);
+      const allBazaars = (response.bazaars || []).filter(bazaar => !bazaar.deleted);
+      setBazaars(allBazaars);
     } catch (error) {
       console.error('Error loading bazaars:', error);
     } finally {
@@ -654,8 +656,8 @@ const EventOfficeDashboard = () => {
     try {
       setLoading(true);
       const response = await eventAPI.getTrips();
-      const activeTrips = (response.trips || []).filter(trip => !trip.deleted);
-      setTrips(activeTrips);
+      const allTrips = (response.trips || []).filter(trip => !trip.deleted);
+      setTrips(allTrips);
     } catch (error) {
       console.error('Error loading trips:', error);
     } finally {
@@ -703,7 +705,7 @@ const EventOfficeDashboard = () => {
     try {
       setLoading(true);
       await eventAPI.deleteTrip(tripId);
-      
+
       alert('Trip deleted successfully!');
       loadTrips();
     } catch (error) {
@@ -711,6 +713,58 @@ const EventOfficeDashboard = () => {
       alert(`Error deleting trip: ${error.response?.data?.error || error.message}`);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleArchiveBazaar = async (bazaarId, bazaarName) => {
+    if (!window.confirm(`Are you sure you want to archive the bazaar "${bazaarName}"?`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await eventAPI.archiveBazaar(bazaarId);
+
+      alert('Bazaar archived successfully!');
+      loadBazaars();
+    } catch (error) {
+      console.error('Error archiving bazaar:', error);
+      alert(`Error archiving bazaar: ${error.response?.data?.error || error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleArchiveTrip = async (tripId, tripName) => {
+    if (!window.confirm(`Are you sure you want to archive the trip "${tripName}"?`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await eventAPI.archiveTrip(tripId);
+
+      alert('Trip archived successfully!');
+      loadTrips();
+    } catch (error) {
+      console.error('Error archiving trip:', error);
+      alert(`Error archiving trip: ${error.response?.data?.error || error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getEventStatus = (startDate, endDate) => {
+    const now = new Date();
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    if (now >= start && now <= end) {
+      return 'Live';
+    } else if (now < start) {
+      return 'Upcoming';
+    } else {
+      return 'Archived';
     }
   };
 
@@ -782,32 +836,49 @@ const EventOfficeDashboard = () => {
               <p>No bazaars created yet.</p>
             ) : (
               <div className="event-list">
-                {bazaars.map(bazaar => (
-                  <div key={bazaar._id} className="event-card">
-                    <h4>{bazaar.name}</h4>
-                    <p><strong>Location:</strong> {bazaar.location}</p>
-                    <p><strong>Starts:</strong> {formatDate(bazaar.startDate)}</p>
-                    <p><strong>Ends:</strong> {formatDate(bazaar.endDate)}</p>
-                    <p><strong>Registration Deadline:</strong> {formatDate(bazaar.registrationDeadline)}</p>
-                    <p><strong>Status:</strong> {bazaar.status}</p>
-                    <button 
-                      onClick={() => {
-                        setEditingBazaar(bazaar);
-                        setActiveView('edit-bazaar');
-                      }}
-                      disabled={new Date(bazaar.startDate) <= new Date()}
-                      className="edit-btn"
-                    >
-                      {new Date(bazaar.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
-                    </button>
-                    <button onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
+                {bazaars.map(bazaar => {
+                  const eventStatus = getEventStatus(bazaar.startDate, bazaar.endDate);
+
+                  return (
+                    <div key={bazaar._id} className="event-card">
+                      <div className="event-status-label">
+                        <span className={`event-status ${eventStatus.toLowerCase()}`}>
+                          {eventStatus}
+                        </span>
+                      </div>
+                      <h4>{bazaar.name}</h4>
+                      <p><strong>Location:</strong> {bazaar.location}</p>
+                      <p><strong>Starts:</strong> {formatDate(bazaar.startDate)}</p>
+                      <p><strong>Ends:</strong> {formatDate(bazaar.endDate)}</p>
+                      <p><strong>Registration Deadline:</strong> {formatDate(bazaar.registrationDeadline)}</p>
+                      <p><strong>Status:</strong> <span className={`status-badge ${bazaar.status.toLowerCase()}`}>{bazaar.status}</span></p>
+                      <button
+                        onClick={() => {
+                          setEditingBazaar(bazaar);
+                          setActiveView('edit-bazaar');
+                        }}
+                        disabled={new Date(bazaar.startDate) <= new Date()}
+                        className="edit-btn"
+                      >
+                        {new Date(bazaar.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
+                      </button>
+                      <button
+                        onClick={() => handleArchiveBazaar(bazaar._id, bazaar.name)}
+                        disabled={new Date(bazaar.startDate) <= new Date()}
+                        className="archive-btn"
+                      >
+                        Archive
+                      </button>
+                      <button
+                        onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
                         disabled={new Date(bazaar.startDate) <= new Date()}
                         className="delete-btn"
                       >
                         Delete
                       </button>
                     </div>
-                ))}
+                      );
+                })}
               </div>
             )}
           </div>
@@ -831,34 +902,51 @@ const EventOfficeDashboard = () => {
               <p>No trips created yet.</p>
             ) : (
               <div className="event-list">
-                {trips.map(trip => (
-                  <div key={trip._id} className="event-card">
-                    <h4>{trip.name}</h4>
-                    <p><strong>Location:</strong> {trip.location}</p>
-                    <p><strong>Price:</strong> ${trip.price}</p>
-                    <p><strong>Capacity:</strong> {trip.capacity}</p>
-                    <p><strong>Starts:</strong> {formatDate(trip.startDate)}</p>
-                    <p><strong>Ends:</strong> {formatDate(trip.endDate)}</p>
-                    <p><strong>Registration Deadline:</strong> {formatDate(trip.registrationDeadline)}</p>
-                    <p><strong>Status:</strong> {trip.status}</p>
-                    <button 
-                      onClick={() => {
-                        setEditingTrip(trip);
-                        setActiveView('edit-trip');
-                      }}
-                      disabled={new Date(trip.startDate) <= new Date()}
-                      className="edit-btn"
-                    >
-                      {new Date(trip.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
-                    </button>
-                    <button onClick={() => handleDeleteTrip(trip._id, trip.name)}
-                      disabled={new Date(trip.startDate) <= new Date()}
-                      className="delete-btn"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                ))}
+                {trips.map(trip => {
+                  const eventStatus = getEventStatus(trip.startDate, trip.endDate);
+
+                  return (
+                    <div key={trip._id} className="event-card">
+                      <div className="event-status-label">
+                        <span className={`event-status ${eventStatus.toLowerCase()}`}>
+                          {eventStatus}
+                        </span>
+                      </div>
+                      <h4>{trip.name}</h4>
+                      <p><strong>Location:</strong> {trip.location}</p>
+                      <p><strong>Price:</strong> ${trip.price}</p>
+                      <p><strong>Capacity:</strong> {trip.capacity}</p>
+                      <p><strong>Starts:</strong> {formatDate(trip.startDate)}</p>
+                      <p><strong>Ends:</strong> {formatDate(trip.endDate)}</p>
+                      <p><strong>Registration Deadline:</strong> {formatDate(trip.registrationDeadline)}</p>
+                      <p><strong>Status:</strong> <span className={`status-badge ${trip.status.toLowerCase()}`}>{trip.status}</span></p>
+                      <button
+                        onClick={() => {
+                          setEditingTrip(trip);
+                          setActiveView('edit-trip');
+                        }}
+                        disabled={new Date(trip.startDate) <= new Date()}
+                        className="edit-btn"
+                      >
+                        {new Date(trip.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
+                      </button>
+                      <button
+                        onClick={() => handleArchiveTrip(trip._id, trip.name)}
+                        disabled={new Date(trip.startDate) <= new Date()}
+                        className="archive-btn"
+                      >
+                        Archive
+                      </button>
+                      <button
+                        onClick={() => handleDeleteTrip(trip._id, trip.name)}
+                        disabled={new Date(trip.startDate) <= new Date()}
+                        className="delete-btn"
+                      >
+                        Delete
+                      </button>
+                      </div>
+                  );
+                })}
               </div>
             )}
           </div>

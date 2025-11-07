@@ -1136,24 +1136,228 @@ const createGymSession = async (req, res) => {
   }
 };
 
+// ========== ARCHIVE FUNCTIONS (New Feature) ========== //
+
+// Archive Bazaar (Requirement: Archive events that have already passed)
+const archiveBazaar = async (req, res) => {
+  try {
+    const bazaarId = req.params.id;
+    console.log('📦 Archiving bazaar with ID:', bazaarId);
+
+    const bazaar = await Bazaar.findById(bazaarId);
+    if (!bazaar) {
+      return res.status(404).json({ error: 'Bazaar not found' });
+    }
+
+    // Check if bazaar has already passed (endDate < current date)
+    if (new Date(bazaar.endDate) >= new Date()) {
+      return res.status(400).json({ error: 'Cannot archive bazaar that has not ended yet' });
+    }
+
+    // Check if already archived
+    if (bazaar.status === 'archived') {
+      return res.status(400).json({ error: 'Bazaar is already archived' });
+    }
+
+    // Archive the bazaar
+    bazaar.status = 'archived';
+    bazaar.archivedAt = new Date();
+    bazaar.archivedBy = req.user._id.toString();
+    await bazaar.save();
+
+    console.log('✅ Bazaar archived successfully:', bazaar.name);
+
+    res.json({
+      message: 'Bazaar archived successfully',
+      bazaar: bazaar
+    });
+
+  } catch (error) {
+    console.error('❌ Error archiving bazaar:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Archive Trip
+const archiveTrip = async (req, res) => {
+  try {
+    const tripId = req.params.id;
+    console.log('📦 Archiving trip with ID:', tripId);
+
+    const trip = await Trip.findById(tripId);
+    if (!trip) {
+      return res.status(404).json({ error: 'Trip not found' });
+    }
+
+    // Check if trip has already passed (endDate < current date)
+    if (new Date(trip.endDate) >= new Date()) {
+      return res.status(400).json({ error: 'Cannot archive trip that has not ended yet' });
+    }
+
+    // Check if already archived
+    if (trip.status === 'archived') {
+      return res.status(400).json({ error: 'Trip is already archived' });
+    }
+
+    // Archive the trip
+    trip.status = 'archived';
+    trip.archivedAt = new Date();
+    trip.archivedBy = req.user._id.toString();
+    await trip.save();
+
+    console.log('✅ Trip archived successfully:', trip.name);
+
+    res.json({
+      message: 'Trip archived successfully',
+      trip: trip
+    });
+
+  } catch (error) {
+    console.error('❌ Error archiving trip:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Archive Workshop
+const archiveWorkshop = async (req, res) => {
+  try {
+    const workshopId = req.params.id;
+    console.log('📦 Archiving workshop with ID:', workshopId);
+
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ error: 'Workshop not found' });
+    }
+
+    // Check if workshop has already passed (endDate < current date)
+    if (new Date(workshop.endDate) >= new Date()) {
+      return res.status(400).json({ error: 'Cannot archive workshop that has not ended yet' });
+    }
+
+    // Check if already archived
+    if (workshop.status === 'archived') {
+      return res.status(400).json({ error: 'Workshop is already archived' });
+    }
+
+    // Archive the workshop
+    workshop.status = 'archived';
+    workshop.archivedAt = new Date();
+    workshop.archivedBy = req.user._id.toString();
+    await workshop.save();
+
+    console.log('✅ Workshop archived successfully:', workshop.name);
+
+    res.json({
+      message: 'Workshop archived successfully',
+      workshop: workshop
+    });
+
+  } catch (error) {
+    console.error('❌ Error archiving workshop:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Archive Conference
+const archiveConference = async (req, res) => {
+  try {
+    const conferenceId = req.params.id;
+    console.log('📦 Archiving conference with ID:', conferenceId);
+
+    const conference = await Conference.findById(conferenceId);
+    if (!conference) {
+      return res.status(404).json({ error: 'Conference not found' });
+    }
+
+    // Check if conference has already passed (endDate < current date)
+    if (new Date(conference.endDate) >= new Date()) {
+      return res.status(400).json({ error: 'Cannot archive conference that has not ended yet' });
+    }
+
+    // Check if already archived
+    if (conference.status === 'archived') {
+      return res.status(400).json({ error: 'Conference is already archived' });
+    }
+
+    // Archive the conference
+    conference.status = 'archived';
+    conference.archivedAt = new Date();
+    conference.archivedBy = req.user._id.toString();
+    await conference.save();
+
+    console.log('✅ Conference archived successfully:', conference.name);
+
+    res.json({
+      message: 'Conference archived successfully',
+      conference: conference
+    });
+
+  } catch (error) {
+    console.error('❌ Error archiving conference:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Archive Gym Session
+const archiveGymSession = async (req, res) => {
+  try {
+    const sessionId = req.params.id;
+    console.log('📦 Archiving gym session with ID:', sessionId);
+
+    const gymSession = await GymSession.findById(sessionId);
+    if (!gymSession) {
+      return res.status(404).json({ error: 'Gym session not found' });
+    }
+
+    // Check if gym session has already passed (date < current date)
+    if (new Date(gymSession.date) >= new Date()) {
+      return res.status(400).json({ error: 'Cannot archive gym session that has not ended yet' });
+    }
+
+    // Check if already archived
+    if (gymSession.status === 'archived') {
+      return res.status(400).json({ error: 'Gym session is already archived' });
+    }
+
+    // Archive the gym session
+    gymSession.status = 'archived';
+    gymSession.archivedAt = new Date();
+    gymSession.archivedBy = req.user._id.toString();
+    await gymSession.save();
+
+    console.log('✅ Gym session archived successfully:', gymSession.name);
+
+    res.json({
+      message: 'Gym session archived successfully',
+      gymSession: gymSession
+    });
+
+  } catch (error) {
+    console.error('❌ Error archiving gym session:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
 // ========== EXPORTS ========== //
 
 module.exports = {
   verifyEventOffice,
   verifyEventOfficeSimple,
-  
+
   // Bazaar functions
   createBazaar,
   getBazaars,
   editBazaar,
   deleteBazaar,
-  
+  archiveBazaar,
+
   // Trip functions
   createTrip,
   getTrips,
   editTrip,
   deleteTrip,
-  
+  archiveTrip,
+
   // Workshop approval functions
   getPendingWorkshops,
   getWorkshopsNeedingRevision,
@@ -1161,12 +1365,14 @@ module.exports = {
   rejectWorkshop,
   requestWorkshopEdits,
   deleteWorkshop,
-  
+  archiveWorkshop,
+
   // Conference functions
   createConference,
   editConference,
   getConferences,
   deleteConference,
+  archiveConference,
 
   // Vendor application functions
   getVendorParticipationRequests,
@@ -1176,5 +1382,6 @@ module.exports = {
   rejectBoothApplication,
 
   // Gym session functions
-  createGymSession
+  createGymSession,
+  archiveGymSession
 };

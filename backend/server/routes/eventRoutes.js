@@ -786,4 +786,13 @@ router.get('/gym-sessions', async (req, res) => {
 
 router.post('/gym-sessions', eventController.createGymSession);
 
+// ========== ARCHIVE ROUTES (New Feature) ========== //
+
+// Archive routes for events that have passed
+router.put('/bazaars/:id/archive', verifyEventOffice, eventController.archiveBazaar);
+router.put('/trips/:id/archive', verifyEventOffice, eventController.archiveTrip);
+router.put('/workshops/:id/archive', verifyEventOffice, eventController.archiveWorkshop);
+router.put('/conferences/:id/archive', verifyEventOffice, eventController.archiveConference);
+router.put('/gym-sessions/:id/archive', verifyEventOffice, eventController.archiveGymSession);
+
 module.exports = router;

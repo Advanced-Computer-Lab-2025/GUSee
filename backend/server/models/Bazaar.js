@@ -35,7 +35,7 @@ const bazaarSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['upcoming', 'ongoing', 'completed', 'cancelled'],
+    enum: ['upcoming', 'ongoing', 'completed', 'cancelled', 'archived'],
     default: 'upcoming'
   },
   createdAt: { 

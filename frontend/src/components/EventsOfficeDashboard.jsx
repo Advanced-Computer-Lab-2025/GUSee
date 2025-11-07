@@ -416,7 +416,7 @@ const BazaarManagement = ({ refreshTrigger, onRefresh }) => {
                 <p><strong>⏰ Ends:</strong> {formatDate(bazaar.endDate)}</p>
                 <p><strong>📝 Description:</strong> {bazaar.description}</p>
                 <p><strong>⏳ Reg Deadline:</strong> {formatDate(bazaar.registrationDeadline)}</p>
-                <p><strong>Status:</strong> <span className="status-badge">{bazaar.status || 'active'}</span></p>
+                <p><strong>Status:</strong> <span className="status-badge">{(bazaar.status || 'active')}</span></p>
               </div>
             </div>
           ))}
@@ -515,7 +515,7 @@ const TripManagement = ({ refreshTrigger, onRefresh }) => {
                 <p><strong>⏰ Ends:</strong> {formatDate(trip.endDate)}</p>
                 <p><strong>📝 Description:</strong> {trip.description}</p>
                 <p><strong>⏳ Reg Deadline:</strong> {formatDate(trip.registrationDeadline)}</p>
-                <p><strong>Status:</strong> <span className="status-badge">{trip.status || 'active'}</span></p>
+                <p><strong>Status:</strong> <span className="status-badge">{(trip.status || 'active')}</span></p>
               </div>
             </div>
           ))}

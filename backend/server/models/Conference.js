@@ -54,7 +54,7 @@ const conferenceSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['draft', 'published', 'cancelled', 'completed'],
+    enum: ['draft', 'published', 'cancelled', 'completed', 'archived'],
     default: 'draft'
   },
   isPublic: {

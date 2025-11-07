@@ -296,7 +296,7 @@ const ApplicationCard = ({
           }
         </h4>
         <span className={`status-badge ${getStatusBadgeClass(application.status)}`}>
-          {application.status}
+          {application.status.charAt(0).toUpperCase() + application.status.slice(1)}
         </span>
       </div>
       

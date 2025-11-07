@@ -212,26 +212,29 @@ const EventSearch = () => {
     // Apply date range filter
     const now = new Date();
     switch (dateRange) {
-      case 'today':
+      case 'today': {
         const today = new Date().toDateString();
-        filtered = filtered.filter(event => 
+        filtered = filtered.filter(event =>
           new Date(event.startDate).toDateString() === today
         );
         break;
-      case 'week':
+      }
+      case 'week': {
         const oneWeekFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-        filtered = filtered.filter(event => 
-          new Date(event.startDate) >= now && 
+        filtered = filtered.filter(event =>
+          new Date(event.startDate) >= now &&
           new Date(event.startDate) <= oneWeekFromNow
         );
         break;
-      case 'month':
+      }
+      case 'month': {
         const oneMonthFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-        filtered = filtered.filter(event => 
-          new Date(event.startDate) >= now && 
+        filtered = filtered.filter(event =>
+          new Date(event.startDate) >= now &&
           new Date(event.startDate) <= oneMonthFromNow
         );
         break;
+      }
       case 'future':
         filtered = filtered.filter(event => new Date(event.startDate) >= now);
         break;
@@ -300,6 +303,20 @@ const EventSearch = () => {
 
   const isEventPast = (event) => {
     return new Date(event.endDate) < new Date();
+  };
+
+  const getEventStatus = (startDate, endDate) => {
+    const now = new Date();
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    if (now >= start && now <= end) {
+      return 'Live';
+    } else if (now < start) {
+      return 'Upcoming';
+    } else {
+      return 'Archived';
+    }
   };
 
   return (
@@ -430,26 +447,32 @@ const EventSearch = () => {
       {filteredEvents.length > 0 ? (
         <div className="search-results">
           <div className="events-grid">
-            {filteredEvents.map(event => (
-              <div key={event.id} className={`event-card search-result-card ${isEventActive(event) ? 'active-event' : ''}`}>
-                <div className="event-header">
-                  <span className="event-icon">{getEventIcon(event.kind)}</span>
-                  <div className="event-title-section">
-                    <h4>{event.name}</h4>
-                    <div className="event-meta-tags">
-                      <span className="event-type-badge">{event.kind}</span>
-                      <span 
-                        className="status-badge"
-                        style={{ backgroundColor: getStatusColor(event.status) }}
-                      >
-                        {event.status}
-                      </span>
-                      {isEventActive(event) && <span className="live-badge">🔴 LIVE</span>}
-                      {isEventUpcoming(event) && <span className="upcoming-badge">⏰ UPCOMING</span>}
-                      {isEventPast(event) && <span className="past-badge">✅ COMPLETED</span>}
+            {filteredEvents.map(event => {
+              const eventStatus = getEventStatus(event.startDate, event.endDate);
+
+              return (
+                <div key={event.id} className={`event-card search-result-card ${isEventActive(event) ? 'active-event' : ''}`}>
+                  <div className="event-status-label">
+                    <span className={`event-status ${eventStatus.toLowerCase()}`}>
+                      {eventStatus}
+                    </span>
+                  </div>
+                  <div className="event-header">
+                    <span className="event-icon">{getEventIcon(event.kind)}</span>
+                    <div className="event-title-section">
+                      <h4>{event.name}</h4>
+                      <div className="event-meta-tags">
+                        <span className="event-type-badge">{event.kind}</span>
+                        <span
+                          className="status-badge"
+                          style={{ backgroundColor: getStatusColor(event.status) }}
+                        >
+                          {event.status}
+                        </span>
+
+                      </div>
                     </div>
                   </div>
-                </div>
                 
                 <div className="event-details">
                   <p className="event-description">{event.description}</p>
@@ -521,7 +544,8 @@ const EventSearch = () => {
                   </div>
                 </div>
               </div>
-            ))}
+            );
+            })}
           </div>
         </div>
       ) : (

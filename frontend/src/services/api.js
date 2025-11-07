@@ -701,9 +701,9 @@ deleteConference: async (conferenceId) => {
 
   getGymSessions: async () => {
     console.log('🔄 Fetching gym sessions...');
-    
+
     const sessionId = getSessionId();
-    
+
     try {
       const response = await fetch(`${API_BASE}/events/gym-sessions`, { // This should work if backend route exists
         method: 'GET',
@@ -716,6 +716,112 @@ deleteConference: async (conferenceId) => {
       return handleResponse(response);
     } catch (error) {
       console.error('❌ Network error fetching gym sessions:', error);
+      throw error;
+    }
+  },
+
+  // Archive operations
+  archiveBazaar: async (bazaarId) => {
+    console.log('🔄 Archiving bazaar:', bazaarId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}/archive`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error archiving bazaar:', error);
+      throw error;
+    }
+  },
+
+  archiveTrip: async (tripId) => {
+    console.log('🔄 Archiving trip:', tripId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/events/trips/${tripId}/archive`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error archiving trip:', error);
+      throw error;
+    }
+  },
+
+  archiveWorkshop: async (workshopId) => {
+    console.log('🔄 Archiving workshop:', workshopId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/archive`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error archiving workshop:', error);
+      throw error;
+    }
+  },
+
+  archiveConference: async (conferenceId) => {
+    console.log('🔄 Archiving conference:', conferenceId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}/archive`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error archiving conference:', error);
+      throw error;
+    }
+  },
+
+  archiveGymSession: async (gymSessionId) => {
+    console.log('🔄 Archiving gym session:', gymSessionId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/events/gym-sessions/${gymSessionId}/archive`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error archiving gym session:', error);
       throw error;
     }
   },

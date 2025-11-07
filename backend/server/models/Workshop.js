@@ -68,7 +68,7 @@ const workshopSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['draft', 'pending', 'approved', 'rejected', 'needs_revision'],
+    enum: ['draft', 'pending', 'approved', 'rejected', 'needs_revision', 'archived'],
     default: 'draft'
   },
   rejectionReason: {

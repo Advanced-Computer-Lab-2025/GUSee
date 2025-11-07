@@ -414,11 +414,33 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
 
 // Conference Card Component
 const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) => {
+  // Determine event status based on dates
+  const getEventStatus = () => {
+    const now = new Date();
+    const startDate = new Date(conference.startDate);
+    const endDate = new Date(conference.endDate);
+
+    if (now >= startDate && now <= endDate) {
+      return 'Live';
+    } else if (now < startDate) {
+      return 'Upcoming';
+    } else {
+      return 'Archived';
+    }
+  };
+
+  const eventStatus = getEventStatus();
+
   return (
     <div className="conference-card">
+      <div className="event-status-label">
+        <span className={`event-status ${eventStatus.toLowerCase()}`}>
+          {eventStatus}
+        </span>
+      </div>
       <div className="conference-header">
         <h4>{conference.name}</h4>
-        <span className={`status-badge ${conference.status}`}>
+        <span className={`status-badge ${conference.status.toLowerCase()}`}>
           {conference.status}
         </span>
       </div>

@@ -127,22 +127,57 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
         </div>
       ) : (
         <div className="sessions-grid">
-          {sessions.map(session => (
-            <div key={session._id} className="session-card">
-              <div className="session-header">
-                <span className="session-type-emoji">
-                  {session.type === 'yoga' ? '🧘' : 
-                   session.type === 'pilates' ? '💪' :
-                   session.type === 'aerobics' ? '🏃' :
-                   session.type === 'zumba' ? '💃' :
-                   session.type === 'cross_circuit' ? '⚡' :
-                   session.type === 'kick_boxing' ? '🥊' : '🏋️'}
-                </span>
-                <h3>{session.name}</h3>
-                <span className={`status-badge ${session.status || 'scheduled'}`}>
-                  {session.status || 'scheduled'}
-                </span>
-              </div>
+          {sessions.map(session => {
+            // Determine event status based on dates
+            const getEventStatus = () => {
+              const now = new Date();
+              const sessionDate = new Date(session.date);
+              const startTime = session.startTime;
+              const endTime = session.endTime;
+
+              // Create full datetime objects for comparison
+              const sessionStart = new Date(sessionDate);
+              const sessionEnd = new Date(sessionDate);
+
+              // Parse time strings and set hours/minutes
+              const [startHour, startMin] = startTime.split(':').map(Number);
+              const [endHour, endMin] = endTime.split(':').map(Number);
+
+              sessionStart.setHours(startHour, startMin, 0, 0);
+              sessionEnd.setHours(endHour, endMin, 0, 0);
+
+              if (now >= sessionStart && now <= sessionEnd) {
+                return 'Live';
+              } else if (now < sessionStart) {
+                return 'Upcoming';
+              } else {
+                return 'Archived';
+              }
+            };
+
+            const eventStatus = getEventStatus();
+
+            return (
+              <div key={session._id} className="session-card">
+                <div className="event-status-label">
+                  <span className={`event-status ${eventStatus.toLowerCase()}`}>
+                    {eventStatus}
+                  </span>
+                </div>
+                <div className="session-header">
+                  <span className="session-type-emoji">
+                    {session.type === 'yoga' ? '🧘' :
+                     session.type === 'pilates' ? '💪' :
+                     session.type === 'aerobics' ? '🏃' :
+                     session.type === 'zumba' ? '💃' :
+                     session.type === 'cross_circuit' ? '⚡' :
+                     session.type === 'kick_boxing' ? '🥊' : '🏋️'}
+                  </span>
+                  <h3>{session.name}</h3>
+                  <span className={`status-badge ${(session.status || 'scheduled').toLowerCase()}`}>
+                    {(session.status || 'scheduled')}
+                  </span>
+                </div>
               
               <div className="session-details">
                 <div className="detail-row">
@@ -189,7 +224,8 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
