@@ -2,16 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
 import RoleSelectionModal from './RoleSelectionModal';
 
-const handleExportRegistrations = async (eventId, eventName) => {
-  try {
-    await eventAPI.exportRegistrations(eventId);
-    alert(`Registrations for ${eventName} exported successfully!`);
-  } catch (error) {
-    console.error('Error exporting registrations:', error);
-    alert(`Error exporting registrations: ${error.message}`);
-  }
-};
-
 const ConferenceManagement = () => {
   const [conferences, setConferences] = useState([]);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -96,6 +86,16 @@ const ConferenceManagement = () => {
   }
 };
 
+const handleExportRegistrations = async (eventId, eventName) => {
+    try {
+      await eventAPI.exportRegistrations(eventId);
+      alert(`Registrations for ${eventName} exported successfully!`);
+    } catch (error) {
+      console.error('Error exporting registrations:', error);
+      alert(`Error exporting registrations: ${error.message}`);
+    }
+  };
+
   // Test functions for debugging
   const testBackendConnection = async () => {
     try {
@@ -162,18 +162,6 @@ const ConferenceManagement = () => {
           onClick={() => setShowCreateForm(true)}
         >
           ➕ Create New Conference
-        </button>
-        <button 
-          onClick={testBackendConnection}
-          style={{background: 'purple', marginLeft: '10px'}}
-        >
-          🔧 Test Backend
-        </button>
-        <button 
-          onClick={testConferenceAPI}
-          style={{background: 'orange', marginLeft: '10px'}}
-        >
-          🐛 Test Conference API
         </button>
       </div>
 
@@ -263,11 +251,12 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
   };
 
   const handleRolesSave = (selectedRoles) => {
-    setFormData({
-      ...formData,
-      allowedRoles: selectedRoles
-    });
-  };
+  setFormData({
+    ...formData,
+    allowedRoles: selectedRoles
+  });
+  // No API call needed here since it will be saved when the form is submitted
+};
 
   return (
     <div className="conference-form-overlay">
@@ -484,11 +473,28 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
 
   const eventStatus = getEventStatus();
 
-  const handleRolesSave = (selectedRoles) => {
+  const handleRolesSave = async (selectedRoles) => {
+  try {
+    // Update local state immediately for better UX
     setAllowedRoles(selectedRoles);
-    // TODO: Implement API call to update conference allowedRoles
-    console.log('Updating allowed roles for conference:', conference._id, selectedRoles);
-  };
+    
+    // Call API to update conference roles in backend
+    await eventAPI.updateConferenceRoles(conference._id, { allowedRoles: selectedRoles });
+    
+    console.log('Successfully updated allowed roles for conference:', conference._id, selectedRoles);
+    
+    // Show success message
+    alert(`✅ Roles updated successfully for "${conference.name}"!\n\nSelected roles: ${selectedRoles.join(', ') || 'None'}`);
+    
+  } catch (error) {
+    console.error('Error updating conference roles:', error);
+    
+    // Revert local state if API call fails
+    setAllowedRoles(conference.allowedRoles || []);
+    
+    alert(`❌ Error updating roles: ${error.message}`);
+  }
+};
 
   return (
     <div className="conference-card">

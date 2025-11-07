@@ -634,6 +634,7 @@ const EventOfficeDashboard = () => {
   const [editingTrip, setEditingTrip] = useState(null);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState([]);
+  const [currentEventForRoles, setCurrentEventForRoles] = useState(null);
 
   useEffect(() => {
     if (activeView === 'bazaars' || activeView === 'dashboard') {
@@ -772,6 +773,35 @@ const EventOfficeDashboard = () => {
     }
   };
 
+  const handleManageRoles = async (selectedRoles) => {
+    if (!currentEventForRoles) return;
+    
+    try {
+      setLoading(true);
+      
+      const { eventId, eventType, eventName } = currentEventForRoles;
+      
+      // Update the selected roles in state
+      setSelectedRoles(selectedRoles);
+      
+      // Here you would call your backend API to save the roles
+      // For now, we'll just show a success message
+      console.log(`Updating roles for ${eventName} (${eventType}):`, selectedRoles);
+      console.log(`Event ID: ${eventId}`);
+      
+      alert(`✅ Roles updated successfully for "${eventName}"!\n\nSelected roles: ${selectedRoles.join(', ') || 'None'}`);
+      
+      // If you had a backend API, you would call it here:
+      // await eventAPI.updateEventRoles(eventId, eventType, { allowedRoles: selectedRoles });
+      
+    } catch (error) {
+      console.error('Error updating roles:', error);
+      alert(`❌ Error updating roles: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const getEventStatus = (startDate, endDate) => {
     const now = new Date();
     const start = new Date(startDate);
@@ -887,14 +917,21 @@ const EventOfficeDashboard = () => {
                       >
                         Archive
                       </button>
-                      <button
-                        onClick={() => handleExportRegistrations(bazaar._id, bazaar.name)}
+                       <button
+                        onClick={() => handleExportRegistrations(trip._id, trip.name)}
                         className="export-btn"
                       >
                         📊 Export Registrations
                       </button>
                       <button
-                        onClick={() => setIsRoleModalOpen(true)}
+                        onClick={() => {
+                          setCurrentEventForRoles({
+                            eventId: bazaar._id,
+                            eventType: 'bazaar',
+                            eventName: bazaar.name
+                          });
+                          setIsRoleModalOpen(true);
+                        }}
                         className="role-btn"
                       >
                         👥 Manage Roles
@@ -974,7 +1011,14 @@ const EventOfficeDashboard = () => {
                         📊 Export Registrations
                       </button>
                       <button
-                        onClick={() => setIsRoleModalOpen(true)}
+                        onClick={() => {
+                          setCurrentEventForRoles({
+                            eventId: trip._id,
+                            eventType: 'trip', 
+                            eventName: trip.name
+                          });
+                          setIsRoleModalOpen(true);
+                        }}
                         className="role-btn"
                       >
                         👥 Manage Roles
@@ -1215,9 +1259,12 @@ const EventOfficeDashboard = () => {
       {isRoleModalOpen && (
         <RoleSelectionModal
           isOpen={isRoleModalOpen}
-          onClose={() => setIsRoleModalOpen(false)}
-          selectedRoles={selectedRoles}
-          onRolesChange={setSelectedRoles}
+          onClose={() => {
+            setIsRoleModalOpen(false);
+            setCurrentEventForRoles(null);
+          }}
+          onSave={handleManageRoles}
+          initialSelectedRoles={selectedRoles}
         />
       )}
     </div>

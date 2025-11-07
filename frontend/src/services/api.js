@@ -826,6 +826,117 @@ deleteConference: async (conferenceId) => {
     }
   },
 
+    // Role Management operations
+  updateBazaarRoles: async (bazaarId, data) => {
+    console.log('🔄 Updating bazaar roles:', bazaarId, data);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}/roles`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(data),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error updating bazaar roles:', error);
+      throw error;
+    }
+  },
+
+  updateTripRoles: async (tripId, data) => {
+    console.log('🔄 Updating trip roles:', tripId, data);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/trips/${tripId}/roles`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(data),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error updating trip roles:', error);
+      throw error;
+    }
+  },
+
+  updateWorkshopRoles: async (workshopId, data) => {
+    console.log('🔄 Updating workshop roles:', workshopId, data);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/roles`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(data),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error updating workshop roles:', error);
+      throw error;
+    }
+  },
+
+  updateConferenceRoles: async (conferenceId, data) => {
+    console.log('🔄 Updating conference roles:', conferenceId, data);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}/roles`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+        body: JSON.stringify(data),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error updating conference roles:', error);
+      throw error;
+    }
+  },
+
+  updateGymSessionRoles: async (sessionId, data) => {
+    console.log('🔄 Updating gym session roles:', sessionId, data);
+    
+    const sessionIdHeader = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/events/gym-sessions/${sessionId}/roles`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionIdHeader || 'test-session'
+        },
+        body: JSON.stringify(data),
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error updating gym session roles:', error);
+      throw error;
+    }
+  },
+
   // Export registrations to XLSX
   exportRegistrations: async (eventId, eventName) => {
     console.log('🔄 Exporting registrations for event:', eventId);

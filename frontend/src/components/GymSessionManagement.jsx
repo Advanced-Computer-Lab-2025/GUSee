@@ -3,12 +3,16 @@ import React, { useState, useEffect } from 'react';
 import CreateGymSession from './CreateGymSession';
 import { eventAPI } from '../services/api';
 import "../styles/GymSessions.css";
+import RoleSelectionModal from './RoleSelectionModal';
 
 const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [error, setError] = useState('');
+  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
+  const [selectedRoles, setSelectedRoles] = useState([]);
+  const [currentSessionForRoles, setCurrentSessionForRoles] = useState(null);
 
   const loadSessions = async () => {
     try {
@@ -64,6 +68,42 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
     }
   };
 
+  const handleManageRoles = async (selectedRoles) => {
+    if (!currentSessionForRoles) return;
+    
+    try {
+      setLoading(true);
+      
+      const { sessionId, sessionName } = currentSessionForRoles;
+      
+      // Update the selected roles in state
+      setSelectedRoles(selectedRoles);
+      
+      // Call API to update gym session roles in backend
+      await eventAPI.updateGymSessionRoles(sessionId, { allowedRoles: selectedRoles });
+      
+      console.log('Successfully updated allowed roles for gym session:', sessionId, selectedRoles);
+      
+      // Show success message
+      alert(`✅ Roles updated successfully for "${sessionName}"!\n\nSelected roles: ${selectedRoles.join(', ') || 'None'}`);
+      
+      // Refresh the sessions list
+      loadSessions();
+      
+    } catch (error) {
+      console.error('Error updating gym session roles:', error);
+      
+      // Revert local state if API call fails
+      setSelectedRoles([]);
+      
+      alert(`❌ Error updating roles: ${error.message}`);
+    } finally {
+      setLoading(false);
+      setIsRoleModalOpen(false);
+      setCurrentSessionForRoles(null);
+    }
+  };
+
   // Debug: Log current state
   useEffect(() => {
     console.log('📊 Current sessions state:', {
@@ -102,9 +142,6 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
         <span className="session-count">
           📊 Total Sessions: <strong>{sessions.length}</strong>
         </span>
-        <button onClick={() => console.log('Debug sessions:', sessions)} className="btn-secondary">
-          🐛 Debug
-        </button>
       </div>
 
       {error && (
@@ -187,9 +224,6 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
                      session.type === 'kick_boxing' ? '🥊' : '🏋️'}
                   </span>
                   <h3>{session.name}</h3>
-                  <span className={`status-badge ${(session.status || 'scheduled').toLowerCase()}`}>
-                    {(session.status || 'scheduled')}
-                  </span>
                 </div>
               
               <div className="session-details">
@@ -245,11 +279,36 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
                 >
                   📊 Export Registrations
                 </button>
+                <button
+                  onClick={() => {
+                    setCurrentSessionForRoles({
+                      sessionId: session._id,
+                      sessionName: session.name
+                    });
+                    setIsRoleModalOpen(true);
+                  }}
+                  className="role-btn"
+                  title="Manage which roles can register for this gym session"
+                >
+                  👥 Manage Roles
+                </button>
               </div>
             </div>
             );
           })}
         </div>
+      )}
+            {/* Role Selection Modal */}
+      {isRoleModalOpen && (
+        <RoleSelectionModal
+          isOpen={isRoleModalOpen}
+          onClose={() => {
+            setIsRoleModalOpen(false);
+            setCurrentSessionForRoles(null);
+          }}
+          onSave={handleManageRoles}
+          initialSelectedRoles={selectedRoles}
+        />
       )}
     </div>
   );

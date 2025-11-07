@@ -102,6 +102,29 @@ const WorkshopManagement = () => {
   );
 };
 
+const handleRolesSave = async (selectedRoles) => {
+  try {
+    // Update local state immediately for better UX
+    setAllowedRoles(selectedRoles);
+    
+    // Call API to update workshop roles in backend
+    await eventAPI.updateWorkshopRoles(workshop._id, { allowedRoles: selectedRoles });
+    
+    console.log('Successfully updated allowed roles for workshop:', workshop._id, selectedRoles);
+    
+    // Show success message
+    alert(`✅ Roles updated successfully for "${workshop.name}"!\n\nSelected roles: ${selectedRoles.join(', ') || 'None'}`);
+    
+  } catch (error) {
+    console.error('Error updating workshop roles:', error);
+    
+    // Revert local state if API call fails
+    setAllowedRoles(workshop.allowedRoles || []);
+    
+    alert(`❌ Error updating roles: ${error.message}`);
+  }
+};
+
 // Individual workshop card component
 const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
