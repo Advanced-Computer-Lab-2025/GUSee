@@ -3,12 +3,14 @@ import LogoutButton from '../components/LogoutButton';
 import NotificationBell from '../components/NotificationBell';
 import { eventAPI } from '../services/api';
 import WorkshopApprovalDashboard from '../components/WorkshopApprovalDashboard';
+import WorkshopManagement from '../components/WorkshopManagement';
 import ConferenceManagement from '../components/ConferenceManagement';
 import '../styles/EventsOffice.css';
 import VendorApplicationsList from '../components/VendorApplicationsList';
 import CreateGymSession from '../components/CreateGymSession';
 import GymSessionManagement from '../components/GymSessionManagement';
 import EventSearch from '../components/EventSearch';
+import AllEventsView from '../components/AllEventsView';
 
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -621,11 +623,11 @@ const EditTripForm = ({ trip, onSuccess, onCancel }) => {
 // Main Dashboard Component
 const EventOfficeDashboard = () => {
   const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+  const headers = { 'session-id': localStorage.getItem('sessionId') || 'test-session' };
+  const API_ROOT = 'http://localhost:4000/api';
   const [activeView, setActiveView] = useState('dashboard');
   const [bazaars, setBazaars] = useState([]);
   const [trips, setTrips] = useState([]);
-  const [archivedBazaars, setArchivedBazaars] = useState([]);
-  const [archivedTrips, setArchivedTrips] = useState([]);
   const [loading, setLoading] = useState(false);
   const [editingBazaar, setEditingBazaar] = useState(null);
   const [editingTrip, setEditingTrip] = useState(null);
@@ -754,6 +756,19 @@ const EventOfficeDashboard = () => {
     }
   };
 
+  const handleExportRegistrations = async (eventId, eventName) => {
+    try {
+      setLoading(true);
+      await eventAPI.exportRegistrations(eventId);
+      alert(`Registrations for ${eventName} exported successfully!`);
+    } catch (error) {
+      console.error('Error exporting registrations:', error);
+      alert(`Error exporting registrations: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const getEventStatus = (startDate, endDate) => {
     const now = new Date();
     const start = new Date(startDate);
@@ -870,6 +885,12 @@ const EventOfficeDashboard = () => {
                         Archive
                       </button>
                       <button
+                        onClick={() => handleExportRegistrations(bazaar._id, bazaar.name)}
+                        className="export-btn"
+                      >
+                        📊 Export Registrations
+                      </button>
+                      <button
                         onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
                         disabled={new Date(bazaar.startDate) <= new Date()}
                         className="delete-btn"
@@ -938,6 +959,12 @@ const EventOfficeDashboard = () => {
                         Archive
                       </button>
                       <button
+                        onClick={() => handleExportRegistrations(trip._id, trip.name)}
+                        className="export-btn"
+                      >
+                        📊 Export Registrations
+                      </button>
+                      <button
                         onClick={() => handleDeleteTrip(trip._id, trip.name)}
                         disabled={new Date(trip.startDate) <= new Date()}
                         className="delete-btn"
@@ -953,6 +980,9 @@ const EventOfficeDashboard = () => {
         );
 
       case 'workshops':
+        return <WorkshopManagement />;
+
+      case 'workshop-approval':
         return <WorkshopApprovalDashboard />;
 
       case 'conferences':
@@ -1017,43 +1047,49 @@ const EventOfficeDashboard = () => {
             <div className="quick-actions">
               <h3>Quick Actions</h3>
               <div className="action-buttons">
-                <button 
+                <button
                   onClick={() => setActiveView('create-bazaar')}
                   className="action-btn primary"
                 >
                   Create New Bazaar
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveView('create-trip')}
                   className="action-btn primary"
                 >
                   Create New Trip
                 </button>
-                <button 
+                <button
+                  onClick={handleExportRegistrations}
+                  className="action-btn primary"
+                >
+                  📊 Export Registrations
+                </button>
+                <button
                   onClick={() => setActiveView('conferences')}
                   className="action-btn primary"
                 >
                   Manage Conferences
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveView('workshops')}
                   className="action-btn primary"
                 >
                   Review Workshops
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveView('vendor-applications')}
                   className="action-btn primary"
                 >
                   Review Vendor Applications
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveView('gym-sessions')}
                   className="action-btn primary"
                 >
                   Manage Gym Sessions
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveView('search')}
                   className="action-btn primary"
                 >
@@ -1095,6 +1131,13 @@ const EventOfficeDashboard = () => {
         </div>
         <div className="header-actions">
           <NotificationBell role="events_office" />
+          <button
+            onClick={handleExportRegistrations}
+            className="action-btn primary"
+            disabled={loading}
+          >
+            📊 Export Registrations
+          </button>
           <LogoutButton />
         </div>
       </header>

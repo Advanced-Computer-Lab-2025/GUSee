@@ -825,6 +825,48 @@ deleteConference: async (conferenceId) => {
       throw error;
     }
   },
+
+  // Export registrations to XLSX
+  exportRegistrations: async (eventId, eventName) => {
+    console.log('🔄 Exporting registrations for event:', eventId);
+
+    const sessionId = getSessionId();
+
+    try {
+      // Build URL with optional eventId query parameter
+      const url = eventId
+        ? `${API_BASE}/events/export-registrations?eventId=${eventId}`
+        : `${API_BASE}/events/export-registrations`;
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to export registrations: ${response.status}`);
+      }
+
+      // Return the blob for download
+      const blob = await response.blob();
+      const urlObj = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = urlObj;
+      a.download = eventId ? `${eventName}_registrations.xlsx` : `all_event_registrations.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(urlObj);
+      document.body.removeChild(a);
+
+      console.log('✅ Registrations exported successfully');
+      return { message: 'Export completed successfully' };
+    } catch (error) {
+      console.error('❌ Network error exporting registrations:', error);
+      throw error;
+    }
+  },
 };
 
 // Vendor-specific API

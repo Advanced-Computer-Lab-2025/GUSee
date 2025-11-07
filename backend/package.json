@@ -24,7 +24,8 @@
     "node-fetch": "^2.7.0",
     "nodemailer": "^7.0.9",
     "resend": "^6.1.2",
-    "uuid": "^8.3.2"
+    "uuid": "^8.3.2",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"

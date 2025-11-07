@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
 
+const handleExportRegistrations = async (eventId, eventName) => {
+  try {
+    await eventAPI.exportRegistrations(eventId);
+    alert(`Registrations for ${eventName} exported successfully!`);
+  } catch (error) {
+    console.error('Error exporting registrations:', error);
+    alert(`Error exporting registrations: ${error.message}`);
+  }
+};
+
 const ConferenceManagement = () => {
   const [conferences, setConferences] = useState([]);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -457,14 +467,14 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
       </div>
 
       <div className="conference-actions">
-        <button 
+        <button
           className="btn-edit"
           onClick={onEdit}
           disabled={isDeleting}
         >
           ✏️ Edit
         </button>
-          <button 
+          <button
           className="btn-delete"
           onClick={() => onDelete(conference._id)}
           disabled={isDeleting}
@@ -479,6 +489,14 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
           }}
         >
           {isDeleting ? '⏳ Deleting...' : '🗑️ Delete'}
+        </button>
+
+        {/* Export Registrations Button */}
+        <button
+          className="export-btn"
+          onClick={() => handleExportRegistrations(conference._id, conference.name)}
+        >
+          📊 Export Registrations
         </button>
       </div>
     </div>

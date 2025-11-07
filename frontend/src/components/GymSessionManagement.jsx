@@ -51,6 +51,19 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
     if (onRefresh) onRefresh();
   };
 
+  const handleExportRegistrations = async (eventId, eventName) => {
+    try {
+      setLoading(true);
+      await eventAPI.exportRegistrations(eventId, eventName);
+      alert(`Registrations for ${eventName} exported successfully!`);
+    } catch (error) {
+      console.error('Error exporting registrations:', error);
+      alert(`Error exporting registrations: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Debug: Log current state
   useEffect(() => {
     console.log('📊 Current sessions state:', {
@@ -222,6 +235,16 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
                     <span className="detail-value">{session.description}</span>
                   </div>
                 )}
+              </div>
+
+              <div className="session-actions">
+                <button
+                  onClick={() => handleExportRegistrations(session._id, session.name)}
+                  className="btn-secondary"
+                  title="Export registrations for this gym session"
+                >
+                  📊 Export Registrations
+                </button>
               </div>
             </div>
             );

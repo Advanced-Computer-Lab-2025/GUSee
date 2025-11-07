@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
 
+const handleExportRegistrations = async (eventId, eventName) => {
+  try {
+    await eventAPI.exportRegistrations(eventId);
+    alert(`Registrations for ${eventName} exported successfully!`);
+  } catch (error) {
+    console.error('Error exporting registrations:', error);
+    alert(`Error exporting registrations: ${error.message}`);
+  }
+};
+
 const WorkshopApprovalDashboard = () => {
   const [pendingWorkshops, setPendingWorkshops] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -169,7 +179,7 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
 
       <div className="workshop-actions">
         {/* Approve Button (Req 40) */}
-        <button 
+        <button
           className="btn-approve"
           onClick={() => onApprove(workshop._id)}
         >
@@ -177,7 +187,7 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
         </button>
 
         {/* Reject Button (Req 41) */}
-        <button 
+        <button
           className="btn-reject"
           onClick={() => setShowRejectForm(!showRejectForm)}
         >
@@ -185,11 +195,19 @@ const WorkshopCard = ({ workshop, onApprove, onReject, onRequestEdits }) => {
         </button>
 
         {/* Request Edits Button (Req 42) */}
-        <button 
+        <button
           className="btn-edit"
           onClick={() => setShowEditForm(!showEditForm)}
         >
           ✏️ Request Edits
+        </button>
+
+        {/* Export Registrations Button */}
+        <button
+          className="export-btn"
+          onClick={() => handleExportRegistrations(workshop._id, workshop.name)}
+        >
+          📊 Export Registrations
         </button>
       </div>
 
