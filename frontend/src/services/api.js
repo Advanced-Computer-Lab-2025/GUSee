@@ -833,3 +833,114 @@ export const registrationAPI = {
     return handleResponse(res);            // null (204) or { ok: true }
   },
 };
+
+// Notification API
+export const notificationAPI = {
+  getNotifications: async (role, options = {}) => {
+    console.log('🔄 Fetching notifications for role:', role);
+
+    const sessionId = getSessionId();
+    const { limit = 50, unreadOnly = false } = options;
+    const params = new URLSearchParams({ limit: limit.toString() });
+    if (unreadOnly) params.append('unreadOnly', 'true');
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${role}?${params}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching notifications:', error);
+      throw error;
+    }
+  },
+
+  markAsRead: async (notificationId) => {
+    console.log('🔄 Marking notification as read:', notificationId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${notificationId}/read`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error marking notification as read:', error);
+      throw error;
+    }
+  },
+
+  markAllAsRead: async (role) => {
+    console.log('🔄 Marking all notifications as read for role:', role);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${role}/read-all`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error marking all notifications as read:', error);
+      throw error;
+    }
+  },
+
+  getUnreadCount: async (role) => {
+    console.log('🔄 Getting unread count for role:', role);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${role}/unread-count`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error getting unread count:', error);
+      throw error;
+    }
+  },
+
+  deleteNotification: async (notificationId) => {
+    console.log('🔄 Deleting notification:', notificationId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error deleting notification:', error);
+      throw error;
+    }
+  },
+};

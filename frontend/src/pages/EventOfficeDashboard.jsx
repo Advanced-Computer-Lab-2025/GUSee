@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import LogoutButton from '../components/LogoutButton';
+import NotificationBell from '../components/NotificationBell';
 import { eventAPI } from '../services/api';
 import WorkshopApprovalDashboard from '../components/WorkshopApprovalDashboard';
 import ConferenceManagement from '../components/ConferenceManagement';
@@ -1004,7 +1005,10 @@ const EventOfficeDashboard = () => {
           <h1>Event Office Dashboard</h1>
           <p>Welcome, {userData.firstName} {userData.lastName}!</p>
         </div>
-        <LogoutButton />
+        <div className="header-actions">
+          <NotificationBell role="events_office" />
+          <LogoutButton />
+        </div>
       </header>
 
       <nav className="dashboard-nav">
