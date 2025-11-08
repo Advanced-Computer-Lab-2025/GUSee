@@ -15,7 +15,23 @@ const Registration = require('../models/Registration');
 
 // Apply Event Office middleware to all routes
 router.use(verifyEventOffice);
+// ==================== UNIFIED EVENT FILTERING ROUTE ====================
 
+// ==================== UNIFIED EVENT FILTERING ROUTE ====================
+
+router.get('/filter', async (req, res) => {
+  try {
+    console.log('🔍 Unified event filtering requested');
+    await eventController.getAllEventsWithFilters(req, res);
+  } catch (error) {
+    console.error('❌ Error in event filter route:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to filter events',
+      error: error.message
+    });
+  }
+});
 // Test route
 router.get('/test', (req, res) => {
   res.json({ message: 'Event routes are working!' });

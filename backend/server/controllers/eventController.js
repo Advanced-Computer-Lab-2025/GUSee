@@ -2,6 +2,7 @@ const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
+const GymSession = require('../models/GymSession');
 const User = require('../models/User');
 const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
@@ -10,19 +11,399 @@ const mongoose = require('mongoose');
 // We'll discover the existing Event Office ID from your data
 let EVENT_OFFICE_OBJECT_ID = null;
 
+/**
+ * Get all events with advanced filtering and sorting - FIXED VERSION
+ */
+exports.getAllEventsWithFilters = async (req, res) => {
+  try {
+    const {
+      search,
+      type,
+      location,
+      professor,
+      dateFrom,
+      dateTo,
+      minRating,
+      sortBy = 'startDate',
+      sortOrder = 'asc',
+      page = 1,
+      limit = 12
+    } = req.query;
+
+    console.log('🔍 Filtering events with params:', req.query);
+
+    // Build individual queries for each event type
+    const bazaarQuery = { deleted: { $ne: true } };
+    const tripQuery = { deleted: { $ne: true } };
+    const workshopQuery = { deleted: { $ne: true } };
+    const conferenceQuery = { deleted: { $ne: true } };
+    const gymSessionQuery = { deleted: { $ne: true } };
+
+    // Apply search filter
+    if (search && search.trim() !== '') {
+      const searchRegex = new RegExp(search.trim(), 'i');
+      
+      const searchQuery = { 
+        $or: [
+          { name: searchRegex },
+          { description: searchRegex }
+        ]
+      };
+
+      Object.assign(bazaarQuery, searchQuery);
+      Object.assign(tripQuery, searchQuery);
+      Object.assign(workshopQuery, searchQuery);
+      Object.assign(conferenceQuery, searchQuery);
+      Object.assign(gymSessionQuery, searchQuery);
+    }
+
+    // Apply location filter - FIXED VERSION
+    if (location && location.trim() !== '') {
+      const locationRegex = new RegExp(location.trim(), 'i');
+      
+      console.log('📍 Applying location filter:', location);
+      
+      // Simple direct location matching for all event types
+      const locationCondition = { location: locationRegex };
+      
+      Object.assign(bazaarQuery, locationCondition);
+      Object.assign(tripQuery, locationCondition);
+      Object.assign(workshopQuery, locationCondition);
+      Object.assign(conferenceQuery, locationCondition);
+      Object.assign(gymSessionQuery, locationCondition);
+    }
+
+    // Apply professor filter
+    if (professor && professor.trim() !== '') {
+      const professorRegex = new RegExp(professor.trim(), 'i');
+      
+      // For workshops - search in professors array
+      workshopQuery.$or = [
+        { professors: { $in: [professorRegex] } },
+        { faculty: professorRegex }
+      ];
+      
+      // For other event types - search in relevant fields
+      bazaarQuery.$or = [
+        { organizers: { $in: [professorRegex] } },
+        { instructors: { $in: [professorRegex] } },
+        { 'createdBy.name': professorRegex }
+      ];
+      
+      tripQuery.$or = [
+        { guides: { $in: [professorRegex] } },
+        { instructors: { $in: [professorRegex] } },
+        { 'createdBy.name': professorRegex }
+      ];
+      
+      conferenceQuery.$or = [
+        { speakers: { $in: [professorRegex] } },
+        { organizers: { $in: [professorRegex] } },
+        { 'createdBy.name': professorRegex }
+      ];
+      
+      gymSessionQuery.$or = [
+        { instructor: professorRegex },
+        { 'createdBy.name': professorRegex }
+      ];
+    }
+
+    // Apply date range filter
+    if (dateFrom || dateTo) {
+      const dateConditions = {};
+      
+      if (dateFrom) {
+        dateConditions.$gte = new Date(dateFrom);
+      }
+      if (dateTo) {
+        dateConditions.$lte = new Date(dateTo);
+      }
+      
+      if (Object.keys(dateConditions).length > 0) {
+        bazaarQuery.startDate = dateConditions;
+        tripQuery.startDate = dateConditions;
+        workshopQuery.startDate = dateConditions;
+        conferenceQuery.startDate = dateConditions;
+        gymSessionQuery.startDate = dateConditions;
+      }
+    }
+
+    // Apply rating filter
+    if (minRating) {
+      const minRatingNum = parseFloat(minRating);
+      bazaarQuery.averageRating = { $gte: minRatingNum };
+      tripQuery.averageRating = { $gte: minRatingNum };
+      workshopQuery.averageRating = { $gte: minRatingNum };
+      conferenceQuery.averageRating = { $gte: minRatingNum };
+      gymSessionQuery.averageRating = { $gte: minRatingNum };
+    }
+
+    // Apply type filter
+    let eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
+    if (type && type !== 'all') {
+      eventTypesToFetch = [type];
+    }
+
+    console.log('📊 Final queries for debugging:', {
+      bazaarQuery,
+      tripQuery, 
+      workshopQuery,
+      conferenceQuery,
+      gymSessionQuery
+    });
+
+    // Fetch events in parallel WITHOUT sorting
+    const fetchPromises = [];
+    
+    if (eventTypesToFetch.includes('bazaar')) {
+      console.log('🔍 Fetching bazaars with query:', bazaarQuery);
+      fetchPromises.push(Bazaar.find(bazaarQuery).lean());
+    }
+    if (eventTypesToFetch.includes('trip')) {
+      console.log('🔍 Fetching trips with query:', tripQuery);
+      fetchPromises.push(Trip.find(tripQuery).lean());
+    }
+    if (eventTypesToFetch.includes('workshop')) {
+      console.log('🔍 Fetching workshops with query:', workshopQuery);
+      fetchPromises.push(Workshop.find(workshopQuery).lean());
+    }
+    if (eventTypesToFetch.includes('conference')) {
+      console.log('🔍 Fetching conferences with query:', conferenceQuery);
+      fetchPromises.push(Conference.find(conferenceQuery).lean());
+    }
+    if (eventTypesToFetch.includes('gymSession')) {
+      console.log('🔍 Fetching gym sessions with query:', gymSessionQuery);
+      fetchPromises.push(GymSession.find(gymSessionQuery).lean());
+    }
+
+    const results = await Promise.all(fetchPromises);
+
+    // Combine and format all events
+    const allEvents = [];
+    
+    // Process bazaars
+    if (results[0]) {
+      results[0].forEach(event => {
+        allEvents.push({
+          id: event._id,
+          kind: 'bazaar',
+          name: event.name,
+          description: event.description,
+          location: event.location,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          status: event.status,
+          capacity: event.capacity,
+          registrationDeadline: event.registrationDeadline,
+          createdBy: event.createdBy,
+          createdAt: event.createdAt,
+          updatedAt: event.updatedAt,
+          averageRating: event.averageRating || 0
+        });
+      });
+    }
+
+    // Process trips
+    if (results[1]) {
+      results[1].forEach(event => {
+        allEvents.push({
+          id: event._id,
+          kind: 'trip',
+          name: event.name,
+          description: event.description,
+          location: event.location,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          status: event.status,
+          capacity: event.capacity,
+          price: event.price,
+          registrationDeadline: event.registrationDeadline,
+          createdBy: event.createdBy,
+          createdAt: event.createdAt,
+          updatedAt: event.updatedAt,
+          averageRating: event.averageRating || 0
+        });
+      });
+    }
+
+    // Process workshops
+    if (results[2]) {
+      results[2].forEach(event => {
+        allEvents.push({
+          id: event._id,
+          kind: 'workshop',
+          name: event.name,
+          description: event.description,
+          location: event.location,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          status: event.status,
+          capacity: event.capacity,
+          registrationDeadline: event.registrationDeadline,
+          professors: event.professors,
+          faculty: event.faculty,
+          agenda: event.agenda,
+          requiredBudget: event.requiredBudget,
+          fundingSource: event.fundingSource,
+          createdBy: event.createdBy,
+          createdAt: event.createdAt,
+          updatedAt: event.updatedAt,
+          averageRating: event.averageRating || 0
+        });
+      });
+    }
+
+    // Process conferences
+    if (results[3]) {
+      results[3].forEach(event => {
+        allEvents.push({
+          id: event._id,
+          kind: 'conference',
+          name: event.name,
+          description: event.description,
+          location: event.location,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          status: event.status,
+          capacity: event.capacity,
+          agenda: event.agenda,
+          websiteLink: event.websiteLink,
+          requiredBudget: event.requiredBudget,
+          fundingSource: event.fundingSource,
+          createdBy: event.createdBy,
+          createdAt: event.createdAt,
+          updatedAt: event.updatedAt,
+          averageRating: event.averageRating || 0
+        });
+      });
+    }
+
+    // Process gym sessions
+    if (results[4]) {
+      results[4].forEach(event => {
+        allEvents.push({
+          id: event._id,
+          kind: 'gymSession',
+          name: event.name,
+          description: event.description,
+          location: event.location,
+          startDate: event.date,
+          endDate: event.date,
+          status: event.status,
+          startTime: event.startTime,
+          endTime: event.endTime,
+          duration: event.duration,
+          instructor: event.instructor,
+          maxParticipants: event.maxParticipants,
+          createdBy: event.createdBy,
+          createdAt: event.createdAt,
+          updatedAt: event.updatedAt,
+          averageRating: event.averageRating || 0
+        });
+      });
+    }
+
+    // ========== FIXED SORTING LOGIC ==========
+    console.log(`🔄 Sorting ${allEvents.length} events by ${sortBy} in ${sortOrder} order`);
+
+    allEvents.sort((a, b) => {
+      let aValue, bValue;
+      
+      // Map the sort field to the actual field in the event objects
+      switch (sortBy) {
+        case 'startDate':
+          aValue = a.startDate;
+          bValue = b.startDate;
+          break;
+        case 'name':
+          aValue = a.name?.toLowerCase() || '';
+          bValue = b.name?.toLowerCase() || '';
+          break;
+        case 'averageRating':
+          aValue = a.averageRating || 0;
+          bValue = b.averageRating || 0;
+          break;
+        case 'createdAt':
+          aValue = a.createdAt;
+          bValue = b.createdAt;
+          break;
+        default:
+          aValue = a.startDate;
+          bValue = b.startDate;
+      }
+      
+      // Handle null/undefined values
+      if (aValue == null) aValue = sortOrder === 'desc' ? -Infinity : Infinity;
+      if (bValue == null) bValue = sortOrder === 'desc' ? -Infinity : Infinity;
+      
+      // For dates
+      if (aValue instanceof Date && bValue instanceof Date) {
+        const timeDiff = aValue.getTime() - bValue.getTime();
+        return sortOrder === 'desc' ? -timeDiff : timeDiff;
+      }
+      
+      // For strings
+      if (typeof aValue === 'string' && typeof bValue === 'string') {
+        const stringCompare = aValue.localeCompare(bValue);
+        return sortOrder === 'desc' ? -stringCompare : stringCompare;
+      }
+      
+      // For numbers
+      const numDiff = (aValue || 0) - (bValue || 0);
+      return sortOrder === 'desc' ? -numDiff : numDiff;
+    });
+
+    console.log(`✅ Found ${allEvents.length} events after filtering and sorting`);
+
+    // Apply pagination
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const startIndex = (pageNum - 1) * limitNum;
+    const endIndex = startIndex + limitNum;
+    const paginatedEvents = allEvents.slice(startIndex, endIndex);
+
+    res.json({
+      success: true,
+      message: 'Events fetched successfully with filters',
+      events: paginatedEvents,
+      total: allEvents.length,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.ceil(allEvents.length / limitNum),
+      filters: {
+        search,
+        type,
+        location,
+        professor,
+        dateFrom,
+        dateTo,
+        minRating,
+        sortBy,
+        sortOrder
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error filtering events:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch events',
+      error: error.message
+    });
+  }
+};
+
 // ========== IMPROVED MIDDLEWARE ========== //
 
 const verifyEventOffice = async (req, res, next) => {
   try {
     console.log('🔐 Verifying Event Office access...');
     
-    // Get session ID from headers
     const sessionId = req.headers['session-id'];
     console.log('📨 Received session-id:', sessionId || 'No session ID provided');
 
-    // ✅ CRITICAL FIX: ALWAYS use a valid ObjectId, ignore what's in the database
     const eventOfficeUser = {
-      _id: new mongoose.Types.ObjectId(), // ALWAYS generate new valid ObjectId
+      _id: new mongoose.Types.ObjectId(),
       email: 'events@guc.edu.eg',
       role: 'events_office',
       name: 'Events Office System',
@@ -46,9 +427,8 @@ const verifyEventOffice = async (req, res, next) => {
 const verifyEventOfficeSimple = (req, res, next) => {
   console.log('🔐 Simple Event Office verification...');
   
-  // ✅ FIX: Use valid ObjectId here too
   const eventOfficeUser = {
-    _id: new mongoose.Types.ObjectId('661c0a1e4f5a8e001a8b7c3d'), // Valid ObjectId
+    _id: new mongoose.Types.ObjectId('661c0a1e4f5a8e001a8b7c3d'),
     email: 'events@guc.edu.eg',
     role: 'events_office',
     name: 'Events Office System'
@@ -59,54 +439,20 @@ const verifyEventOfficeSimple = (req, res, next) => {
   next();
 };
 
-// Function to discover the existing Event Office ID from your data
-const discoverEventOfficeId = async () => {
-  try {
-    console.log('🔍 Discovering existing Event Office ID from your data...');
-    
-    // Check bazaars
-    const bazaars = await Bazaar.find().limit(1);
-    if (bazaars.length > 0 && bazaars[0].createdBy) {
-      EVENT_OFFICE_OBJECT_ID = bazaars[0].createdBy;
-      console.log('✅ Found Event Office ID from bazaars:', EVENT_OFFICE_OBJECT_ID);
-      return;
-    }
-    
-    // Check trips
-    const trips = await Trip.find().limit(1);
-    if (trips.length > 0 && trips[0].createdBy) {
-      EVENT_OFFICE_OBJECT_ID = trips[0].createdBy;
-      console.log('✅ Found Event Office ID from trips:', EVENT_OFFICE_OBJECT_ID);
-      return;
-    }
-    
-    // ✅ FIX: Always use a valid ObjectId
-    EVENT_OFFICE_OBJECT_ID = new mongoose.Types.ObjectId();
-    console.log('⚠️ No existing data found, using new Event Office ID:', EVENT_OFFICE_OBJECT_ID);
-    
-  } catch (error) {
-    console.error('❌ Error discovering Event Office ID:', error);
-    EVENT_OFFICE_OBJECT_ID = new mongoose.Types.ObjectId();
-  }
-};
+// ========== BAZAAR FUNCTIONS ========== //
 
-// ========== BAZAAR FUNCTIONS (Requirements 31-34) ========== //
-
-// Create Bazaar (Requirement 31)
 const createBazaar = async (req, res) => {
   try {
     console.log('📦 Creating bazaar with data:', req.body);
 
     const { name, startDate, endDate, location, description, registrationDeadline, allowedRoles } = req.body;
 
-    // Validate required fields
     if (!name || !startDate || !endDate || !location || !description || !registrationDeadline) {
       return res.status(400).json({ 
         error: 'All fields are required: name, startDate, endDate, location, description, registrationDeadline' 
       });
     }
 
-    // Validate dates
     const start = new Date(startDate);
     const end = new Date(endDate);
     const deadline = new Date(registrationDeadline);
@@ -119,7 +465,6 @@ const createBazaar = async (req, res) => {
       return res.status(400).json({ error: 'Registration deadline must be before start date' });
     }
 
-    // Create the bazaar
     const bazaar = new Bazaar({
       name: name.trim(),
       startDate: start,
@@ -127,7 +472,7 @@ const createBazaar = async (req, res) => {
       location: location.trim(),
       description: description.trim(),
       registrationDeadline: deadline,
-      createdBy: req.user._id.toString(), // Ensure string format
+      createdBy: req.user._id.toString(),
       status: 'active',
       allowedRoles: allowedRoles || []
     });
@@ -135,7 +480,6 @@ const createBazaar = async (req, res) => {
     await bazaar.save();
     console.log('✅ Bazaar created successfully:', bazaar.name);
 
-    // Return bazaar directly without populate
     res.status(201).json({
       message: 'Bazaar created successfully',
       bazaar: bazaar
@@ -150,7 +494,6 @@ const createBazaar = async (req, res) => {
   }
 };
 
-// Get all bazaars
 const getBazaars = async (req, res) => {
   try {
     console.log('📋 Fetching bazaars...');
@@ -168,7 +511,6 @@ const getBazaars = async (req, res) => {
   }
 };
 
-// Edit Bazaar (Requirement 32)
 const editBazaar = async (req, res) => {
   try {
     const bazaarId = req.params.id;
@@ -181,12 +523,10 @@ const editBazaar = async (req, res) => {
       return res.status(404).json({ error: 'Bazaar not found' });
     }
 
-    // Check if bazaar hasn't started yet (Requirement 32 condition)
     if (new Date(bazaar.startDate) <= new Date()) {
       return res.status(400).json({ error: 'Cannot edit bazaar that has already started' });
     }
 
-    // Update fields if provided
     if (name) bazaar.name = name.trim();
     if (startDate) bazaar.startDate = new Date(startDate);
     if (endDate) bazaar.endDate = new Date(endDate);
@@ -207,23 +547,20 @@ const editBazaar = async (req, res) => {
   }
 };
 
-// ========== TRIP FUNCTIONS (Requirements 33-34) ========== //
+// ========== TRIP FUNCTIONS ========== //
 
-// Create Trip (Requirement 33)
 const createTrip = async (req, res) => {
   try {
     console.log('📦 Creating trip with data:', req.body);
 
     const { name, location, price, startDate, endDate, description, capacity, registrationDeadline, allowedRoles } = req.body;
 
-    // Validate required fields
     if (!name || !location || !price || !startDate || !endDate || !description || !capacity || !registrationDeadline) {
       return res.status(400).json({ 
         error: 'All fields are required: name, location, price, startDate, endDate, description, capacity, registrationDeadline' 
       });
     }
 
-    // Validate data
     const start = new Date(startDate);
     const end = new Date(endDate);
     const deadline = new Date(registrationDeadline);
@@ -244,7 +581,6 @@ const createTrip = async (req, res) => {
       return res.status(400).json({ error: 'Capacity must be at least 1' });
     }
 
-    // Create the trip
     const trip = new Trip({
       name: name.trim(),
       location: location.trim(),
@@ -254,7 +590,7 @@ const createTrip = async (req, res) => {
       description: description.trim(),
       capacity: parseInt(capacity),
       registrationDeadline: deadline,
-      createdBy: req.user._id.toString(), // Ensure string format
+      createdBy: req.user._id.toString(),
       status: 'active',
       allowedRoles: allowedRoles || []
     });
@@ -276,7 +612,6 @@ const createTrip = async (req, res) => {
   }
 };
 
-// Get all trips
 const getTrips = async (req, res) => {
   try {
     console.log('📋 Fetching trips...');
@@ -294,7 +629,6 @@ const getTrips = async (req, res) => {
   }
 };
 
-// Edit Trip (Requirement 34)
 const editTrip = async (req, res) => {
   try {
     const tripId = req.params.id;
@@ -307,12 +641,10 @@ const editTrip = async (req, res) => {
       return res.status(404).json({ error: 'Trip not found' });
     }
 
-    // Check if trip hasn't started yet (Requirement 34 condition)
     if (new Date(trip.startDate) <= new Date()) {
       return res.status(400).json({ error: 'Cannot edit trip that has already started' });
     }
 
-    // Update fields if provided
     if (name) trip.name = name.trim();
     if (location) trip.location = location.trim();
     if (price) trip.price = parseFloat(price);
@@ -335,16 +667,14 @@ const editTrip = async (req, res) => {
   }
 };
 
-// ========== WORKSHOP APPROVAL FUNCTIONS (Requirements 40-42) ========== //
+// ========== WORKSHOP APPROVAL FUNCTIONS ========== //
 
-// Get all pending workshops for Events Office review (EXCLUDE needs_revision)
 const getPendingWorkshops = async (req, res) => {
   try {
     console.log('📋 Fetching pending workshops for Events Office...');
     
-    // Only show workshops that are pending, not needs_revision
     const workshops = await Workshop.find({ 
-      status: 'pending'  // Only pending, not needs_revision
+      status: 'pending'
     }).sort({ createdAt: -1 });
 
     console.log(`✅ Found ${workshops.length} pending workshops`);
@@ -359,7 +689,6 @@ const getPendingWorkshops = async (req, res) => {
   }
 };
 
-// Get workshops needing revision
 const getWorkshopsNeedingRevision = async (req, res) => {
   try {
     console.log('📋 Fetching workshops needing revision...');
@@ -380,7 +709,6 @@ const getWorkshopsNeedingRevision = async (req, res) => {
   }
 };
 
-// Approve workshop (Requirement 40) - LOCK IT
 const approveWorkshop = async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -395,14 +723,13 @@ const approveWorkshop = async (req, res) => {
       return res.status(400).json({ error: 'Workshop is not pending approval' });
     }
 
-    // APPROVE and LOCK the workshop
     workshop.status = 'approved';
     workshop.approvedBy = req.user._id.toString();
     workshop.isPublished = true;
     workshop.approvedAt = Date.now();
     workshop.rejectionReason = undefined;
-    workshop.revisionNotes = undefined; // Clear revision notes
-    workshop.lastEditedBy = 'events_office'; // Mark as locked by events office
+    workshop.revisionNotes = undefined;
+    workshop.lastEditedBy = 'events_office';
     
     await workshop.save();
     console.log('✅ Workshop accepted, published, and LOCKED:', workshop.name);
@@ -417,7 +744,6 @@ const approveWorkshop = async (req, res) => {
   }
 };
 
-// Reject workshop (Requirement 41)
 const rejectWorkshop = async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -453,7 +779,6 @@ const rejectWorkshop = async (req, res) => {
   }
 };
 
-// Request workshop edits (Requirement 42) - Send back to professor
 const requestWorkshopEdits = async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -469,7 +794,6 @@ const requestWorkshopEdits = async (req, res) => {
       return res.status(400).json({ error: 'Revision notes are required' });
     }
 
-    // Set to needs_revision - professor can now edit
     workshop.status = 'needs_revision';
     workshop.revisionNotes = revisionNotes.trim();
     workshop.approvedBy = req.user._id.toString();
@@ -491,9 +815,8 @@ const requestWorkshopEdits = async (req, res) => {
   }
 };
 
-// ========== CONFERENCE FUNCTIONS (Requirements 45-46) ========== //
+// ========== CONFERENCE FUNCTIONS ========== //
 
-// Create conference (Requirement 45)
 const createConference = async (req, res) => {
   try {
     console.log('📦 Creating conference with data:', req.body);
@@ -504,12 +827,10 @@ const createConference = async (req, res) => {
       location, capacity, registrationDeadline, allowedRoles
     } = req.body;
 
-    // Validate required fields
     if (!name || !startDate || !endDate || !description || !agenda || !requiredBudget || !fundingSource) {
       return res.status(400).json({ error: 'All required fields must be provided' });
     }
 
-    // Validate dates
     const start = new Date(startDate);
     const end = new Date(endDate);
     
@@ -528,7 +849,7 @@ const createConference = async (req, res) => {
       fundingSource,
       extraResources: extraResources?.trim() || '',
       location: location || 'GUC Cairo',
-      createdBy: req.user._id.toString(), // Use string format
+      createdBy: req.user._id.toString(),
       capacity: capacity ? parseInt(capacity) : undefined,
       registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : undefined,
       status: 'published',
@@ -541,7 +862,7 @@ const createConference = async (req, res) => {
 
     res.status(201).json({
       message: 'Conference created successfully',
-      conference: conference // Return directly without populate
+      conference: conference
     });
   } catch (error) {
     console.error('❌ Error creating conference:', error);
@@ -549,7 +870,6 @@ const createConference = async (req, res) => {
   }
 };
 
-// Edit conference (Requirement 46)
 const editConference = async (req, res) => {
   try {
     const conferenceId = req.params.id;
@@ -565,7 +885,6 @@ const editConference = async (req, res) => {
       return res.status(404).json({ error: 'Conference not found' });
     }
 
-    // Update fields if provided
     if (name) conference.name = name.trim();
     if (startDate) conference.startDate = new Date(startDate);
     if (endDate) conference.endDate = new Date(endDate);
@@ -589,7 +908,6 @@ const editConference = async (req, res) => {
   }
 };
 
-// Get all conferences
 const getConferences = async (req, res) => {
   try {
     const { status } = req.query;
@@ -613,9 +931,8 @@ const getConferences = async (req, res) => {
   }
 };
 
-// ========== EVENT DELETION FUNCTIONS (Requirement 48) ========== //
+// ========== EVENT DELETION FUNCTIONS ========== //
 
-// Helper function to check registration counts
 const getRegistrationCount = async (eventType, eventId) => {    
   try {
     let event;
@@ -623,24 +940,16 @@ const getRegistrationCount = async (eventType, eventId) => {
     switch (eventType) {
       case 'bazaar':
         event = await Bazaar.findById(eventId);
-        // Bazaar uses 'attendees' array field
         return event && event.attendees ? event.attendees.length : 0;
-        
       case 'trip':
         event = await Trip.findById(eventId);
-        // Trip uses 'participants' array field  
         return event && event.participants ? event.participants.length : 0;
-        
       case 'workshop':
         event = await Workshop.findById(eventId);
-        // Workshop uses 'registeredUsers' array field
         return event && event.registeredUsers ? event.registeredUsers.length : 0;
-        
       case 'conference':
         event = await Conference.findById(eventId);
-        // Conference uses 'attendees' array field
         return event && event.attendees ? event.attendees.length : 0;
-        
       default:
         return 0;
     }
@@ -650,16 +959,13 @@ const getRegistrationCount = async (eventType, eventId) => {
   }
 };
 
-// Helper to check if event can be deleted (additional business logic)
 const canEventBeDeleted = (event) => {
   if (!event) return { canDelete: false, reason: 'Event not found' };
   
-  // Check if event is already deleted
   if (event.deleted) {
     return { canDelete: false, reason: 'Event is already deleted' };
   }
   
-  // Check if event has already started (optional business rule)
   if (new Date(event.startDate) <= new Date()) {
     return { canDelete: false, reason: 'Event has already started' };
   }
@@ -667,7 +973,6 @@ const canEventBeDeleted = (event) => {
   return { canDelete: true, reason: '' };
 }
 
-// Delete Bazaar (Requirement 48)
 const deleteBazaar = async (req, res) => {
   try {
     const bazaarId = req.params.id;
@@ -678,13 +983,11 @@ const deleteBazaar = async (req, res) => {
       return res.status(404).json({ error: 'Bazaar not found' });
     }
 
-    // Check additional deletion conditions
     const deletionCheck = canEventBeDeleted(bazaar);
     if (!deletionCheck.canDelete) {
       return res.status(400).json({ error: deletionCheck.reason });
     }
 
-    // Check if anyone registered for this bazaar - USING CORRECT 'attendees' FIELD
     const registrationCount = await getRegistrationCount('bazaar', bazaarId);
     if (registrationCount > 0) {
       return res.status(400).json({ 
@@ -694,7 +997,6 @@ const deleteBazaar = async (req, res) => {
       });
     }
 
-    // Soft delete
     bazaar.deleted = true;
     bazaar.deletedAt = new Date();
     bazaar.deletedBy = req.user._id.toString();
@@ -722,7 +1024,6 @@ const deleteBazaar = async (req, res) => {
   }
 };
 
-// Delete Trip (Requirement 48)
 const deleteTrip = async (req, res) => {
   try {
     const tripId = req.params.id;
@@ -733,13 +1034,11 @@ const deleteTrip = async (req, res) => {
       return res.status(404).json({ error: 'Trip not found' });
     }
 
-    // Check additional deletion conditions
     const deletionCheck = canEventBeDeleted(trip);
     if (!deletionCheck.canDelete) {
       return res.status(400).json({ error: deletionCheck.reason });
     }
 
-    // Check if anyone registered for this trip - USING CORRECT 'participants' FIELD
     const registrationCount = await getRegistrationCount('trip', tripId);
     if (registrationCount > 0) {
       return res.status(400).json({ 
@@ -749,7 +1048,6 @@ const deleteTrip = async (req, res) => {
       });
     }
 
-    // Soft delete
     trip.deleted = true;
     trip.deletedAt = new Date();
     trip.deletedBy = req.user._id.toString();
@@ -777,7 +1075,6 @@ const deleteTrip = async (req, res) => {
   }
 };
 
-// Delete Conference (Requirement 48)
 const deleteConference = async (req, res) => {
   try {
     const conferenceId = req.params.id;
@@ -788,13 +1085,11 @@ const deleteConference = async (req, res) => {
       return res.status(404).json({ error: 'Conference not found' });
     }
 
-    // Check additional deletion conditions
     const deletionCheck = canEventBeDeleted(conference);
     if (!deletionCheck.canDelete) {
       return res.status(400).json({ error: deletionCheck.reason });
     }
 
-    // Check if anyone registered for this conference - USING CORRECT 'attendees' FIELD
     const registrationCount = await getRegistrationCount('conference', conferenceId);
     if (registrationCount > 0) {
       return res.status(400).json({ 
@@ -804,7 +1099,6 @@ const deleteConference = async (req, res) => {
       });
     }
 
-    // Soft delete
     conference.deleted = true;
     conference.deletedAt = new Date();
     conference.deletedBy = req.user._id.toString();
@@ -832,7 +1126,6 @@ const deleteConference = async (req, res) => {
   }
 };
 
-// Delete Workshop (Optional - if Events Office should be able to delete workshops)
 const deleteWorkshop = async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -843,13 +1136,11 @@ const deleteWorkshop = async (req, res) => {
       return res.status(404).json({ error: 'Workshop not found' });
     }
 
-    // Check additional deletion conditions
     const deletionCheck = canEventBeDeleted(workshop);
     if (!deletionCheck.canDelete) {
       return res.status(400).json({ error: deletionCheck.reason });
     }
 
-    // Check if anyone registered for this workshop - USING CORRECT 'registeredUsers' FIELD
     const registrationCount = await getRegistrationCount('workshop', workshopId);
     if (registrationCount > 0) {
       return res.status(400).json({ 
@@ -860,19 +1151,17 @@ const deleteWorkshop = async (req, res) => {
     }
 
     if (workshop.status === 'approved' || workshop.isPublished) {
-            return res.status(400).json({ 
-                error: 'Cannot delete workshop that has been approved and published'
-            });
-        }
-        
-        // NEW: Optional - Check if workshop has started
-        if (new Date(workshop.startDate) <= new Date()) {
-            return res.status(400).json({ 
-                error: 'Cannot delete workshop that has already started'
-            });
-        }
+      return res.status(400).json({ 
+        error: 'Cannot delete workshop that has been approved and published'
+      });
+    }
+    
+    if (new Date(workshop.startDate) <= new Date()) {
+      return res.status(400).json({ 
+        error: 'Cannot delete workshop that has already started'
+      });
+    }
 
-    // Soft delete
     workshop.deleted = true;
     workshop.deletedAt = new Date();
     workshop.deletedBy = req.user._id.toString();
@@ -900,20 +1189,17 @@ const deleteWorkshop = async (req, res) => {
   }
 };
 
-// ========== VENDOR APPLICATION FUNCTIONS (Requirement 75) ========== //
+// ========== VENDOR APPLICATION FUNCTIONS ========== //
 
-// Get all vendor participation requests for bazaars and booths (Requirement 75)
 const getVendorParticipationRequests = async (req, res) => {
   try {
     console.log('📋 Events Office fetching all vendor participation requests...');
 
-    // Get all bazaar applications with populated data
     const bazaarApplications = await BazaarApplication.find()
       .populate('bazaarId', 'name startDate endDate location description')
       .populate('vendorId', 'companyName email status')
       .sort({ createdAt: -1 });
 
-    // Get all booth applications with populated data
     const boothApplications = await BoothApplication.find()
       .populate('vendorId', 'companyName email status')
       .sort({ createdAt: -1 });
@@ -942,8 +1228,6 @@ const getVendorParticipationRequests = async (req, res) => {
     });
   }
 };
-
-// ========== VENDOR APPLICATION APPROVAL FUNCTIONS (Requirement 77) ========== //
 
 const approveBazaarApplication = async (req, res) => {
   try {
@@ -1027,11 +1311,8 @@ const rejectBoothApplication = async (req, res) => {
   }
 };
 
-// ========== GYM SESSION FUNCTIONS (Requirement 84) ========== //
+// ========== GYM SESSION FUNCTIONS ========== //
 
-const GymSession = require('../models/GymSession');
-
-// Create gym session (Requirement 84)
 const createGymSession = async (req, res) => {
   try {
     console.log('📦 Creating gym session with data:', req.body);
@@ -1049,14 +1330,12 @@ const createGymSession = async (req, res) => {
       description
     } = req.body;
 
-    // Validate required fields
     if (!name || !type || !date || !startTime || !endTime || !duration || !maxParticipants) {
       return res.status(400).json({ 
         error: 'All fields are required: name, type, date, startTime, endTime, duration, maxParticipants' 
       });
     }
 
-    // Validate session type
     const validTypes = ['yoga', 'pilates', 'aerobics', 'zumba', 'cross_circuit', 'kick_boxing'];
     if (!validTypes.includes(type)) {
       return res.status(400).json({ 
@@ -1064,7 +1343,6 @@ const createGymSession = async (req, res) => {
       });
     }
 
-    // Validate dates and times
     const sessionDate = new Date(date);
     if (sessionDate < new Date()) {
       return res.status(400).json({ error: 'Session date cannot be in the past' });
@@ -1082,7 +1360,6 @@ const createGymSession = async (req, res) => {
       return res.status(400).json({ error: 'Maximum participants must be at least 1' });
     }
 
-    // Check for time conflicts
     const conflictingSession = await GymSession.findOne({
       date: sessionDate,
       $or: [
@@ -1101,7 +1378,6 @@ const createGymSession = async (req, res) => {
       });
     }
 
-    // Create the gym session
     const gymSession = new GymSession({
       name: name.trim(),
       type,
@@ -1135,9 +1411,8 @@ const createGymSession = async (req, res) => {
   }
 };
 
-// ========== ARCHIVE FUNCTIONS (New Feature) ========== //
+// ========== ARCHIVE FUNCTIONS ========== //
 
-// Archive Bazaar (Requirement: Archive events that have already passed)
 const archiveBazaar = async (req, res) => {
   try {
     const bazaarId = req.params.id;
@@ -1148,17 +1423,14 @@ const archiveBazaar = async (req, res) => {
       return res.status(404).json({ error: 'Bazaar not found' });
     }
 
-    // Check if bazaar has already passed (endDate < current date)
     if (new Date(bazaar.endDate) >= new Date()) {
       return res.status(400).json({ error: 'Cannot archive bazaar that has not ended yet' });
     }
 
-    // Check if already archived
     if (bazaar.status === 'archived') {
       return res.status(400).json({ error: 'Bazaar is already archived' });
     }
 
-    // Archive the bazaar
     bazaar.status = 'archived';
     bazaar.archivedAt = new Date();
     bazaar.archivedBy = req.user._id.toString();
@@ -1177,7 +1449,6 @@ const archiveBazaar = async (req, res) => {
   }
 };
 
-// Archive Trip
 const archiveTrip = async (req, res) => {
   try {
     const tripId = req.params.id;
@@ -1188,17 +1459,14 @@ const archiveTrip = async (req, res) => {
       return res.status(404).json({ error: 'Trip not found' });
     }
 
-    // Check if trip has already passed (endDate < current date)
     if (new Date(trip.endDate) >= new Date()) {
       return res.status(400).json({ error: 'Cannot archive trip that has not ended yet' });
     }
 
-    // Check if already archived
     if (trip.status === 'archived') {
       return res.status(400).json({ error: 'Trip is already archived' });
     }
 
-    // Archive the trip
     trip.status = 'archived';
     trip.archivedAt = new Date();
     trip.archivedBy = req.user._id.toString();
@@ -1217,7 +1485,6 @@ const archiveTrip = async (req, res) => {
   }
 };
 
-// Archive Workshop
 const archiveWorkshop = async (req, res) => {
   try {
     const workshopId = req.params.id;
@@ -1228,17 +1495,14 @@ const archiveWorkshop = async (req, res) => {
       return res.status(404).json({ error: 'Workshop not found' });
     }
 
-    // Check if workshop has already passed (endDate < current date)
     if (new Date(workshop.endDate) >= new Date()) {
       return res.status(400).json({ error: 'Cannot archive workshop that has not ended yet' });
     }
 
-    // Check if already archived
     if (workshop.status === 'archived') {
       return res.status(400).json({ error: 'Workshop is already archived' });
     }
 
-    // Archive the workshop
     workshop.status = 'archived';
     workshop.archivedAt = new Date();
     workshop.archivedBy = req.user._id.toString();
@@ -1257,7 +1521,6 @@ const archiveWorkshop = async (req, res) => {
   }
 };
 
-// Archive Conference
 const archiveConference = async (req, res) => {
   try {
     const conferenceId = req.params.id;
@@ -1268,17 +1531,14 @@ const archiveConference = async (req, res) => {
       return res.status(404).json({ error: 'Conference not found' });
     }
 
-    // Check if conference has already passed (endDate < current date)
     if (new Date(conference.endDate) >= new Date()) {
       return res.status(400).json({ error: 'Cannot archive conference that has not ended yet' });
     }
 
-    // Check if already archived
     if (conference.status === 'archived') {
       return res.status(400).json({ error: 'Conference is already archived' });
     }
 
-    // Archive the conference
     conference.status = 'archived';
     conference.archivedAt = new Date();
     conference.archivedBy = req.user._id.toString();
@@ -1297,7 +1557,6 @@ const archiveConference = async (req, res) => {
   }
 };
 
-// Archive Gym Session
 const archiveGymSession = async (req, res) => {
   try {
     const sessionId = req.params.id;
@@ -1308,17 +1567,14 @@ const archiveGymSession = async (req, res) => {
       return res.status(404).json({ error: 'Gym session not found' });
     }
 
-    // Check if gym session has already passed (date < current date)
     if (new Date(gymSession.date) >= new Date()) {
       return res.status(400).json({ error: 'Cannot archive gym session that has not ended yet' });
     }
 
-    // Check if already archived
     if (gymSession.status === 'archived') {
       return res.status(400).json({ error: 'Gym session is already archived' });
     }
 
-    // Archive the gym session
     gymSession.status = 'archived';
     gymSession.archivedAt = new Date();
     gymSession.archivedBy = req.user._id.toString();
@@ -1340,6 +1596,7 @@ const archiveGymSession = async (req, res) => {
 // ========== EXPORTS ========== //
 
 module.exports = {
+  getAllEventsWithFilters: exports.getAllEventsWithFilters,
   verifyEventOffice,
   verifyEventOfficeSimple,
 

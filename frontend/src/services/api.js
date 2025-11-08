@@ -57,6 +57,55 @@ signup: async (userData) => {
 // Event-related API functions WITH session-id
 export const eventAPI = {
   // Bazaar operations
+  // Unified event filtering with advanced options
+// Unified event filtering with advanced options
+filterEvents: async (filters = {}) => {
+  console.log('🔄 Filtering events with:', filters);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    // Build query parameters
+    const params = new URLSearchParams();
+    
+    if (filters.search) params.append('search', filters.search);
+    if (filters.type && filters.type !== 'all') params.append('type', filters.type);
+    if (filters.location) params.append('location', filters.location);
+    if (filters.professor) params.append('professor', filters.professor);
+    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.append('dateTo', filters.dateTo);
+    if (filters.sortBy) params.append('sortBy', filters.sortBy);
+    if (filters.sortOrder) params.append('sortOrder', filters.sortOrder);
+
+    const url = `${API_BASE}/events/filter?${params.toString()}`;
+    console.log('📡 Making request to:', url);
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Filter request failed:', errorText);
+      throw new Error(`Failed to filter events: ${response.status}`);
+    }
+
+    const result = await response.json();
+    console.log('✅ Filter response received:', { 
+      success: result.success, 
+      eventCount: result.events?.length,
+      total: result.total 
+    });
+    return result;
+  } catch (error) {
+    console.error('❌ Network error filtering events:', error);
+    throw error;
+  }
+},
   createBazaar: async (bazaarData) => {
     console.log('🔄 Creating bazaar:', bazaarData);
     

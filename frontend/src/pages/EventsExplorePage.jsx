@@ -1,27 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom"; // ← ADD THIS LINE
-
+import { useNavigate } from "react-router-dom";
 
 /** ================== CONFIG ================== **/
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 const UPCOMING_URL  = `${API_ROOT}/api/secure/events/upcoming`;
+const FILTER_URL    = `${API_ROOT}/api/secure/events/filter`;
 const MY_REGS_MINE  = `${API_ROOT}/api/secure/registrations/mine`;
 const REG_URL       = `${API_ROOT}/api/secure/registrations`;
 
 /** ================== HELPERS ================== **/
-// ========= tiny helpers =========
-const sessionId =
-  localStorage.getItem("sessionId") ||
-  (JSON.parse(localStorage.getItem("userData") || "{}")?.sessionId ?? "");
+const sessionId = localStorage.getItem("sessionId") || (JSON.parse(localStorage.getItem("userData") || "{}")?.sessionId ?? "");
 
-const authHeaders = sessionId
-  ? {
-      "Content-Type": "application/json",
-      Authorization: `Session ${sessionId}`,
-      "x-session-id": sessionId,
-      "session-id": sessionId, // legacy compatible
-    }
-  : { "Content-Type": "application/json" };
+const authHeaders = sessionId ? {
+  "Content-Type": "application/json",
+  Authorization: `Session ${sessionId}`,
+  "x-session-id": sessionId,
+  "session-id": sessionId,
+} : { "Content-Type": "application/json" };
 
 const makeUrl = (base, params) => {
   const p = new URLSearchParams();
@@ -35,17 +30,8 @@ const makeUrl = (base, params) => {
 const fmt = (s) => (s ? new Date(s).toLocaleString() : "-");
 
 function getEventDates(ev) {
-  // support different shapes: raw events & registration rows
-  const start =
-    ev.startDate ||
-    ev.eventStartDate ||
-    ev?.event?.startDate ||
-    ev?.event?.eventStartDate;
-  const end =
-    ev.endDate ||
-    ev.eventEndDate ||
-    ev?.event?.endDate ||
-    ev?.event?.eventEndDate;
+  const start = ev.startDate || ev.eventStartDate || ev?.event?.startDate || ev?.event?.eventStartDate;
+  const end = ev.endDate || ev.eventEndDate || ev?.event?.endDate || ev?.event?.eventEndDate;
   return { start, end };
 }
 
@@ -58,7 +44,6 @@ function isPastEvent(ev) {
   return pivot ? pivot < now : false;
 }
 
-// robust JSON handler (supports non-JSON + 204)
 async function handleResponse(res) {
   if (res.status === 204) return null;
   const ct = res.headers.get("content-type") || "";
@@ -70,28 +55,27 @@ async function handleResponse(res) {
   return isJson ? res.json() : res.text();
 }
 
-/** ================== API (SECURE) ================== **/
+/** ================== API ================== **/
 async function postRegistration({ kind, eventId, fullName, email, schoolId, eventName }) {
-  // IMPORTANT: cookie-based auth
   const res = await fetch(REG_URL, {
-       method: "POST",
-       headers: { ...authHeaders, "Content-Type": "application/json" },
-       credentials: "include",
-       body: JSON.stringify({ kind, eventId, fullName, email, schoolId, eventName }),
-     });
+    method: "POST",
+    headers: { ...authHeaders, "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ kind, eventId, fullName, email, schoolId, eventName }),
+  });
   return handleResponse(res);
 }
 
 async function deleteRegistration(id) {
   const res = await fetch(`${REG_URL}/${id}`, {
-       method: "DELETE",
-       headers: authHeaders,
-       credentials: "include",
-     });
-  return handleResponse(res); // could be null (204) or {ok:true}
+    method: "DELETE",
+    headers: authHeaders,
+    credentials: "include",
+  });
+  return handleResponse(res);
 }
 
-/** ================== UI BITS ================== **/
+/** ================== UI COMPONENTS ================== **/
 function Modal({ open, onClose, children }) {
   if (!open) return null;
   return (
@@ -114,7 +98,31 @@ function Modal({ open, onClose, children }) {
   );
 }
 
-const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine }) => {
+const RatingStars = ({ rating, onRate, interactive = false, size = 16 }) => {
+  return (
+    <div style={{ display: 'flex', gap: 2 }}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          onClick={() => interactive && onRate(star)}
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: interactive ? 'pointer' : 'default',
+            fontSize: `${size}px`,
+            color: star <= rating ? '#ffc107' : '#e4e5e9',
+            padding: 0
+          }}
+        >
+          ★
+        </button>
+      ))}
+    </div>
+  );
+};
+
+const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatings }) => {
   const k = (isMine ? ev.kind : (ev.kind || ev.type) || "").toLowerCase();
   const name = isMine ? (ev.eventName || "Untitled") : (ev.name || ev.eventName || "Untitled");
   const isWorkshopOrTrip = ["workshop", "trip"].includes(k);
@@ -131,22 +139,40 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine }) => {
 
   const { start, end } = getEventDates(ev);
 
-  const vendors =
-    ev.vendors ||
-    ev.eventVendors ||
-    ev?.event?.vendors ||
-    [];
+  const vendors = ev.vendors || ev.eventVendors || ev?.event?.vendors || [];
 
   return (
     <div style={{ border: "1px solid #eee", borderRadius: 12, overflow: "hidden", display: "flex", flexDirection: "column" }}>
       <div style={{
         height: 120,
         background: `linear-gradient(135deg, ${tone}, #fff)`,
-        display: "flex", alignItems: "flex-end", padding: 12
+        display: "flex", alignItems: "flex-end", padding: 12,
+        position: 'relative'
       }}>
         <div style={{ background: "#111", color: "#fff", padding: "2px 10px", borderRadius: 999, fontSize: 12 }}>
           {(k || "event").toUpperCase()}
         </div>
+        
+        {/* Rating Badge */}
+        {ev.averageRating > 0 && (
+          <div style={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            background: 'rgba(255,255,255,0.9)',
+            padding: '4px 8px',
+            borderRadius: 12,
+            fontSize: 12,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4
+          }}>
+            <RatingStars rating={ev.averageRating} size={12} />
+            <span style={{ color: '#666', fontWeight: 'bold' }}>
+              {ev.averageRating.toFixed(1)}
+            </span>
+          </div>
+        )}
       </div>
 
       <div style={{ padding: 12, display: "grid", gap: 6 }}>
@@ -207,21 +233,42 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine }) => {
           </div>
         )}
 
-        {Array.isArray(vendors) && (
+        {/* Ratings Summary */}
+        {!isMine && ev.totalRatings > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderTop: '1px solid #f0f0f0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <RatingStars rating={ev.averageRating} size={14} />
+              <span style={{ fontSize: 12, color: '#666' }}>
+                {ev.averageRating.toFixed(1)} ({ev.totalRatings} {ev.totalRatings === 1 ? 'rating' : 'ratings'})
+              </span>
+            </div>
+            <button
+              onClick={() => onViewRatings?.(ev)}
+              style={{
+                padding: "4px 8px",
+                borderRadius: 6,
+                border: "1px solid #ddd",
+                background: "transparent",
+                fontSize: 12,
+                cursor: "pointer"
+              }}
+            >
+              View Reviews
+            </button>
+          </div>
+        )}
+
+        {Array.isArray(vendors) && vendors.length > 0 && (
           <div>
             <b>Vendors:</b>
-            {vendors.length === 0 ? (
-              <span style={{ marginLeft: 6, color: "#666" }}>No vendors listed</span>
-            ) : (
-              <ul style={{ marginTop: 6, paddingLeft: 18 }}>
-                {vendors.map((v, i) => (
-                  <li key={i} style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span>{v?.name || v}</span>
-                    {typeof v === "object" && (v.approved ? "✅" : "🕓")}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul style={{ marginTop: 6, paddingLeft: 18 }}>
+              {vendors.map((v, i) => (
+                <li key={i} style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>{v?.name || v}</span>
+                  {typeof v === "object" && (v.approved ? "✅" : "🕓")}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -272,31 +319,42 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine }) => {
   );
 };
 
-/** ================== PAGE ================== **/
+/** ================== MAIN PAGE COMPONENT ================== **/
 export default function EventsExplorePage() {
   const navigate = useNavigate();
+  
+  // Filter states
   const [q, setQ] = useState("");
-  const [type, setType] = useState("");              // '', bazaar, trip, conference, workshop
-  const [prof, setProf] = useState("");              // when type==='workshop'
+  const [type, setType] = useState("");
+  const [prof, setProf] = useState("");
+  const [location, setLocation] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [minRating, setMinRating] = useState("");
+  const [sortBy, setSortBy] = useState("startDate");
+  const [sortOrder, setSortOrder] = useState("asc");
+  
+  // Pagination
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(100);
+  const [limit, setLimit] = useState(12);
 
-  // 'all' = All Events, 'mine' = My Registered Events
+  // View mode
   const [mode, setMode] = useState("all");
-  const [regWhen, setRegWhen] = useState("all");     // 'all' | 'upcoming' | 'past'
+  const [regWhen, setRegWhen] = useState("all");
 
+  // Registration modal
   const [regOpen, setRegOpen] = useState(false);
   const [regErr, setRegErr] = useState("");
   const [regLoading, setRegLoading] = useState(false);
-  const [regEvent, setRegEvent] = useState(null);    // { kind, eventId, eventName }
+  const [regEvent, setRegEvent] = useState(null);
   const [form, setForm] = useState({ fullName: "", email: "", schoolId: "" });
 
-  // data/state
-  const [data, setData] = useState({ count: 0, page: 1, limit: 100, results: [] });
+  // Data states
+  const [data, setData] = useState({ count: 0, page: 1, limit: 12, results: [] });
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
-  // debounce + request seq
+  // Refs for debouncing
   const qRef = useRef(q);
   const reqSeq = useRef(0);
   useEffect(() => { qRef.current = q; }, [q]);
@@ -306,11 +364,89 @@ export default function EventsExplorePage() {
     [data, limit]
   );
 
+  // Enhanced load function with filtering
+  const load = useCallback(async ({ resetPage = false } = {}) => {
+    if (resetPage) setPage(1);
+
+    const mySeq = ++reqSeq.current;
+    setLoading(true);
+    setErr("");
+
+    try {
+      let url, params;
+      
+      if (mode === "mine") {
+        // My registrations
+        url = MY_REGS_MINE;
+      } else {
+        // All events with filters
+        params = {
+          search: q || undefined,
+          type: type || undefined,
+          professor: prof || undefined,
+          location: location || undefined,
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          minRating: minRating || undefined,
+          sortBy: sortBy || undefined,
+          sortOrder: sortOrder || undefined,
+          page: resetPage ? 1 : page,
+          limit: limit
+        };
+        url = makeUrl(FILTER_URL, params);
+      }
+
+      console.log('🔄 Loading events from:', url);
+      const res = await fetch(url, { headers: authHeaders, credentials: "include" });
+      
+      if (mySeq !== reqSeq.current) return;
+      if (res.status === 401) throw new Error("Unauthorized");
+
+      const payload = await handleResponse(res);
+      
+      // Normalize response
+      let normalized;
+      if (mode === "mine") {
+        normalized = {
+          count: payload.registrations?.length || 0,
+          page: 1,
+          limit: limit,
+          results: payload.registrations || []
+        };
+      } else {
+        normalized = {
+          count: payload.total || 0,
+          page: payload.page || 1,
+          limit: payload.limit || limit,
+          results: payload.events || payload.results || []
+        };
+      }
+
+      setData(normalized);
+      
+    } catch (e) {
+      if (mySeq !== reqSeq.current) return;
+      setErr(e?.message || "Failed to load events");
+      setData({ count: 0, page: 1, limit, results: [] });
+    } finally {
+      if (mySeq === reqSeq.current) setLoading(false);
+    }
+  }, [page, limit, type, mode, q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder]);
+
+  // Initial load and reactive loads
+  useEffect(() => { load(); }, [load]);
+  
+  // Debounced filter changes
+  useEffect(() => {
+    const id = setTimeout(() => load({ resetPage: true }), 500);
+    return () => clearTimeout(id);
+  }, [q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder, mode]);
+
+  // Registration handlers (same as before)
   const openRegisterFor = (ev) => {
     const k = (ev?.kind || ev?.type || "").toLowerCase();
     if (!["workshop", "trip"].includes(k)) return;
 
-    // IMPORTANT: always use ObjectId string for eventId
     const eventId = ev._id || ev.id;
     if (!eventId) {
       alert("Event id missing.");
@@ -324,11 +460,11 @@ export default function EventsExplorePage() {
     });
 
     const ud = JSON.parse(localStorage.getItem("userData") || "{}");
-    setForm((f) => ({
-      fullName: f.fullName || `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
-      email: f.email || ud.email || "",
-      schoolId: f.schoolId || ud.studentId || ud.staffId || "",
-    }));
+    setForm({
+      fullName: `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
+      email: ud.email || "",
+      schoolId: ud.studentId || ud.staffId || "",
+    });
 
     setRegErr("");
     setRegOpen(true);
@@ -343,18 +479,17 @@ export default function EventsExplorePage() {
     try {
       const res = await postRegistration({
         kind: regEvent.kind,
-        eventId: regEvent.eventId, // ObjectId on backend
+        eventId: regEvent.eventId,
         fullName: form.fullName.trim(),
         email: form.email.trim(),
         schoolId: form.schoolId.trim(),
         eventName: regEvent.eventName,
       });
-      // When backend returns {message:"Already registered"}, still success UX
+      
       const msg = res?.message || "Registered successfully!";
       alert(msg);
 
       setRegOpen(false);
-      // Flip to "My Registered" and show upcoming for nice UX
       setMode("mine");
       setRegWhen("upcoming");
       load({ resetPage: true });
@@ -378,116 +513,29 @@ export default function EventsExplorePage() {
     }
   };
 
-  // Normalize server payloads
-  const normalize = (payload, { fallbackLimit = 100 } = {}) => {
-    if (payload && typeof payload === "object" && Array.isArray(payload.results)) {
-      const { count = payload.results.length, page = 1, limit = fallbackLimit } = payload;
-      return { count, page, limit, results: payload.results };
-    }
-    if (payload && typeof payload === "object" && Array.isArray(payload.events)) {
-      return { count: payload.events.length, page: 1, limit: fallbackLimit, results: payload.events };
-    }
-    if (payload && typeof payload === "object" && Array.isArray(payload.registrations)) {
-      return { count: payload.registrations.length, page: 1, limit: fallbackLimit, results: payload.registrations };
-    }
-    if (Array.isArray(payload)) {
-      return { count: payload.length, page: 1, limit: fallbackLimit, results: payload };
-    }
-    return { count: 0, page: 1, limit: fallbackLimit, results: [] };
+  const handleViewRatings = (event) => {
+    // This will be implemented in Commit 3
+    alert(`View ratings for: ${event.name}\n\nThis feature will be available in the next update!`);
   };
 
-  // Loader (separated for ALL vs MINE)
-  const load = useCallback(async ({ resetPage } = {}) => {
-    if (resetPage) setPage(1);
+  const clearFilters = () => {
+    setQ("");
+    setType("");
+    setProf("");
+    setLocation("");
+    setDateFrom("");
+    setDateTo("");
+    setMinRating("");
+    setSortBy("startDate");
+    setSortOrder("asc");
+    setPage(1);
+  };
 
-    const mySeq = ++reqSeq.current;
-    setLoading(true);
-    setErr("");
+  const hasActiveFilters = q || type || prof || location || dateFrom || dateTo || minRating || sortBy !== "startDate";
 
-    try {
-      let url, params;
-      if (mode === "mine") {
-        url = MY_REGS_MINE; // secure, scoped by backend to req.user
-      } else {
-        params = { type: type || undefined, page: resetPage ? 1 : page, limit };
-        url = makeUrl(UPCOMING_URL, params);
-      }
-
-      const res = await fetch(url, { headers: authHeaders, credentials: "include" });
-      if (mySeq !== reqSeq.current) return;
-
-      if (res.status === 401) {
-        throw new Error("Unauthorized");
-      }
-      
-
-      const payload = await handleResponse(res);
-      const normalized = normalize(payload, { fallbackLimit: limit });
-
-      // IMPORTANT: when switching modes, do not retain old results
-      setData({
-        count: normalized.count,
-        page: mode === "mine" ? 1 : (normalized.page || page),
-        limit,
-        results: normalized.results,
-      });
-    } catch (e) {
-      if (mySeq !== reqSeq.current) return;
-      setErr(e?.message || "Failed to load");
-      setData({ count: 0, page: 1, limit, results: [] });
-    } finally {
-      if (mySeq === reqSeq.current) setLoading(false);
-    }
-  }, [page, limit, type, mode]);
-
-  // initial & reactive loads
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { load(); }, [page, limit, type, mode, load]);
-  useEffect(() => {
-    const id = setTimeout(() => load({ resetPage: true }), 300);
-    return () => clearTimeout(id);
-  }, [q, prof, mode, load]);
-
-  // client-side filters for view only
-  const filteredResults = useMemo(() => {
-    const rows = Array.isArray(data?.results) ? data.results : [];
-    const safe = (v) => (v ?? "").toString().toLowerCase().trim();
-
-    const term = safe(q);
-    const wantType = safe(type);
-    const wantProf = wantType === "workshop" ? safe(prof) : "";
-
-    return rows.filter(item => {
-      const isMine = mode === "mine";
-
-      const name   = safe(isMine ? item?.eventName : item?.name);
-      const evType = safe(isMine ? item?.kind      : (item?.type ?? item?.kind));
-      const professorStr = isMine
-        ? ""
-        : (Array.isArray(item?.professors) ? item.professors.map(safe).join(" | ") : safe(item?.professor));
-
-      if (wantType && evType !== wantType) return false;
-      if (!isMine && wantProf && !professorStr.includes(wantProf)) return false;
-
-      if (term) {
-        const ok = name.includes(term) || evType.includes(term) || (!isMine && professorStr.includes(term));
-        if (!ok) return false;
-      }
-
-      if (isMine) {
-        const past = isPastEvent(item);
-        if (regWhen === "past" && !past) return false;
-        if (regWhen === "upcoming" && past) return false;
-      }
-
-      return true;
-    });
-  }, [data?.results, q, type, prof, mode, regWhen]);
-
-  /** ================== RENDER ================== **/
   return (
-    <div style={{ maxWidth: 1100, margin: "0 auto", padding: 16, display: "grid", gap: 16 }}>
-      {/* === BACK BUTTON === */}
+    <div style={{ maxWidth: 1200, margin: "0 auto", padding: 16, display: "grid", gap: 16 }}>
+      {/* Back Button */}
       <div style={{ marginBottom: 16 }}>
         <button
           onClick={() => navigate(-1)}
@@ -504,10 +552,11 @@ export default function EventsExplorePage() {
           ← Back to Dashboard
         </button>
       </div>
-      {/* === END BACK BUTTON === */}
-      <div style={{ display: "grid", gap: 8 }}>
-        <h1 style={{ margin: 0 }}>Events</h1>
 
+      {/* Header and Mode Toggle */}
+      <div style={{ display: "grid", gap: 8 }}>
+        <h1 style={{ margin: 0 }}>Events Explorer</h1>
+        
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button
             onClick={() => { setMode("all"); setPage(1); }}
@@ -542,88 +591,333 @@ export default function EventsExplorePage() {
             </div>
           )}
         </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1.5fr 0.8fr 0.8fr 0.4fr", gap: 8 }}>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search events or professors…"
-            style={{ padding: 10, borderRadius: 10, border: "1px solid #ddd" }}
-          />
-
-          <select
-            value={type}
-            onChange={(e) => { setType(e.target.value); if (e.target.value !== "workshop") setProf(""); }}
-            style={{ padding: 10, borderRadius: 10, border: "1px solid #ddd" }}
-          >
-            <option value="">All types</option>
-            <option value="bazaar">Bazaar</option>
-            <option value="trip">Trip</option>
-            <option value="conference">Conference</option>
-            <option value="workshop">Workshop</option>
-          </select>
-
-          <input
-            type="text"
-            value={type === "workshop" ? prof : ""}
-            onChange={(e) => setProf(e.target.value)}
-            placeholder="Professor (workshops)"
-            disabled={type !== "workshop"}
-            style={{ padding: 10, borderRadius: 10, border: "1px solid #ddd", opacity: type === "workshop" ? 1 : 0.5 }}
-          />
-
-          <select
-            value={limit}
-            onChange={(e) => { setLimit(parseInt(e.target.value, 10)); setPage(1); }}
-            style={{ padding: 10, borderRadius: 10, border: "1px solid #ddd" }}
-          >
-            {[10, 20, 24, 30, 50].map((n) => <option key={n} value={n}>{n}/page</option>)}
-          </select>
-        </div>
-        <div style={{ height: 2, background: "#eee", marginTop: 6 }} />
       </div>
 
-      {err && <div style={{ color: "#b00020" }}>{err}</div>}
-      {loading && <div style={{ color: "#666" }}>Loading…</div>}
+      {/* Enhanced Filters - Only show for "All Events" mode */}
+      {mode === "all" && (
+        <div style={{ 
+          border: "1px solid #eee", 
+          borderRadius: 12, 
+          padding: 16, 
+          background: "#fafafa" 
+        }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+            {/* Search */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Search</label>
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Name, description, location..."
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              />
+            </div>
 
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
-        {filteredResults.length > 0 ? (
-          filteredResults.map((ev) => (
-            <EventCard
-              key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()).toString()}`}
-              ev={ev}
-              onRegisterClick={openRegisterFor}
-              onUnregisterClick={handleUnregister}
-              isMine={mode === "mine"}
-            />
-          ))
-        ) : (!loading && !err) ? (
-          <div style={{ color: "#666" }}>No events found.</div>
-        ) : null}
+            {/* Event Type */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Event Type</label>
+              <select
+                value={type}
+                onChange={(e) => { setType(e.target.value); if (e.target.value !== "workshop") setProf(""); }}
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              >
+                <option value="">All types</option>
+                <option value="bazaar">Bazaar</option>
+                <option value="trip">Trip</option>
+                <option value="conference">Conference</option>
+                <option value="workshop">Workshop</option>
+                <option value="gymSession">Gym Session</option>
+              </select>
+            </div>
+
+            {/* Professor (only for workshops) */}
+            {/* Professor (available for all event types) */}
+<div>
+  <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>
+    Professor
+  </label>
+  <input
+    type="text"
+    value={prof}
+    onChange={(e) => setProf(e.target.value)}
+    placeholder="Professor name..."
+    style={{ 
+      width: "100%", 
+      padding: 10, 
+      borderRadius: 8, 
+      border: "1px solid #ddd"
+    }}
+  />
+</div>
+
+            {/* Location */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Location</label>
+              <input
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Filter by location..."
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              />
+            </div>
+
+            {/* Date From */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>From Date</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              />
+            </div>
+
+            {/* Date To */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>To Date</label>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              />
+            </div>
+
+            {/* Minimum Rating */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Min Rating</label>
+              <select
+                value={minRating}
+                onChange={(e) => setMinRating(e.target.value)}
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              >
+                <option value="">Any Rating</option>
+                <option value="4">4+ Stars</option>
+                <option value="3">3+ Stars</option>
+                <option value="2">2+ Stars</option>
+                <option value="1">1+ Star</option>
+              </select>
+            </div>
+
+            {/* Sort By */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Sort By</label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              >
+                <option value="startDate">Event Date</option>
+                <option value="name">Name</option>
+                <option value="averageRating">Rating</option>
+                <option value="createdAt">Date Created</option>
+              </select>
+            </div>
+
+            {/* Sort Order */}
+            <div>
+              <label style={{ display: "block", fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Order</label>
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
+                style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+              >
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Filter Actions */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
+            <div style={{ fontSize: 14, color: "#666" }}>
+              {hasActiveFilters && "Active filters applied • "}
+              Showing {data.results.length} of {data.count} events
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={clearFilters}
+                disabled={!hasActiveFilters}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  border: "1px solid #ddd",
+                  background: "#fff",
+                  cursor: hasActiveFilters ? "pointer" : "not-allowed",
+                  opacity: hasActiveFilters ? 1 : 0.5
+                }}
+              >
+                Clear Filters
+              </button>
+              <button
+                onClick={() => load({ resetPage: true })}
+                disabled={loading}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  border: "1px solid #ddd",
+                  background: "#111",
+                  color: "#fff",
+                  cursor: loading ? "not-allowed" : "pointer"
+                }}
+              >
+                {loading ? "Applying..." : "Apply Filters"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Results per page */}
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
+        <span style={{ fontSize: 14, color: "#666" }}>Results per page:</span>
+        <select
+          value={limit}
+          onChange={(e) => { setLimit(parseInt(e.target.value)); setPage(1); }}
+          style={{ padding: 8, borderRadius: 8, border: "1px solid #ddd" }}
+        >
+          {[12, 24, 36, 48].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 13, color: "#666" }}>
-          Total: {data?.count || 0} · Page {data?.page || page} of {totalPages}
+      {/* Error and Loading States */}
+      {err && (
+        <div style={{ 
+          color: "#b00020", 
+          padding: 12, 
+          borderRadius: 8, 
+          background: "#ffebee", 
+          border: "1px solid #b00020" 
+        }}>
+          {err}
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            disabled={(data?.page || page) <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            style={{ padding: "8px 12px", borderRadius: 8, background: ((data?.page || page) <= 1 || loading) ? "#aaa" : "#111", color: "#fff", border: "none" }}
-          >
-            Prev
-          </button>
-          <button
-            disabled={(data?.page || page) >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-            style={{ padding: "8px 12px", borderRadius: 8, background: ((data?.page || page) >= totalPages || loading) ? "#aaa" : "#111", color: "#fff", border: "none" }}
-          >
-            Next
-          </button>
+      )}
+      
+      {loading && (
+        <div style={{ 
+          textAlign: "center", 
+          padding: 40, 
+          color: "#666",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 12
+        }}>
+          <div style={{ 
+            width: 32, 
+            height: 32, 
+            border: "3px solid #f3f3f3", 
+            borderTop: "3px solid #111", 
+            borderRadius: "50%", 
+            animation: "spin 1s linear infinite" 
+          }}></div>
+          Loading events...
         </div>
-      </div>
+      )}
 
+      {/* Events Grid */}
+      {!loading && data.results.length > 0 ? (
+        <>
+          <div style={{ 
+            display: "grid", 
+            gap: 16, 
+            gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" 
+          }}>
+            {data.results.map((ev) => (
+              <EventCard
+                key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()).toString()}`}
+                ev={ev}
+                onRegisterClick={openRegisterFor}
+                onUnregisterClick={handleUnregister}
+                onViewRatings={handleViewRatings}
+                isMine={mode === "mine"}
+              />
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div style={{ 
+              display: "flex", 
+              alignItems: "center", 
+              justifyContent: "space-between",
+              padding: "16px 0",
+              borderTop: "1px solid #eee"
+            }}>
+              <div style={{ fontSize: 14, color: "#666" }}>
+                Page {data.page} of {totalPages} • Total: {data.count} events
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  disabled={data.page <= 1 || loading}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  style={{ 
+                    padding: "8px 16px", 
+                    borderRadius: 8, 
+                    background: (data.page <= 1 || loading) ? "#f5f5f5" : "#111", 
+                    color: (data.page <= 1 || loading) ? "#999" : "#fff", 
+                    border: "none",
+                    cursor: (data.page <= 1 || loading) ? "not-allowed" : "pointer"
+                  }}
+                >
+                  Previous
+                </button>
+                <button
+                  disabled={data.page >= totalPages || loading}
+                  onClick={() => setPage(p => p + 1)}
+                  style={{ 
+                    padding: "8px 16px", 
+                    borderRadius: 8, 
+                    background: (data.page >= totalPages || loading) ? "#f5f5f5" : "#111", 
+                    color: (data.page >= totalPages || loading) ? "#999" : "#fff", 
+                    border: "none",
+                    cursor: (data.page >= totalPages || loading) ? "not-allowed" : "pointer"
+                  }}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        !loading && (
+          <div style={{ 
+            textAlign: "center", 
+            padding: 60, 
+            color: "#666",
+            border: "2px dashed #ddd",
+            borderRadius: 12
+          }}>
+            <div style={{ fontSize: 48, marginBottom: 16 }}>🔍</div>
+            <h3 style={{ margin: "0 0 8px 0" }}>No events found</h3>
+            <p style={{ margin: 0, color: "#999" }}>
+              {mode === "mine" 
+                ? "You haven't registered for any events yet."
+                : "Try adjusting your search criteria or filters."
+              }
+            </p>
+            {mode === "all" && hasActiveFilters && (
+              <button
+                onClick={clearFilters}
+                style={{
+                  marginTop: 16,
+                  padding: "10px 20px",
+                  borderRadius: 8,
+                  border: "1px solid #ddd",
+                  background: "#111",
+                  color: "#fff",
+                  cursor: "pointer"
+                }}
+              >
+                Clear All Filters
+              </button>
+            )}
+          </div>
+        )
+      )}
+
+      {/* Registration Modal */}
       <Modal open={regOpen} onClose={() => setRegOpen(false)}>
         <h3 style={{ marginTop: 0 }}>Register for {regEvent?.eventName || regEvent?.eventId}</h3>
         <form onSubmit={submitRegistration} style={{ display: "grid", gap: 10 }}>
@@ -631,7 +925,7 @@ export default function EventsExplorePage() {
             <label>Full name</label>
             <input
               value={form.fullName}
-              onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+              onChange={(e) => setForm(f => ({ ...f, fullName: e.target.value }))}
               required
               style={{ padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
             />
@@ -641,7 +935,7 @@ export default function EventsExplorePage() {
             <input
               type="email"
               value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              onChange={(e) => setForm(f => ({ ...f, email: e.target.value }))}
               required
               style={{ padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
             />
@@ -650,7 +944,7 @@ export default function EventsExplorePage() {
             <label>Student/Staff ID</label>
             <input
               value={form.schoolId}
-              onChange={(e) => setForm((f) => ({ ...f, schoolId: e.target.value }))}
+              onChange={(e) => setForm(f => ({ ...f, schoolId: e.target.value }))}
               required
               style={{ padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
             />
@@ -677,6 +971,13 @@ export default function EventsExplorePage() {
           </div>
         </form>
       </Modal>
+
+      <style>{`
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+      `}</style>
     </div>
   );
 }
