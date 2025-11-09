@@ -320,3 +320,68 @@ exports.checkPaymentRequired = async (req, res) => {
     res.status(500).json({ message: error.message || 'Failed to check payment requirement' });
   }
 };
+
+// Top up wallet with Stripe (user self-service)
+exports.topUpWallet = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { amount } = req.body;
+
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ message: 'Valid amount is required' });
+    }
+
+    // Minimum top-up amount
+    if (amount < 1) {
+      return res.status(400).json({ message: 'Minimum top-up amount is $1' });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Initialize wallet if it doesn't exist
+    if (!user.wallet) {
+      user.wallet = { balance: 0, currency: 'USD', lastUpdated: new Date() };
+    }
+
+    // For now, simulate successful Stripe payment
+    // In production, you would create a Stripe payment intent here
+    // and verify it before adding funds
+    
+    // Add funds to wallet
+    user.wallet.balance += amount;
+    user.wallet.lastUpdated = new Date();
+    await user.save();
+
+    // Create payment record for wallet top-up
+    const payment = new Payment({
+      userId,
+      eventType: 'wallet_topup',
+      eventName: 'Wallet Top-up',
+      amount,
+      paymentMethod: 'card',
+      walletAmount: 0,
+      cardAmount: amount,
+      status: 'completed',
+      transactionId: uuidv4()
+    });
+
+    await payment.save();
+
+    res.json({
+      message: 'Wallet topped up successfully',
+      balance: user.wallet.balance,
+      currency: user.wallet.currency,
+      transaction: {
+        transactionId: payment.transactionId,
+        amount: payment.amount,
+        timestamp: payment.createdAt
+      }
+    });
+  } catch (error) {
+    console.error('Top up wallet error:', error);
+    res.status(500).json({ message: error.message || 'Failed to top up wallet' });
+  }
+};

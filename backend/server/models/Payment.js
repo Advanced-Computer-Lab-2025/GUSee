@@ -9,16 +9,16 @@ const paymentSchema = new mongoose.Schema({
   registrationId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Registration',
-    required: true
+    required: false
   },
   eventType: {
     type: String,
-    enum: ['workshop', 'trip', 'bazaar', 'conference', 'gymSession'],
+    enum: ['workshop', 'trip', 'bazaar', 'conference', 'gymSession', 'wallet_topup'],
     required: true
   },
   eventId: {
     type: mongoose.Schema.Types.ObjectId,
-    required: true
+    required: false
   },
   eventName: {
     type: String,

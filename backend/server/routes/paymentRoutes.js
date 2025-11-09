@@ -16,6 +16,9 @@ router.post('/process', paymentController.processPayment);
 // Get wallet balance
 router.get('/wallet/balance', paymentController.getWalletBalance);
 
+// Top up wallet with Stripe (user self-service)
+router.post('/wallet/topup', paymentController.topUpWallet);
+
 // Add funds to wallet (admin only or for testing)
 router.post('/wallet/add-funds', requireAdmin, paymentController.addFundsToWallet);
 

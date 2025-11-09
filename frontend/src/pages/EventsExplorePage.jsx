@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import PaymentModal from "../components/PaymentModal";
 
 /** ================== CONFIG ================== **/
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -798,6 +799,8 @@ export default function EventsExplorePage() {
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentEvent, setPaymentEvent] = useState(null);
   
   // States
   const [regErr, setRegErr] = useState("");
@@ -954,21 +957,58 @@ export default function EventsExplorePage() {
       return;
     }
 
-    setRegEvent({
-      kind: k,
-      eventId,
-      eventName: ev.name || ev.title || ev.eventName || "",
-    });
+    // Check if event has a price - if so, show payment modal
+    if (ev.price && ev.price > 0) {
+      setPaymentEvent({
+        kind: k,
+        eventId,
+        eventName: ev.name || ev.title || ev.eventName || "",
+        price: ev.price
+      });
+      setPaymentOpen(true);
+    } else {
+      // Free event - show regular registration modal
+      setRegEvent({
+        kind: k,
+        eventId,
+        eventName: ev.name || ev.title || ev.eventName || "",
+      });
 
-    const ud = JSON.parse(localStorage.getItem("userData") || "{}");
-    setForm({
-      fullName: `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
-      email: ud.email || "",
-      schoolId: ud.studentId || ud.staffId || "",
-    });
+      const ud = JSON.parse(localStorage.getItem("userData") || "{}");
+      setForm({
+        fullName: `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
+        email: ud.email || "",
+        schoolId: ud.studentId || ud.staffId || "",
+      });
 
-    setRegErr("");
-    setRegOpen(true);
+      setRegErr("");
+      setRegOpen(true);
+    }
+  };
+
+  // Payment success handler
+  const handlePaymentSuccess = async (paymentResult) => {
+    console.log('Payment successful:', paymentResult);
+    setPaymentOpen(false);
+    
+    // Now register the user for the event
+    try {
+      const ud = JSON.parse(localStorage.getItem("userData") || "{}");
+      await postRegistration({
+        kind: paymentEvent.kind,
+        eventId: paymentEvent.eventId,
+        fullName: `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
+        email: ud.email || "",
+        schoolId: ud.studentId || ud.staffId || "",
+        eventName: paymentEvent.eventName,
+      });
+      
+      alert('Payment successful! You are now registered for the event.');
+      setMode("mine");
+      load({ resetPage: true });
+    } catch (error) {
+      alert('Payment successful but registration failed: ' + error.message);
+    }
   };
 
   const submitRegistration = async (e) => {
@@ -1174,7 +1214,7 @@ if (!reg?._id) return alert("Missing registration id");
           {/* Back Button */}
           <div style={{ marginBottom: 24 }}>
             <button
-              onClick={() => navigate(-1)}
+              onClick={() => navigate('/')}
               style={{
                 padding: "10px 20px",
                 borderRadius: "12px",
@@ -1312,6 +1352,101 @@ if (!reg?._id) return alert("Missing registration id");
                 </select>
               </div>
             )}
+          </div>
+
+          {/* Quick Access Navigation */}
+          <div style={{ 
+            display: "flex", 
+            gap: 12, 
+            justifyContent: "center",
+            flexWrap: "wrap",
+            marginTop: 16,
+            paddingTop: 16,
+            borderTop: "1px solid #E5E7EB"
+          }}>
+            <button
+              onClick={() => navigate('/wallet')}
+              style={{
+                padding: "10px 20px",
+                borderRadius: 10,
+                border: "1px solid #E5E7EB",
+                background: "#fff",
+                color: "#374151",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: "pointer",
+                transition: "all 0.2s",
+                display: "flex",
+                alignItems: "center",
+                gap: 8
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.background = "#F9FAFB";
+                e.target.style.borderColor = "#D1D5DB";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.background = "#fff";
+                e.target.style.borderColor = "#E5E7EB";
+              }}
+            >
+              💰 My Wallet
+            </button>
+            
+            <button
+              onClick={() => navigate('/loyalty')}
+              style={{
+                padding: "10px 20px",
+                borderRadius: 10,
+                border: "1px solid #E5E7EB",
+                background: "#fff",
+                color: "#374151",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: "pointer",
+                transition: "all 0.2s",
+                display: "flex",
+                alignItems: "center",
+                gap: 8
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.background = "#F9FAFB";
+                e.target.style.borderColor = "#D1D5DB";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.background = "#fff";
+                e.target.style.borderColor = "#E5E7EB";
+              }}
+            >
+              🎁 GUC Loyalty Program
+            </button>
+            
+            <button
+              onClick={() => navigate('/polls')}
+              style={{
+                padding: "10px 20px",
+                borderRadius: 10,
+                border: "1px solid #E5E7EB",
+                background: "#fff",
+                color: "#374151",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: "pointer",
+                transition: "all 0.2s",
+                display: "flex",
+                alignItems: "center",
+                gap: 8
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.background = "#F9FAFB";
+                e.target.style.borderColor = "#D1D5DB";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.background = "#fff";
+                e.target.style.borderColor = "#E5E7EB";
+              }}
+            >
+              🗳️ Vote for Vendors
+            </button>
           </div>
 
           {/* Enhanced Filters - Only show for "All Events" mode */}
@@ -2380,6 +2515,19 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
         </div>
       </Modal>
 
+      {/* Payment Modal */}
+      {paymentOpen && paymentEvent && (
+        <PaymentModal
+          isOpen={paymentOpen}
+          onClose={() => setPaymentOpen(false)}
+          eventType={paymentEvent.kind}
+          eventId={paymentEvent.eventId}
+          eventName={paymentEvent.eventName}
+          amount={paymentEvent.price}
+          onSuccess={handlePaymentSuccess}
+        />
+      )}
+
       <style>{`
         @keyframes spin {
           0% { transform: rotate(0deg); }
@@ -2403,6 +2551,12 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
         input:focus, select:focus, textarea:focus {
           outline: none;
         }
+
+
+
+
+
+        
       `}</style>
     </div>
   );
