@@ -12,6 +12,9 @@ import "./index.css";
 import EventsExplorePage from "./pages/EventsExplorePage";
 import GymPage from "./pages/GymPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
+import LoyaltyPartnersPage from "./pages/LoyaltyPartnersPage";
+import VendorPollsPage from "./pages/VendorPollsPage";
+import WalletPage from "./pages/WalletPage";
 
 function RoleSwitch() {
   const userRole = localStorage.getItem("userRole");
@@ -39,7 +42,10 @@ export default function App() {
       {sessionId ? (
         <>
           <Route path="/events" element={<EventsExplorePage />} />
-          <Route path="/gym" element={<GymPage />} />  
+          <Route path="/gym" element={<GymPage />} />
+          <Route path="/loyalty" element={<LoyaltyPartnersPage />} />
+          <Route path="/polls" element={<VendorPollsPage />} />
+          <Route path="/wallet" element={<WalletPage />} />
           <Route path="/" element={<RoleSwitch />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </>

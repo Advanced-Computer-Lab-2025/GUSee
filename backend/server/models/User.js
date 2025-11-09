@@ -32,7 +32,22 @@
       eventId: { type: String, required: true },
       eventType: { type: String, required: true, enum: ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'] },
       addedAt: { type: Date, default: Date.now }
-    }]
+    }],
+    wallet: {
+      balance: {
+        type: Number,
+        default: 0,
+        min: 0
+      },
+      currency: {
+        type: String,
+        default: 'USD'
+      },
+      lastUpdated: {
+        type: Date,
+        default: Date.now
+      }
+    }
   });
 
   // Hash password before saving

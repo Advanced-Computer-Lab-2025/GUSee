@@ -4,7 +4,17 @@ const notificationSchema = new mongoose.Schema({
   type: {
     type: String,
     required: true,
-    enum: ['workshop_submission', 'workshop_approved', 'workshop_rejected', 'workshop_revision_requested']
+    enum: [
+      'workshop_submission', 
+      'workshop_approved', 
+      'workshop_rejected', 
+      'workshop_revision_requested',
+      'new_loyalty_partner',
+      'payment_success',
+      'payment_failed',
+      'vendor_poll_created',
+      'vendor_poll_closing'
+    ]
   },
   title: {
     type: String,
@@ -17,7 +27,7 @@ const notificationSchema = new mongoose.Schema({
   recipientRole: {
     type: String,
     required: true,
-    enum: ['events_office', 'professor', 'admin']
+    enum: ['events_office', 'professor', 'admin', 'student', 'staff', 'ta', 'all']
   },
   recipientId: {
     type: String,

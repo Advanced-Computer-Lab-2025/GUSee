@@ -12,6 +12,9 @@ const gymScheduleRoutes = require("./server/routes/gymScheduleRoutes");
 const courtRoutes = require('./server/routes/courtRoutes');
 const verificationRoutes = require('./server/routes/verificationRoutes'); // ADD THIS
 const notificationRoutes = require('./server/routes/notificationRoutes');
+const paymentRoutes = require('./server/routes/paymentRoutes');
+const loyaltyRoutes = require('./server/routes/loyaltyRoutes');
+const vendorPollRoutes = require('./server/routes/vendorPollRoutes');
 
 const app = express();
 
@@ -35,6 +38,9 @@ app.use('/api/vendor', vendorRoutes);
 app.use('/api/courts', courtRoutes);
 app.use("/api/secure/registrations", registrationRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/loyalty', loyaltyRoutes);
+app.use('/api/polls', vendorPollRoutes);
 
 app.get('/', (req, res) => {
   res.send('Backend is running!');

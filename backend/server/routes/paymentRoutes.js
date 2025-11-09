@@ -1,0 +1,31 @@
+const express = require('express');
+const router = express.Router();
+const paymentController = require('../controllers/paymentController');
+const requireLogin = require('../middleware/requireLogin');
+const requireAdmin = require('../middleware/requireAdmin');
+
+// All routes require authentication
+router.use(requireLogin);
+
+// Create payment intent for Stripe
+router.post('/create-intent', paymentController.createPaymentIntent);
+
+// Process payment (wallet or card)
+router.post('/process', paymentController.processPayment);
+
+// Get wallet balance
+router.get('/wallet/balance', paymentController.getWalletBalance);
+
+// Add funds to wallet (admin only or for testing)
+router.post('/wallet/add-funds', requireAdmin, paymentController.addFundsToWallet);
+
+// Get payment history
+router.get('/history', paymentController.getPaymentHistory);
+
+// Get payment details
+router.get('/:paymentId', paymentController.getPaymentDetails);
+
+// Check if event requires payment
+router.get('/check/:eventType/:eventId', paymentController.checkPaymentRequired);
+
+module.exports = router;

@@ -13,6 +13,27 @@ const RegistrationSchema = new Schema(
     schoolId: { type: String, required: true },
 
     eventName:{ type: String },
+    
+    // Payment fields
+    paymentStatus: {
+      type: String,
+      enum: ['pending', 'completed', 'failed', 'refunded'],
+      default: 'pending'
+    },
+    paymentId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Payment',
+      default: null
+    },
+    amount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    paidAt: {
+      type: Date,
+      default: null
+    }
   },
   { timestamps: true }
 );

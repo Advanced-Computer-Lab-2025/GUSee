@@ -1,0 +1,264 @@
+const LoyaltyPartner = require('../models/LoyaltyPartner');
+const Notification = require('../models/Notification');
+const User = require('../models/User');
+
+// Create a new loyalty partner (Admin/Event Office only)
+exports.createLoyaltyPartner = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const {
+      name,
+      description,
+      category,
+      logo,
+      discount,
+      location,
+      contactInfo,
+      terms,
+      validFrom,
+      validUntil
+    } = req.body;
+
+    if (!name || !description || !category || !discount || !location) {
+      return res.status(400).json({ 
+        message: 'Name, description, category, discount, and location are required' 
+      });
+    }
+
+    const partner = new LoyaltyPartner({
+      name,
+      description,
+      category,
+      logo,
+      discount,
+      location,
+      contactInfo: contactInfo || {},
+      terms: terms || '',
+      validFrom: validFrom || new Date(),
+      validUntil: validUntil || null,
+      addedBy: userId,
+      isActive: true
+    });
+
+    await partner.save();
+
+    // Create notification for all eligible users
+    await createPartnerNotification(partner);
+
+    res.status(201).json({
+      message: 'Loyalty partner created successfully',
+      partner
+    });
+  } catch (error) {
+    console.error('Create loyalty partner error:', error);
+    res.status(500).json({ message: error.message || 'Failed to create loyalty partner' });
+  }
+};
+
+// Helper function to create notifications for new partner
+async function createPartnerNotification(partner) {
+  try {
+    const eligibleRoles = ['student', 'staff', 'ta', 'professor'];
+    
+    for (const role of eligibleRoles) {
+      const notification = new Notification({
+        type: 'new_loyalty_partner',
+        title: `New Loyalty Partner: ${partner.name}`,
+        message: `${partner.name} has joined the GUC Loyalty Program! Enjoy ${partner.discount} at ${partner.location}. Check it out now!`,
+        recipientRole: role,
+        recipientId: null, // null means all users with this role
+        relatedEntity: {
+          type: 'loyaltyPartner',
+          id: partner._id
+        },
+        createdBy: partner.addedBy.toString(),
+        isRead: false
+      });
+
+      await notification.save();
+    }
+
+    // Mark notification as sent
+    partner.notificationSent = true;
+    partner.notificationSentAt = new Date();
+    await partner.save();
+  } catch (error) {
+    console.error('Create partner notification error:', error);
+  }
+}
+
+// Get all active loyalty partners
+exports.getAllLoyaltyPartners = async (req, res) => {
+  try {
+    const { category, search, page = 1, limit = 20 } = req.query;
+
+    const query = { isActive: true };
+
+    // Filter by category
+    if (category) {
+      query.category = category;
+    }
+
+    // Search by name or description
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Check if partner is still valid
+    const now = new Date();
+    query.$or = [
+      { validUntil: null },
+      { validUntil: { $gte: now } }
+    ];
+
+    const partners = await LoyaltyPartner.find(query)
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .lean();
+
+    const count = await LoyaltyPartner.countDocuments(query);
+
+    res.json({
+      partners,
+      totalPages: Math.ceil(count / limit),
+      currentPage: parseInt(page),
+      total: count
+    });
+  } catch (error) {
+    console.error('Get loyalty partners error:', error);
+    res.status(500).json({ message: error.message || 'Failed to get loyalty partners' });
+  }
+};
+
+// Get loyalty partner by ID
+exports.getLoyaltyPartnerById = async (req, res) => {
+  try {
+    const { partnerId } = req.params;
+
+    const partner = await LoyaltyPartner.findById(partnerId).lean();
+
+    if (!partner) {
+      return res.status(404).json({ message: 'Loyalty partner not found' });
+    }
+
+    res.json({ partner });
+  } catch (error) {
+    console.error('Get loyalty partner error:', error);
+    res.status(500).json({ message: error.message || 'Failed to get loyalty partner' });
+  }
+};
+
+// Update loyalty partner (Admin/Event Office only)
+exports.updateLoyaltyPartner = async (req, res) => {
+  try {
+    const { partnerId } = req.params;
+    const updates = req.body;
+
+    const partner = await LoyaltyPartner.findById(partnerId);
+
+    if (!partner) {
+      return res.status(404).json({ message: 'Loyalty partner not found' });
+    }
+
+    // Update fields
+    const allowedUpdates = [
+      'name', 'description', 'category', 'logo', 'discount', 
+      'location', 'contactInfo', 'terms', 'validFrom', 'validUntil', 'isActive'
+    ];
+
+    allowedUpdates.forEach(field => {
+      if (updates[field] !== undefined) {
+        partner[field] = updates[field];
+      }
+    });
+
+    await partner.save();
+
+    res.json({
+      message: 'Loyalty partner updated successfully',
+      partner
+    });
+  } catch (error) {
+    console.error('Update loyalty partner error:', error);
+    res.status(500).json({ message: error.message || 'Failed to update loyalty partner' });
+  }
+};
+
+// Delete loyalty partner (Admin only)
+exports.deleteLoyaltyPartner = async (req, res) => {
+  try {
+    const { partnerId } = req.params;
+
+    const partner = await LoyaltyPartner.findByIdAndDelete(partnerId);
+
+    if (!partner) {
+      return res.status(404).json({ message: 'Loyalty partner not found' });
+    }
+
+    res.json({ message: 'Loyalty partner deleted successfully' });
+  } catch (error) {
+    console.error('Delete loyalty partner error:', error);
+    res.status(500).json({ message: error.message || 'Failed to delete loyalty partner' });
+  }
+};
+
+// Get loyalty partners by category
+exports.getLoyaltyPartnersByCategory = async (req, res) => {
+  try {
+    const categories = [
+      'restaurant', 'retail', 'entertainment', 'services', 
+      'travel', 'fitness', 'education', 'other'
+    ];
+
+    const partnersByCategory = {};
+
+    for (const category of categories) {
+      const partners = await LoyaltyPartner.find({
+        category,
+        isActive: true,
+        $or: [
+          { validUntil: null },
+          { validUntil: { $gte: new Date() } }
+        ]
+      })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean();
+
+      partnersByCategory[category] = partners;
+    }
+
+    res.json({ partnersByCategory });
+  } catch (error) {
+    console.error('Get partners by category error:', error);
+    res.status(500).json({ message: error.message || 'Failed to get partners by category' });
+  }
+};
+
+// Toggle partner active status
+exports.togglePartnerStatus = async (req, res) => {
+  try {
+    const { partnerId } = req.params;
+
+    const partner = await LoyaltyPartner.findById(partnerId);
+
+    if (!partner) {
+      return res.status(404).json({ message: 'Loyalty partner not found' });
+    }
+
+    partner.isActive = !partner.isActive;
+    await partner.save();
+
+    res.json({
+      message: `Partner ${partner.isActive ? 'activated' : 'deactivated'} successfully`,
+      partner
+    });
+  } catch (error) {
+    console.error('Toggle partner status error:', error);
+    res.status(500).json({ message: error.message || 'Failed to toggle partner status' });
+  }
+};
