@@ -71,7 +71,22 @@ const tripSchema = new mongoose.Schema({
     type: String,
     enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
     default: []
-  }]
+  }],
+  // ADD RATINGS AND COMMENTS FIELDS
+  ratings: [{
+    userId: { type: String, required: true },
+    rating: { type: Number, required: true, min: 1, max: 5 },
+    comment: String,
+    createdAt: { type: Date, default: Date.now }
+  }],
+  comments: [{
+    userId: { type: String, required: true },
+    comment: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now }
+  }],
+  averageRating: { type: Number, default: 0 },
+  totalRatings: { type: Number, default: 0 },
+  totalComments: { type: Number, default: 0 }
 });
 
 tripSchema.pre('save', function(next) {

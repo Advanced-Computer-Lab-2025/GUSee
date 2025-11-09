@@ -5,6 +5,7 @@ const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
+const GymSession = require('../models/GymSession');
 const User = require('../models/User');
 const eventController = require('../controllers/eventController');
 const { verifyEventOffice } = require('../controllers/eventController');
@@ -54,7 +55,8 @@ const typeToModel = {
   bazaar: Bazaar,
   trip: Trip,
   conference: Conference,
-  workshop: Workshop
+  workshop: Workshop,
+  gymSession: GymSession
 };
 
 // Simple in-file dummy datasets (used when ?dummy=1 or DB is empty)
@@ -395,241 +397,71 @@ router.get('/admin', async (req, res, next) => {
 // Rate an event
 router.post('/:eventType/:eventId/rate', async (req, res) => {
   try {
-    const { eventType, eventId } = req.params;
-    const { rating, comment } = req.body;
-    const userId = req.user._id;
-
-    if (!rating || rating < 1 || rating > 5) {
-      return res.status(400).json({ message: 'Rating must be between 1 and 5' });
-    }
-
-    const Model = typeToModel[eventType];
-    if (!Model) {
-      return res.status(400).json({ message: 'Invalid event type' });
-    }
-
-    const event = await Model.findById(eventId);
-    if (!event) {
-      return res.status(404).json({ message: 'Event not found' });
-    }
-
-    // Check if user has attended the event (you'll need to implement this logic)
-    const hasAttended = await checkUserAttendance(userId, eventId, eventType);
-    if (!hasAttended) {
-      return res.status(403).json({ message: 'You can only rate events you have attended' });
-    }
-
-    // Check if user already rated this event
-    const existingRatingIndex = event.ratings.findIndex(r => r.userId.toString() === userId.toString());
-    
-    if (existingRatingIndex > -1) {
-      // Update existing rating
-      event.ratings[existingRatingIndex].rating = rating;
-      event.ratings[existingRatingIndex].comment = comment;
-      event.ratings[existingRatingIndex].createdAt = new Date();
-    } else {
-      // Add new rating
-      event.ratings.push({
-        userId,
-        rating,
-        comment,
-        createdAt: new Date()
-      });
-    }
-
-    // Recalculate average rating
-    const totalRatings = event.ratings.length;
-    const sumRatings = event.ratings.reduce((sum, r) => sum + r.rating, 0);
-    event.averageRating = totalRatings > 0 ? sumRatings / totalRatings : 0;
-    event.totalRatings = totalRatings;
-
-    await event.save();
-
-    res.json({
-      message: existingRatingIndex > -1 ? 'Rating updated successfully' : 'Rating added successfully',
-      averageRating: event.averageRating,
-      totalRatings: event.totalRatings
-    });
-
+    await eventController.rateEvent(req, res);
   } catch (error) {
-    console.error('Error rating event:', error);
-    res.status(500).json({ message: 'Server error rating event', error: error.message });
+    console.error('❌ Error in rate event route:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to rate event',
+      error: error.message
+    });
   }
 });
 
-// Add comment to an event
+// Comment on an event
 router.post('/:eventType/:eventId/comment', async (req, res) => {
   try {
-    const { eventType, eventId } = req.params;
-    const { comment } = req.body;
-    const userId = req.user._id;
-
-    if (!comment || comment.trim().length === 0) {
-      return res.status(400).json({ message: 'Comment cannot be empty' });
-    }
-
-    const Model = typeToModel[eventType];
-    if (!Model) {
-      return res.status(400).json({ message: 'Invalid event type' });
-    }
-
-    const event = await Model.findById(eventId);
-    if (!event) {
-      return res.status(404).json({ message: 'Event not found' });
-    }
-
-    // Check if user has attended the event
-    const hasAttended = await checkUserAttendance(userId, eventId, eventType);
-    if (!hasAttended) {
-      return res.status(403).json({ message: 'You can only comment on events you have attended' });
-    }
-
-    // Add comment
-    if (!event.comments) {
-      event.comments = [];
-    }
-
-    event.comments.push({
-      userId,
-      comment: comment.trim(),
-      createdAt: new Date()
-    });
-
-    await event.save();
-
-    res.json({
-      message: 'Comment added successfully',
-      comment: {
-        userId,
-        comment: comment.trim(),
-        createdAt: new Date()
-      }
-    });
-
+    await eventController.commentOnEvent(req, res);
   } catch (error) {
-    console.error('Error adding comment:', error);
-    res.status(500).json({ message: 'Server error adding comment', error: error.message });
-  }
-});
-
-// Get event ratings and comments
-router.get('/:eventType/:eventId/reviews', async (req, res) => {
-  try {
-    const { eventType, eventId } = req.params;
-
-    const Model = typeToModel[eventType];
-    if (!Model) {
-      return res.status(400).json({ message: 'Invalid event type' });
-    }
-
-    const event = await Model.findById(eventId)
-      .populate('ratings.userId', 'firstName lastName email')
-      .populate('comments.userId', 'firstName lastName email');
-
-    if (!event) {
-      return res.status(404).json({ message: 'Event not found' });
-    }
-
-    // Format response
-    const ratings = event.ratings.map(r => ({
-      _id: r._id,
-      user: {
-        _id: r.userId._id,
-        firstName: r.userId.firstName,
-        lastName: r.userId.lastName,
-        email: r.userId.email
-      },
-      rating: r.rating,
-      comment: r.comment,
-      createdAt: r.createdAt
-    }));
-
-    const comments = event.comments ? event.comments.map(c => ({
-      _id: c._id,
-      user: {
-        _id: c.userId._id,
-        firstName: c.userId.firstName,
-        lastName: c.userId.lastName,
-        email: c.userId.email
-      },
-      comment: c.comment,
-      createdAt: c.createdAt
-    })) : [];
-
-    res.json({
-      event: {
-        _id: event._id,
-        name: event.name,
-        type: eventType,
-        averageRating: event.averageRating || 0,
-        totalRatings: event.totalRatings || 0,
-        totalComments: comments.length
-      },
-      ratings,
-      comments
+    console.error('❌ Error in comment event route:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to comment on event',
+      error: error.message
     });
-
-  } catch (error) {
-    console.error('Error fetching reviews:', error);
-    res.status(500).json({ message: 'Server error fetching reviews', error: error.message });
   }
 });
 
 // Get user's rating for an event
 router.get('/:eventType/:eventId/my-rating', async (req, res) => {
   try {
-    const { eventType, eventId } = req.params;
-    const userId = req.user._id;
-
-    const Model = typeToModel[eventType];
-    if (!Model) {
-      return res.status(400).json({ message: 'Invalid event type' });
-    }
-
-    const event = await Model.findById(eventId);
-    if (!event) {
-      return res.status(404).json({ message: 'Event not found' });
-    }
-
-    const userRating = event.ratings.find(r => r.userId.toString() === userId.toString());
-
-    res.json({
-      hasRated: !!userRating,
-      rating: userRating || null
-    });
-
+    await eventController.getUserRating(req, res);
   } catch (error) {
-    console.error('Error fetching user rating:', error);
-    res.status(500).json({ message: 'Server error fetching user rating', error: error.message });
+    console.error('❌ Error in get user rating route:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get user rating',
+      error: error.message
+    });
   }
 });
 
-// Helper function to check if user attended an event
-async function checkUserAttendance(userId, eventId, eventType) {
+// Get event reviews (ratings and comments)
+router.get('/:eventType/:eventId/reviews', async (req, res) => {
   try {
-    // This is a simplified implementation - you'll need to adjust based on your registration/attendance system
-    const Model = typeToModel[eventType];
-    const event = await Model.findById(eventId);
-    
-    if (!event) return false;
-
-    // Check different attendance fields based on event type
-    switch (eventType) {
-      case 'bazaar':
-        return event.attendees && event.attendees.includes(userId.toString());
-      case 'trip':
-        return event.participants && event.participants.includes(userId.toString());
-      case 'workshop':
-        return event.registeredUsers && event.registeredUsers.includes(userId.toString());
-      case 'conference':
-        return event.attendees && event.attendees.includes(userId.toString());
-      default:
-        return false;
-    }
+    await eventController.getEventReviews(req, res);
   } catch (error) {
-    console.error('Error checking attendance:', error);
-    return false;
+    console.error('❌ Error in get reviews route:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get event reviews',
+      error: error.message
+    });
   }
-}
+});
+
+// Mark attendance (for testing/demo)
+router.post('/:eventType/:eventId/attend', async (req, res) => {
+  try {
+    await eventController.markAttendance(req, res);
+  } catch (error) {
+    console.error('❌ Error in mark attendance route:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to mark attendance',
+      error: error.message
+    });
+  }
+});
 
 module.exports = router;

@@ -198,7 +198,8 @@ exports.getAllEventsWithFilters = async (req, res) => {
           createdBy: event.createdBy,
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
-          averageRating: event.averageRating || 0
+          averageRating: event.averageRating || 0,
+          totalRatings: event.totalRatings || 0
         });
       });
     }
@@ -221,7 +222,8 @@ exports.getAllEventsWithFilters = async (req, res) => {
           createdBy: event.createdBy,
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
-          averageRating: event.averageRating || 0
+          averageRating: event.averageRating || 0,
+          totalRatings: event.totalRatings || 0
         });
       });
     }
@@ -248,7 +250,8 @@ exports.getAllEventsWithFilters = async (req, res) => {
           createdBy: event.createdBy,
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
-          averageRating: event.averageRating || 0
+          averageRating: event.averageRating || 0,
+          totalRatings: event.totalRatings || 0
         });
       });
     }
@@ -273,7 +276,8 @@ exports.getAllEventsWithFilters = async (req, res) => {
           createdBy: event.createdBy,
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
-          averageRating: event.averageRating || 0
+          averageRating: event.averageRating || 0,
+          totalRatings: event.totalRatings || 0
         });
       });
     }
@@ -298,7 +302,8 @@ exports.getAllEventsWithFilters = async (req, res) => {
           createdBy: event.createdBy,
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
-          averageRating: event.averageRating || 0
+          averageRating: event.averageRating || 0,
+          totalRatings: event.totalRatings || 0
         });
       });
     }
@@ -389,6 +394,544 @@ exports.getAllEventsWithFilters = async (req, res) => {
       success: false,
       message: 'Failed to fetch events',
       error: error.message
+    });
+  }
+};
+
+// ========== EVENT RATINGS & COMMENTS FUNCTIONS ========== //
+
+// Helper function to check if user attended an event
+const checkUserAttendance = async (userId, eventId, eventType) => {
+  try {
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return false;
+    }
+    
+    const event = await Model.findById(eventId);
+    if (!event) return false;
+
+    // Check different attendance fields based on event type
+    const userIdStr = userId.toString();
+    switch (eventType) {
+      case 'bazaar':
+        return event.attendees && event.attendees.includes(userIdStr);
+      case 'trip':
+        return event.participants && event.participants.includes(userIdStr);
+      case 'workshop':
+        return event.registeredUsers && event.registeredUsers.includes(userIdStr);
+      case 'conference':
+        return event.attendees && event.attendees.includes(userIdStr);
+      case 'gymSession':
+        return event.registeredUsers && event.registeredUsers.includes(userIdStr);
+      default:
+        return false;
+    }
+  } catch (error) {
+    console.error('Error checking attendance:', error);
+    return false;
+  }
+};
+
+// Rate an event
+const rateEvent = async (req, res) => {
+  try {
+    const { eventType, eventId } = req.params;
+    const { rating, comment } = req.body;
+    const userId = req.user._id;
+
+    console.log(`⭐ Rating event: ${eventType}/${eventId} by user ${userId}`);
+
+    if (!rating || rating < 1 || rating > 5) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Rating must be between 1 and 5' 
+      });
+    }
+
+    // Get the appropriate model based on event type
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return res.status(400).json({ 
+          success: false,
+          message: 'Invalid event type' 
+        });
+    }
+
+    // Find the event
+    const event = await Model.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    // Check if user has attended the event
+    const hasAttended = await checkUserAttendance(userId, eventId, eventType);
+    if (!hasAttended) {
+      return res.status(403).json({ 
+        success: false,
+        message: 'You can only rate events you have attended' 
+      });
+    }
+
+    // Check if user already rated this event
+    const existingRatingIndex = event.ratings.findIndex(
+      r => r.userId.toString() === userId.toString()
+    );
+    
+    let message;
+    if (existingRatingIndex > -1) {
+      // Update existing rating
+      event.ratings[existingRatingIndex].rating = rating;
+      event.ratings[existingRatingIndex].comment = comment || '';
+      event.ratings[existingRatingIndex].createdAt = new Date();
+      message = 'Rating updated successfully';
+    } else {
+      // Add new rating
+      event.ratings.push({
+        userId: userId.toString(),
+        rating,
+        comment: comment || '',
+        createdAt: new Date()
+      });
+      message = 'Rating added successfully';
+    }
+
+    // Recalculate average rating
+    const totalRatings = event.ratings.length;
+    const sumRatings = event.ratings.reduce((sum, r) => sum + r.rating, 0);
+    event.averageRating = totalRatings > 0 ? (sumRatings / totalRatings) : 0;
+    event.totalRatings = totalRatings;
+
+    await event.save();
+
+    console.log(`✅ ${message} for event: ${event.name}`);
+
+    res.json({
+      success: true,
+      message,
+      averageRating: event.averageRating,
+      totalRatings: event.totalRatings,
+      userRating: rating
+    });
+
+  } catch (error) {
+    console.error('❌ Error rating event:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error rating event', 
+      error: error.message 
+    });
+  }
+};
+
+// Add comment to an event
+const commentOnEvent = async (req, res) => {
+  try {
+    const { eventType, eventId } = req.params;
+    const { comment } = req.body;
+    const userId = req.user._id;
+
+    console.log(`💬 Commenting on event: ${eventType}/${eventId} by user ${userId}`);
+
+    if (!comment || comment.trim().length === 0) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Comment cannot be empty' 
+      });
+    }
+
+    // Get the appropriate model based on event type
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return res.status(400).json({ 
+          success: false,
+          message: 'Invalid event type' 
+        });
+    }
+
+    const event = await Model.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    // Check if user has attended the event
+    const hasAttended = await checkUserAttendance(userId, eventId, eventType);
+    if (!hasAttended) {
+      return res.status(403).json({ 
+        success: false,
+        message: 'You can only comment on events you have attended' 
+      });
+    }
+
+    // Add comment
+    if (!event.comments) {
+      event.comments = [];
+    }
+
+    event.comments.push({
+      userId: userId.toString(),
+      comment: comment.trim(),
+      createdAt: new Date()
+    });
+
+    event.totalComments = event.comments.length;
+
+    await event.save();
+
+    console.log(`✅ Comment added successfully for event: ${event.name}`);
+
+    res.json({
+      success: true,
+      message: 'Comment added successfully',
+      comment: {
+        userId: userId.toString(),
+        comment: comment.trim(),
+        createdAt: new Date()
+      },
+      totalComments: event.totalComments
+    });
+
+  } catch (error) {
+    console.error('❌ Error adding comment:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error adding comment', 
+      error: error.message 
+    });
+  }
+};
+
+// Get user's rating for an event
+const getUserRating = async (req, res) => {
+  try {
+    const { eventType, eventId } = req.params;
+    const userId = req.user._id;
+
+    console.log(`🔍 Getting user rating for: ${eventType}/${eventId} by user ${userId}`);
+
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return res.status(400).json({ 
+          success: false,
+          message: 'Invalid event type' 
+        });
+    }
+
+    const event = await Model.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    const userRating = event.ratings.find(
+      r => r.userId.toString() === userId.toString()
+    );
+
+    // Check if user has attended
+    const hasAttended = await checkUserAttendance(userId, eventId, eventType);
+
+    res.json({
+      success: true,
+      hasAttended,
+      hasRated: !!userRating,
+      rating: userRating ? {
+        rating: userRating.rating,
+        comment: userRating.comment,
+        createdAt: userRating.createdAt
+      } : null,
+      canRate: hasAttended && !userRating
+    });
+
+  } catch (error) {
+    console.error('❌ Error fetching user rating:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error fetching user rating', 
+      error: error.message 
+    });
+  }
+};
+
+// Get event reviews (ratings and comments)
+const getEventReviews = async (req, res) => {
+  try {
+    const { eventType, eventId } = req.params;
+
+    console.log(`📊 Getting reviews for: ${eventType}/${eventId}`);
+
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return res.status(400).json({ 
+          success: false,
+          message: 'Invalid event type' 
+        });
+    }
+
+    const event = await Model.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    // Fetch user information for ratings
+    const ratingsWithUserInfo = await Promise.all(
+      event.ratings.map(async (r) => {
+        try {
+          const user = await User.findById(r.userId).select('firstName lastName email');
+          return {
+            _id: r._id,
+            userId: r.userId,
+            userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
+            userEmail: user ? user.email : '',
+            rating: r.rating,
+            comment: r.comment,
+            createdAt: r.createdAt
+          };
+        } catch (err) {
+          console.error('Error fetching user for rating:', err);
+          return {
+            _id: r._id,
+            userId: r.userId,
+            userName: 'Unknown User',
+            userEmail: '',
+            rating: r.rating,
+            comment: r.comment,
+            createdAt: r.createdAt
+          };
+        }
+      })
+    );
+
+    // Fetch user information for comments
+    const commentsWithUserInfo = event.comments ? await Promise.all(
+      event.comments.map(async (c) => {
+        try {
+          const user = await User.findById(c.userId).select('firstName lastName email');
+          return {
+            _id: c._id,
+            userId: c.userId,
+            userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
+            userEmail: user ? user.email : '',
+            comment: c.comment,
+            createdAt: c.createdAt
+          };
+        } catch (err) {
+          console.error('Error fetching user for comment:', err);
+          return {
+            _id: c._id,
+            userId: c.userId,
+            userName: 'Unknown User',
+            userEmail: '',
+            comment: c.comment,
+            createdAt: c.createdAt
+          };
+        }
+      })
+    ) : [];
+
+    res.json({
+      success: true,
+      event: {
+        _id: event._id,
+        name: event.name,
+        type: eventType,
+        averageRating: event.averageRating || 0,
+        totalRatings: event.totalRatings || 0,
+        totalComments: commentsWithUserInfo.length
+      },
+      ratings: ratingsWithUserInfo,
+      comments: commentsWithUserInfo
+    });
+
+  } catch (error) {
+    console.error('❌ Error fetching reviews:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error fetching reviews', 
+      error: error.message 
+    });
+  }
+};
+
+// Mark attendance for an event (for testing/demo purposes)
+const markAttendance = async (req, res) => {
+  try {
+    const { eventType, eventId } = req.params;
+    const userId = req.user._id;
+
+    console.log(`🎯 Marking attendance for: ${eventType}/${eventId} by user ${userId}`);
+
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return res.status(400).json({ 
+          success: false,
+          message: 'Invalid event type' 
+        });
+    }
+
+    const event = await Model.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    // Add user to attendees/participants based on event type
+    const userIdStr = userId.toString();
+    let updated = false;
+
+    switch (eventType) {
+      case 'bazaar':
+      case 'conference':
+        if (!event.attendees.includes(userIdStr)) {
+          event.attendees.push(userIdStr);
+          updated = true;
+        }
+        break;
+      case 'trip':
+        if (!event.participants.includes(userIdStr)) {
+          event.participants.push(userIdStr);
+          updated = true;
+        }
+        break;
+      case 'workshop':
+      case 'gymSession':
+        if (!event.registeredUsers.includes(userIdStr)) {
+          event.registeredUsers.push(userIdStr);
+          updated = true;
+        }
+        break;
+    }
+
+    if (updated) {
+      await event.save();
+      console.log(`✅ Attendance marked for: ${event.name}`);
+      res.json({
+        success: true,
+        message: 'Attendance marked successfully',
+        event: event.name
+      });
+    } else {
+      res.json({
+        success: true,
+        message: 'User already marked as attended',
+        event: event.name
+      });
+    }
+
+  } catch (error) {
+    console.error('❌ Error marking attendance:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error marking attendance', 
+      error: error.message 
     });
   }
 };
@@ -1639,5 +2182,12 @@ module.exports = {
 
   // Gym session functions
   createGymSession,
-  archiveGymSession
+  archiveGymSession,
+
+  // ========== NEW RATING & COMMENT FUNCTIONS ==========
+  rateEvent,
+  commentOnEvent,
+  getUserRating,
+  getEventReviews,
+  markAttendance
 };
