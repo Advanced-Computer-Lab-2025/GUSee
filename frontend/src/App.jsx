@@ -41,12 +41,12 @@ export default function App() {
       {/* If logged in, show protected routes */}
       {sessionId ? (
         <>
+          <Route path="/" element={<RoleSwitch />} />
           <Route path="/events" element={<EventsExplorePage />} />
           <Route path="/gym" element={<GymPage />} />
           <Route path="/loyalty" element={<LoyaltyPartnersPage />} />
           <Route path="/polls" element={<VendorPollsPage />} />
           <Route path="/wallet" element={<WalletPage />} />
-          <Route path="/" element={<RoleSwitch />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </>
       ) : (
