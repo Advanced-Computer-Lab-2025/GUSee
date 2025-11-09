@@ -409,9 +409,23 @@ router.put('/booth-applications/:id/reject', requireAdmin, async (req, res) => {
 // Get all events with filtering, searching, and pagination
 router.get('/events', requireAdmin, async (req, res) => {
   try {
-    const { type, status, page = 1, limit = 20, search } = req.query;
+    const { 
+      type, 
+      status, 
+      page = 1, 
+      limit = 20, 
+      search,
+      professor,
+      location,
+      dateFrom,
+      dateTo,
+      minRating,
+      sortBy = 'startDate',
+      sortOrder = 'asc'
+    } = req.query;
     
     console.log('GET /api/admin/events - Query:', req.query);
+    console.log('🔍 Filters received:', { type, search, professor, location, dateFrom, dateTo });
 
     // Import your actual event models
     const Bazaar = require('../models/Bazaar');
@@ -419,54 +433,101 @@ router.get('/events', requireAdmin, async (req, res) => {
     const Conference = require('../models/Conference');
     const Workshop = require('../models/Workshop');
     
-    const events = [];
-    const filter = { deleted: { $ne: true } }; // Exclude deleted events
+    let events = [];
+    const baseFilter = { deleted: { $ne: true } }; // Exclude deleted events
     
-    // Apply filters if provided
-    if (status) filter.status = status;
+    // Apply status filter if provided
+    if (status) baseFilter.status = status;
+    
+    // Apply search filter if provided
     if (search) {
-      filter.$or = [
+      baseFilter.$or = [
         { name: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } }
       ];
     }
 
+    // Apply location filter if provided
+    if (location) {
+      baseFilter.location = { $regex: location, $options: 'i' };
+      console.log('📍 Location filter applied:', location);
+    }
+
+    // Apply date range filter if provided
+    if (dateFrom || dateTo) {
+      baseFilter.startDate = {};
+      if (dateFrom) {
+        baseFilter.startDate.$gte = new Date(dateFrom);
+        console.log('📅 Date from filter applied:', dateFrom);
+      }
+      if (dateTo) {
+        baseFilter.startDate.$lte = new Date(dateTo);
+        console.log('📅 Date to filter applied:', dateTo);
+      }
+    }
+
+    console.log('🔧 Base filter:', JSON.stringify(baseFilter, null, 2));
+
+    // If professor filter is applied, only fetch workshops and conferences
+    const shouldFetchBazaars = !professor && (!type || type === 'bazaar');
+    const shouldFetchTrips = !professor && (!type || type === 'trip');
+    const shouldFetchConferences = !type || type === 'conference';
+    const shouldFetchWorkshops = !type || type === 'workshop';
+    
+    console.log('📋 Fetch flags:', { shouldFetchBazaars, shouldFetchTrips, shouldFetchConferences, shouldFetchWorkshops });
+
     // Fetch events based on type filter - using your actual models
-    if (!type || type === 'bazaar') {
-      const bazaars = await Bazaar.find(filter)
-        .select('name description startDate endDate location status createdAt updatedAt registrationDeadline')
-        .sort({ createdAt: -1 })
+    if (shouldFetchBazaars) {
+      const bazaars = await Bazaar.find(baseFilter)
+        .select('name description startDate endDate location status createdAt updatedAt registrationDeadline averageRating totalRatings')
         .lean();
-      events.push(...bazaars.map(b => ({ 
+      console.log(`🎪 Found ${bazaars.length} bazaars`);
+      events.push(...bazaars.map(b => ({
         ...b, 
         kind: 'bazaar', 
         _id: b._id.toString(),
         location: b.location,
-        registrationDeadline: b.registrationDeadline
+        registrationDeadline: b.registrationDeadline,
+        averageRating: b.averageRating || 0,
+        totalRatings: b.totalRatings || 0
       })));
     }
 
-    if (!type || type === 'trip') {
-      const trips = await Trip.find(filter)
-        .select('name description startDate endDate location status createdAt updatedAt price capacity registrationDeadline')
-        .sort({ createdAt: -1 })
+    if (shouldFetchTrips) {
+      const trips = await Trip.find(baseFilter)
+        .select('name description startDate endDate location status createdAt updatedAt price capacity registrationDeadline averageRating totalRatings')
         .lean();
-      events.push(...trips.map(t => ({ 
+      console.log(`✈️ Found ${trips.length} trips`);
+      events.push(...trips.map(t => ({
         ...t, 
         kind: 'trip', 
         _id: t._id.toString(),
         destination: t.location,
         price: t.price,
         capacity: t.capacity,
-        registrationDeadline: t.registrationDeadline
+        registrationDeadline: t.registrationDeadline,
+        averageRating: t.averageRating || 0,
+        totalRatings: t.totalRatings || 0
       })));
     }
 
-    if (!type || type === 'conference') {
-      const conferences = await Conference.find(filter)
-        .select('name description startDate endDate location status createdAt updatedAt requiredBudget fundingSource capacity registrationDeadline')
-        .sort({ createdAt: -1 })
+    if (shouldFetchConferences) {
+      let conferenceFilter = { ...baseFilter };
+      
+      // Apply professor filter for conferences
+      if (professor) {
+        conferenceFilter.professors = { $regex: professor, $options: 'i' };
+      }
+      
+      console.log('🔧 Conference filter:', JSON.stringify(conferenceFilter, null, 2));
+      
+      const conferences = await Conference.find(conferenceFilter)
+        .select('name description startDate endDate location status createdAt updatedAt requiredBudget fundingSource capacity registrationDeadline professors averageRating totalRatings')
         .lean();
+      
+      console.log(`📚 Found ${conferences.length} conferences`);
+      if (professor) console.log(`   (with professor filter: "${professor}")`);
+      
       events.push(...conferences.map(c => ({ 
         ...c, 
         kind: 'conference', 
@@ -475,15 +536,30 @@ router.get('/events', requireAdmin, async (req, res) => {
         requiredBudget: c.requiredBudget,
         fundingSource: c.fundingSource,
         capacity: c.capacity,
-        registrationDeadline: c.registrationDeadline
+        registrationDeadline: c.registrationDeadline,
+        professors: c.professors,
+        averageRating: c.averageRating || 0,
+        totalRatings: c.totalRatings || 0
       })));
     }
 
-    if (!type || type === 'workshop') {
-      const workshops = await Workshop.find(filter)
-        .select('name description startDate endDate location status createdAt updatedAt professors requiredBudget fundingSource capacity registrationDeadline faculty agenda')
-        .sort({ createdAt: -1 })
+    if (shouldFetchWorkshops) {
+      let workshopFilter = { ...baseFilter };
+      
+      // Apply professor filter for workshops
+      if (professor) {
+        workshopFilter.professors = { $regex: professor, $options: 'i' };
+      }
+      
+      console.log('🔧 Workshop filter:', JSON.stringify(workshopFilter, null, 2));
+      
+      const workshops = await Workshop.find(workshopFilter)
+        .select('name description startDate endDate location status createdAt updatedAt professors requiredBudget fundingSource capacity registrationDeadline faculty agenda averageRating totalRatings')
         .lean();
+      
+      console.log(`📚 Found ${workshops.length} workshops`);
+      if (professor) console.log(`   (with professor filter: "${professor}")`);
+      
       events.push(...workshops.map(w => ({ 
         ...w, 
         kind: 'workshop', 
@@ -495,12 +571,42 @@ router.get('/events', requireAdmin, async (req, res) => {
         capacity: w.capacity,
         registrationDeadline: w.registrationDeadline,
         faculty: w.faculty,
-        agenda: w.agenda
+        agenda: w.agenda,
+        averageRating: w.averageRating || 0,
+        totalRatings: w.totalRatings || 0
       })));
     }
 
-    // Sort all events by creation date (newest first)
-    events.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    // Apply rating filter if provided
+    if (minRating) {
+      const minRatingNum = parseFloat(minRating);
+      events = events.filter(event => (event.averageRating || 0) >= minRatingNum);
+    }
+
+    // Sort events
+    events.sort((a, b) => {
+      let aVal, bVal;
+      
+      if (sortBy === 'startDate') {
+        aVal = new Date(a.startDate);
+        bVal = new Date(b.startDate);
+      } else if (sortBy === 'createdAt') {
+        aVal = new Date(a.createdAt);
+        bVal = new Date(b.createdAt);
+      } else if (sortBy === 'rating') {
+        aVal = a.averageRating || 0;
+        bVal = b.averageRating || 0;
+      } else {
+        aVal = new Date(a.startDate);
+        bVal = new Date(b.startDate);
+      }
+      
+      if (sortOrder === 'desc') {
+        return bVal > aVal ? 1 : bVal < aVal ? -1 : 0;
+      } else {
+        return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
+      }
+    });
 
     // Pagination
     const startIndex = (page - 1) * limit;

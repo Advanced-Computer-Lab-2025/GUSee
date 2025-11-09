@@ -7,8 +7,11 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
   const [error, setError] = useState('');
   const [filters, setFilters] = useState({
     type: '',
-    status: '',
     search: '',
+    professor: '',
+    location: '',
+    dateFrom: '',
+    dateTo: '',
     page: 1,
     limit: 20
   });
@@ -25,18 +28,17 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
     try {
       const params = new URLSearchParams();
       if (filters.type) params.set('type', filters.type);
-      if (filters.status) params.set('status', filters.status);
       if (filters.search) params.set('search', filters.search);
-      
-      if (searchParams.q) params.set('q', searchParams.q);
-      if (searchParams.type) params.set('type', searchParams.type);
-      if (searchParams.prof) params.set('prof', searchParams.prof);
-
+      if (filters.professor) params.set('professor', filters.professor);
+      if (filters.location) params.set('location', filters.location);
+      if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
+      if (filters.dateTo) params.set('dateTo', filters.dateTo);
 
       params.set('page', filters.page);
       params.set('limit', filters.limit);
 
       const url = `${API_ROOT}/api/admin/events?${params.toString()}`;
+      console.log('🔍 Loading events with URL:', url);
       const res = await fetch(url, { headers, credentials: 'include' });
       
       if (!res.ok) {
@@ -301,76 +303,109 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
         </button>
       </div>
 
-      {/* Filters */}
+      {/* Filters - Simplified */}
       <div style={{ 
         display: 'grid', 
-        gridTemplateColumns: '1fr 1fr 1fr auto', 
         gap: 12,
         padding: 16,
         border: '1px solid #eee',
         borderRadius: 8,
         background: '#fafafa'
       }}>
-        <div>
-          <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Type</label>
-          <select
-            value={filters.type}
-            onChange={(e) => handleFilterChange('type', e.target.value)}
-            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
-          >
-            <option value="">All Types</option>
-            <option value="bazaar">Bazaar</option>
-            <option value="trip">Trip</option>
-            <option value="conference">Conference</option>
-            <option value="workshop">Workshop</option>
-          </select>
-        </div>
+        {/* Single Row with essential filters */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr auto', gap: 12, alignItems: 'end' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Event Name</label>
+            <input
+              type="text"
+              placeholder="Search by name..."
+              value={filters.search}
+              onChange={(e) => handleFilterChange('search', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            />
+          </div>
 
-        <div>
-          <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Status</label>
-          <select
-            value={filters.status}
-            onChange={(e) => handleFilterChange('status', e.target.value)}
-            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
-          >
-            <option value="">All Statuses</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="ongoing">Ongoing</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="draft">Draft</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="needs_revision">Needs Revision</option>
-            <option value="published">Published</option>
-          </select>
-        </div>
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Type</label>
+            <select
+              value={filters.type}
+              onChange={(e) => handleFilterChange('type', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            >
+              <option value="">All Types</option>
+              <option value="bazaar">Bazaar</option>
+              <option value="trip">Trip</option>
+              <option value="conference">Conference</option>
+              <option value="workshop">Workshop</option>
+            </select>
+          </div>
 
-        <div>
-          <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Search</label>
-          <input
-            type="text"
-            placeholder="Search events..."
-            value={filters.search}
-            onChange={(e) => handleFilterChange('search', e.target.value)}
-            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
-          />
-        </div>
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Professor</label>
+            <input
+              type="text"
+              placeholder="Professor name..."
+              value={filters.professor}
+              onChange={(e) => handleFilterChange('professor', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            />
+          </div>
 
-        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-          <button
-            onClick={() => setFilters({ type: '', status: '', search: '', page: 1, limit: 20 })}
-            style={{ 
-              padding: '8px 12px', 
-              borderRadius: 6, 
-              border: '1px solid #ddd',
-              background: '#fff',
-              cursor: 'pointer'
-            }}
-          >
-            Clear
-          </button>
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Location</label>
+            <input
+              type="text"
+              placeholder="Location..."
+              value={filters.location}
+              onChange={(e) => handleFilterChange('location', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Date From</label>
+            <input
+              type="date"
+              value={filters.dateFrom}
+              onChange={(e) => handleFilterChange('dateFrom', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Date To</label>
+            <input
+              type="date"
+              value={filters.dateTo}
+              onChange={(e) => handleFilterChange('dateTo', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            />
+          </div>
+
+          <div>
+            <button
+              onClick={() => setFilters({ 
+                type: '', 
+                search: '', 
+                professor: '',
+                location: '',
+                dateFrom: '',
+                dateTo: '',
+                page: 1, 
+                limit: 20 
+              })}
+              style={{ 
+                padding: '8px 16px', 
+                borderRadius: 6, 
+                border: '1px solid #ddd',
+                background: '#fff',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              Clear
+            </button>
+          </div>
         </div>
       </div>
 

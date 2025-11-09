@@ -7,6 +7,7 @@ const UPCOMING_URL  = `${API_ROOT}/api/secure/events/upcoming`;
 const FILTER_URL    = `${API_ROOT}/api/secure/events/filter`;
 const MY_REGS_MINE  = `${API_ROOT}/api/secure/registrations/mine`;
 const REG_URL       = `${API_ROOT}/api/secure/registrations`;
+const FAVORITES_URL = `${API_ROOT}/api/secure/events/favorites`;
 
 /** ================== HELPERS ================== **/
 const sessionId = localStorage.getItem("sessionId") || (JSON.parse(localStorage.getItem("userData") || "{}")?.sessionId ?? "");
@@ -116,10 +117,43 @@ async function getEventReviews(eventType, eventId) {
 }
 
 async function markAttendance(eventType, eventId) {
-  const res = await fetch(`${API_ROOT}/api/secure/events/${eventType}/${eventId}/attend`, {
+const res = await fetch(`${API_ROOT}/api/secure/events/${eventType}/${eventId}/attend`, {
     method: "POST",
     headers: { ...authHeaders, "Content-Type": "application/json" },
     credentials: "include",
+  });
+  return handleResponse(res);
+}
+
+// Favorites APIs
+async function addToFavorites(eventType, eventId) {
+  const res = await fetch(`${API_ROOT}/api/secure/events/${eventType}/${eventId}/favorite`, {
+    method: "POST",
+    headers: authHeaders
+  });
+  return handleResponse(res);
+}
+
+async function removeFromFavorites(eventType, eventId) {
+  const res = await fetch(`${API_ROOT}/api/secure/events/${eventType}/${eventId}/favorite`, {
+    method: "DELETE",
+    headers: authHeaders
+  });
+  return handleResponse(res);
+}
+
+async function getFavorites() {
+  const res = await fetch(FAVORITES_URL, {
+    method: "GET",
+    headers: authHeaders
+  });
+  return handleResponse(res);
+}
+
+async function checkFavorite(eventType, eventId) {
+  const res = await fetch(`${API_ROOT}/api/secure/events/${eventType}/${eventId}/favorite/check`, {
+    method: "GET",
+    headers: authHeaders
   });
   return handleResponse(res);
 }
@@ -261,7 +295,7 @@ const EventTypeBadge = ({ type }) => {
   );
 };
 
-const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatings, onRateEvent, onAddComment }) => {
+const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatings, onRateEvent, onAddComment, onToggleFavorite, isFavorited }) => {
   const k = (isMine ? ev.kind : (ev.kind || ev.type) || "").toLowerCase();
   const name = isMine ? (ev.eventName || "Untitled") : (ev.name || ev.eventName || "Untitled");
   
@@ -616,6 +650,33 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatin
                   </button>
                 </>
               )}
+              
+              {/* Favorite Button - Always visible */}
+              <button
+                onClick={() => onToggleFavorite?.(ev)}
+                style={{
+                  flex: 1,
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  border: isFavorited ? "1px solid #F87171" : "1px solid #FCA5A5",
+                  background: isFavorited ? "#FEE2E2" : "#FEF2F2",
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: isFavorited ? "#DC2626" : "#EF4444",
+                  cursor: "pointer",
+                  transition: "all 0.2s"
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.background = isFavorited ? "#FECACA" : "#FEE2E2";
+                  e.target.style.borderColor = "#F87171";
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.background = isFavorited ? "#FEE2E2" : "#FEF2F2";
+                  e.target.style.borderColor = isFavorited ? "#F87171" : "#FCA5A5";
+                }}
+              >
+                {isFavorited ? "❤️ Favorited" : "🤍 Favorite"}
+              </button>
             </div>
           </div>
         )}
@@ -727,8 +788,10 @@ export default function EventsExplorePage() {
   const [limit, setLimit] = useState(12);
 
   // View mode
-  const [mode, setMode] = useState("all");
+  const [mode, setMode] = useState("all"); // "all", "mine", "favorites"
   const [regWhen, setRegWhen] = useState("all");
+  const [favorites, setFavorites] = useState(new Set());
+  const [favoritesLoading, setFavoritesLoading] = useState(false);
 
   // Modals
   const [regOpen, setRegOpen] = useState(false);
@@ -780,6 +843,9 @@ export default function EventsExplorePage() {
       if (mode === "mine") {
         // My registrations
         url = MY_REGS_MINE;
+      } else if (mode === "favorites") {
+        // My favorites
+        url = FAVORITES_URL;
       } else {
         // All events with filters
         params = {
@@ -815,6 +881,13 @@ export default function EventsExplorePage() {
           limit: limit,
           results: payload.registrations || []
         };
+      } else if (mode === "favorites") {
+        normalized = {
+          count: payload.count || 0,
+          page: 1,
+          limit: limit,
+          results: payload.favorites || []
+        };
       } else {
         normalized = {
           count: payload.total || 0,
@@ -837,6 +910,32 @@ export default function EventsExplorePage() {
 
   // Initial load and reactive loads
   useEffect(() => { load(); }, [load]);
+
+  // Load user's favorites on mount
+  useEffect(() => {
+    const loadFavorites = async () => {
+      try {
+        setFavoritesLoading(true);
+        const response = await getFavorites();
+        const favoriteSet = new Set();
+        
+        if (response?.favorites) {
+          response.favorites.forEach(fav => {
+            const key = `${fav.eventType}-${fav.eventId}`;
+            favoriteSet.add(key);
+          });
+        }
+        
+        setFavorites(favoriteSet);
+      } catch (error) {
+        console.error('Failed to load favorites:', error);
+      } finally {
+        setFavoritesLoading(false);
+      }
+    };
+
+    loadFavorites();
+  }, []);
   
   // Debounced filter changes
   useEffect(() => {
@@ -903,7 +1002,7 @@ export default function EventsExplorePage() {
   };
 
   const handleUnregister = async (reg) => {
-    if (!reg?._id) return alert("Missing registration id");
+if (!reg?._id) return alert("Missing registration id");
     if (!window.confirm(`Unregister from ${reg.eventName || reg.name || "this event"}?`)) return;
 
     try {
@@ -912,6 +1011,38 @@ export default function EventsExplorePage() {
       load({ resetPage: true });
     } catch (e) {
       alert(e?.message || "Failed to unregister");
+    }
+  };
+
+  const handleToggleFavorite = async (event) => {
+    const eventId = event._id || event.id;
+    const eventType = event.kind || event.type;
+    
+    if (!eventId || !eventType) {
+      console.error('Missing event ID or type:', event);
+      return;
+    }
+
+    const favoriteKey = `${eventType}-${eventId}`;
+    const isFavorited = favorites.has(favoriteKey);
+
+    try {
+      if (isFavorited) {
+        await removeFromFavorites(eventType, eventId);
+        setFavorites(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(favoriteKey);
+          return newSet;
+        });
+        alert('Removed from favorites!');
+      } else {
+        await addToFavorites(eventType, eventId);
+        setFavorites(prev => new Set(prev).add(favoriteKey));
+        alert('Added to favorites!');
+      }
+    } catch (error) {
+      console.error('Failed to toggle favorite:', error);
+      alert(error?.message || 'Failed to update favorites');
     }
   };
 
@@ -1139,6 +1270,24 @@ export default function EventsExplorePage() {
               }}
             >
               📋 My Registered
+            </button>
+            <button
+              onClick={() => { setMode("favorites"); setPage(1); }}
+              style={{
+                padding: "12px 24px",
+                borderRadius: 12,
+                border: "1px solid",
+                background: mode === "favorites" ? "linear-gradient(135deg, #667eea 0%, #764ba2 100%)" : "#fff",
+                color: mode === "favorites" ? "#fff" : "#374151",
+                borderColor: mode === "favorites" ? "transparent" : "#E5E7EB",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: "pointer",
+                transition: "all 0.3s ease",
+                boxShadow: mode === "favorites" ? "0 8px 20px rgba(102, 126, 234, 0.3)" : "0 2px 8px rgba(0,0,0,0.05)"
+              }}
+            >
+              ❤️ My Favorites
             </button>
 
             {mode === "mine" && (
@@ -1524,13 +1673,15 @@ export default function EventsExplorePage() {
             }}>
               {data.results.map((ev) => (
                 <EventCard
-                  key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()).toString()}`}
+key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()).toString()}`}
                   ev={ev}
                   onRegisterClick={openRegisterFor}
                   onUnregisterClick={handleUnregister}
                   onViewRatings={handleViewRatings}
                   onRateEvent={handleRateEvent}
                   onAddComment={handleAddComment}
+                  onToggleFavorite={handleToggleFavorite}
+                  isFavorited={favorites.has(`${ev.kind || ev.type}-${ev._id || ev.id}`)}
                   isMine={mode === "mine"}
                 />
               ))}

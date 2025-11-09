@@ -9,6 +9,7 @@ const GymSession = require('../models/GymSession');
 const User = require('../models/User');
 const eventController = require('../controllers/eventController');
 const { verifyEventOffice } = require('../controllers/eventController');
+const favoritesController = require('../controllers/favoritesController');
 
 const router = express.Router();
 
@@ -463,5 +464,19 @@ router.post('/:eventType/:eventId/attend', async (req, res) => {
     });
   }
 });
+
+// ==================== FAVORITES ROUTES ====================
+
+// Add event to favorites
+router.post('/:eventType/:eventId/favorite', favoritesController.addToFavorites);
+
+// Remove event from favorites
+router.delete('/:eventType/:eventId/favorite', favoritesController.removeFromFavorites);
+
+// Check if event is in favorites
+router.get('/:eventType/:eventId/favorite/check', favoritesController.checkFavorite);
+
+// Get user's favorites list
+router.get('/favorites', favoritesController.getFavorites);
 
 module.exports = router;
