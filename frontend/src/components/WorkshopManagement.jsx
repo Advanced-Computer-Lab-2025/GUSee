@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
 import RoleSelectionModal from './RoleSelectionModal';
+import axios from "axios";
+
 
 const WorkshopManagement = () => {
   const [workshops, setWorkshops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [registrations, setRegistrations] = useState([]);
+
 
   // Fetch all workshops
   const fetchWorkshops = async () => {
@@ -23,8 +27,13 @@ const WorkshopManagement = () => {
   };
 
   useEffect(() => {
-    fetchWorkshops();
-  }, []);
+  fetchWorkshops(); // Fetch all workshops when component mounts
+  axios.get('/api/secure/registrations/mine', { withCredentials: true })
+    .then(res => setRegistrations(res.data.registrations || []))
+    .catch(err => console.error("Failed to fetch registrations", err));
+}, []);
+
+
 
   const handleExportRegistrations = async (eventId, eventName) => {
     try {
@@ -91,6 +100,7 @@ const WorkshopManagement = () => {
             <WorkshopCard
               key={workshop._id}
               workshop={workshop}
+              registrations={registrations}
               onExport={handleExportRegistrations}
               onDelete={handleDeleteWorkshop}
               onArchive={handleArchiveWorkshop}
@@ -102,33 +112,49 @@ const WorkshopManagement = () => {
   );
 };
 
-const handleRolesSave = async (selectedRoles) => {
+
+
+// Individual workshop card component
+const WorkshopCard = ({ workshop, registrations, onExport, onDelete, onArchive }) => {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [allowedRoles, setAllowedRoles] = useState(workshop.allowedRoles || []);
+
+// --- Requirement 1: Cancel & Refund ---
+const handleCancel = async (registrationId, workshopStartDate) => {
+  const daysUntilStart = (new Date(workshopStartDate) - new Date()) / (1000 * 60 * 60 * 24);
+  if (daysUntilStart < 14) {
+    alert("❌ Cancellation is only allowed if there are at least 2 weeks until the event.");
+    return;
+  }
+
+  if (!window.confirm("Are you sure you want to cancel this workshop registration? The amount will be refunded to your wallet.")) return;
+
   try {
-    // Update local state immediately for better UX
-    setAllowedRoles(selectedRoles);
-    
-    // Call API to update workshop roles in backend
-    await eventAPI.updateWorkshopRoles(workshop._id, { allowedRoles: selectedRoles });
-    
-    console.log('Successfully updated allowed roles for workshop:', workshop._id, selectedRoles);
-    
-    // Show success message
-    alert(`✅ Roles updated successfully for "${workshop.name}"!\n\nSelected roles: ${selectedRoles.join(', ') || 'None'}`);
-    
-  } catch (error) {
-    console.error('Error updating workshop roles:', error);
-    
-    // Revert local state if API call fails
-    setAllowedRoles(workshop.allowedRoles || []);
-    
-    alert(`❌ Error updating roles: ${error.message}`);
+    const res = await axios.post(`/api/secure/registrations/cancel/${registrationId}`, {}, { withCredentials: true });
+    alert(`✅ ${res.data.message}\nNew wallet balance: $${res.data.wallet}`);
+    window.location.reload();
+  } catch (err) {
+    alert(err.response?.data?.message || "Cancellation failed");
   }
 };
 
-// Individual workshop card component
-const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [allowedRoles, setAllowedRoles] = useState(workshop.allowedRoles || []);
+
+// --- Requirement 3: Request Certificate ---
+function handleCertificate(registrationId) {
+  axios
+    .post(`/api/secure/registrations/send-certificate/${registrationId}`, {}, { withCredentials: true })
+    .then((res) => {
+      alert("🎓 Certificate request sent! Check your email.");
+    })
+    .catch((err) => {
+      alert(err.response?.data?.message || "Failed to request certificate");
+    });
+}
+
+  // --- Calculate how many days until the workshop starts (for 2-week cancel rule)
+  const daysUntilStart = (new Date(workshop.startDate) - new Date()) / (1000 * 60 * 60 * 24);
+  const canCancel = daysUntilStart >= 14; // true if 14+ days left
+
 
   // Determine event status based on dates
   const getEventStatus = () => {
@@ -219,7 +245,44 @@ const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
         >
           Delete
         </button>
+
+        {/* --- Requirement 1 & 3: Cancel & Certificate --- */}
+    {(() => {
+      // find the logged-in student's registration for this workshop
+      const registration = registrations.find(reg => reg.eventId === workshop._id);
+      if (!registration) return null; // not registered, show nothing
+
+      return (
+        <>
+          {/* Cancel & Refund */}
+          <button
+            className="btn-cancel bg-red-500 text-white rounded px-3 py-1 mt-2"
+            onClick={() => handleCancel(registration._id, workshop.startDate)}
+            disabled={!canCancel}
+            title={!canCancel ? "❌ Cannot cancel within 2 weeks of the event" : ""}
+          >
+            Cancel & Refund
+          </button>
+
+
+          {/* Get Certificate */}
+          {new Date(workshop.endDate) < new Date() && (
+            <button
+              className="btn-certificate bg-green-500 text-white rounded px-3 py-1 mt-2"
+              onClick={() => handleCertificate(registration._id)}
+            >
+              🎓 Get Certificate
+            </button>
+          )}
+        </>
+      );
+    })()}
+
+
+
       </div>
+
+
 
       <RoleSelectionModal
         isOpen={isModalOpen}
@@ -230,5 +293,9 @@ const WorkshopCard = ({ workshop, onExport, onDelete, onArchive }) => {
     </div>
   );
 };
+
+
+
+
 
 export default WorkshopManagement;

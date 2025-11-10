@@ -5,7 +5,11 @@ const router = express.Router();
 
 const Registration = require("../models/Registration");
 const User = require("../models/User");
+// === ADD THIS LINE ===
+const Workshop = require("../models/Workshop");
+// =====================
 let Vendor;
+
 try {
   Vendor = require("../models/Vendor");
 } catch (_) {
@@ -139,5 +143,120 @@ router.delete("/:id", async (req, res, next) => {
     next(err);
   }
 });
+// POST /api/secure/registrations/cancel/:registrationId
+router.post("/cancel/:registrationId", async (req, res) => {
+  try {
+    const { registrationId } = req.params;
+
+    // Find the registration
+    const registration = await Registration.findById(registrationId);
+    if (!registration)
+      return res.status(404).json({ message: "Registration not found" });
+
+    // Only allow workshop cancellations
+    if (registration.kind !== "workshop")
+      return res.status(400).json({ message: "Only workshop cancellations allowed" });
+
+    // Check if there are still 2 weeks for the event - USE WORKSHOP MODEL
+    const workshop = await Workshop.findById(registration.eventId);
+    if (!workshop) return res.status(404).json({ message: "Workshop not found" });
+
+    const twoWeeksBefore = new Date(workshop.startDate);
+    twoWeeksBefore.setDate(twoWeeksBefore.getDate() - 14);
+    
+    if (new Date() > twoWeeksBefore) {
+      return res.status(400).json({ 
+        message: "Cancellation can only be accepted if there are still 2 weeks for the event" 
+      });
+    }
+
+    // Refund process: add amount back to user wallet
+    const user = await User.findById(registration.userId);
+    const refundAmount = registration.amount || 0;
+    user.wallet = (user.wallet || 0) + refundAmount;
+    await user.save();
+
+    // Delete the registration
+    await Registration.findByIdAndDelete(registrationId);
+
+    res.json({
+      message: "Registration cancelled and amount refunded",
+      wallet: user.wallet,
+      refundedAmount: refundAmount
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// GET /api/secure/registrations/wallet
+router.get("/wallet", async (req, res) => {
+  try {
+    const userId = await resolveUserId(req);
+    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+
+    const user = await User.findById(userId).select("wallet");
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    res.json({
+      message: "Wallet fetched successfully",
+      balance: user.wallet || 0,          // ← CHANGED TO "balance"
+      currency: 'USD'                     // ← ADD THIS LINE
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// POST /api/secure/registrations/send-certificate/:registrationId
+router.post("/send-certificate/:registrationId", async (req, res) => {
+  try {
+    // === ADD THESE 5 LINES ===
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      return res.status(500).json({ 
+        message: "Email service not configured. Please check environment variables." 
+      });
+    }
+    // ==========================
+    const { registrationId } = req.params;
+    const registration = await Registration.findById(registrationId);
+    if (!registration) return res.status(404).json({ message: "Registration not found" });
+
+    // Only workshops get certificates
+    if (registration.kind !== "workshop")
+      return res.status(400).json({ message: "Certificates only for workshops" });
+
+    const nodemailer = require("nodemailer");
+
+    // Configure email transporter (make sure .env has EMAIL_USER and EMAIL_PASS)
+    const transporter = nodemailer.createTransport({
+      service: process.env.EMAIL_SERVICE,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    const mailOptions = {
+      from: process.env.EMAIL_FROM,
+      to: registration.email,
+      subject: `Certificate of Attendance: ${registration.eventName}`,
+      text: `Hi ${registration.fullName},\n\nCongratulations! You have completed the workshop "${registration.eventName}". Attached is your certificate.\n\nBest regards,\nWorkshop Team`,
+      // attachments: [
+      //   { filename: "certificate.pdf", path: "/path/to/certificate.pdf" }
+      // ],
+    };
+
+    await transporter.sendMail(mailOptions);
+
+    res.json({ message: "Certificate sent successfully" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
 
 module.exports = router;

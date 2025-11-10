@@ -25,9 +25,8 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
   const fetchBalance = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_ROOT}/api/payments/wallet/balance`, {
+      const res = await fetch(`${API_ROOT}/api/secure/registrations/wallet`, {
         headers: authHeaders,
-        credentials: 'include'
       });
       const data = await res.json();
       setBalance(data.balance || 0);
@@ -61,6 +60,35 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
     }
     setShowHistory(!showHistory);
   };
+
+  const handleTopUp = async () => {
+    const amountStr = prompt("Enter top-up amount (USD):", "10");
+    const amount = parseFloat(amountStr);
+    if (!amount || amount <= 0) return alert("Invalid amount!");
+
+    try {
+      setLoading(true);
+      const res = await fetch(`${API_ROOT}/api/payments/wallet/topup`, {
+        method: "POST",
+        headers: authHeaders,
+        credentials: 'include',
+        body: JSON.stringify({ amount })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`✅ Wallet topped up by $${amount.toFixed(2)}!`);
+        fetchBalance(); // refresh after top-up
+      } else {
+        alert(`❌ Top-up failed: ${data.message || "Unknown error"}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("❌ Top-up failed. Check console.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   if (compact) {
     return (
@@ -135,6 +163,27 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
 
       {/* Actions */}
       <div style={{ padding: 20 }}>
+        <button
+          onClick={handleTopUp}
+          style={{
+            width: "100%",
+            padding: "12px 16px",
+            borderRadius: 10,
+            border: "1px solid #D1D5DB",
+            background: "#10B981",
+            color: "#fff",
+            fontWeight: "600",
+            fontSize: "14px",
+            cursor: "pointer",
+            marginBottom: 12,
+            transition: "all 0.2s"
+          }}
+          onMouseEnter={(e) => e.target.style.background = "#059669"}
+          onMouseLeave={(e) => e.target.style.background = "#10B981"}
+        >
+          ➕ Top-up Wallet
+        </button>
+
         <button
           onClick={handleViewHistory}
           style={{
