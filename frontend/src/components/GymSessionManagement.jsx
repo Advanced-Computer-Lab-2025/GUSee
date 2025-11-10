@@ -23,6 +23,7 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
   const [view, setView] = useState('calendar'); // 'calendar' or 'list'
   const [selectedSession, setSelectedSession] = useState(null);
   const [currentView, setCurrentView] = useState('week'); // Add this state
+  const [currentDate, setCurrentDate] = useState(new Date());
 
   const loadSessions = async () => {
     try {
@@ -289,24 +290,26 @@ const sessionTypes = [
         </div>
       ) : view === 'calendar' ? (
         <div className="calendar-container">
-          <Calendar
-            localizer={localizer}
-            events={calendarEvents}
-            startAccessor="start"
-            endAccessor="end"
-            style={{ height: 600 }}
-            eventPropGetter={eventStyleGetter}
-            onSelectEvent={handleSelectEvent}
-            onSelectSlot={handleSelectSlot}
-            selectable
-            views={['month', 'week', 'day', 'agenda']}
-            view={currentView}  // ← Use the state variable
-            onView={(view) => setCurrentView(view)} // ← Add this to handle view changes
-            popup
-            step={30}
-            timeslots={2}
-          />
-        </div>
+        <Calendar
+          localizer={localizer}
+          events={calendarEvents}
+          startAccessor="start"
+          endAccessor="end"
+          style={{ height: '100%', minHeight: '600px' }}
+          eventPropGetter={eventStyleGetter}
+          onSelectEvent={handleSelectEvent}
+          onSelectSlot={handleSelectSlot}
+          selectable
+          views={['month', 'week', 'day', 'agenda']}
+          view={currentView}
+          onView={setCurrentView}
+          onNavigate={setCurrentDate} // This handles back/next buttons
+          date={currentDate} // This controls the current displayed date
+          popup
+          step={30}
+          timeslots={2}
+        />
+      </div>
       ) : (
         <div className="sessions-grid">
           {sessions.map(session => {

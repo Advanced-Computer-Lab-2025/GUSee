@@ -53,15 +53,25 @@
   border-color: #007bff;
 }
 
-/* Month View */
+/* Month View - FIXED */
 .rbc-month-view {
   border: 1px solid #e6e6e6;
   border-radius: 4px;
   overflow: hidden;
+  min-height: 500px; /* Ensure minimum height */
 }
 
 .rbc-month-row {
   min-height: 120px;
+}
+
+/* FIX: Make sure row background is visible */
+.rbc-row-bg {
+  display: table-row !important; /* Keep original display but ensure it's visible */
+}
+
+.rbc-day-bg {
+  min-height: 100px; /* Ensure cells have minimum height */
 }
 
 .rbc-date-cell {
@@ -81,10 +91,6 @@
 
 .rbc-date-cell > a:hover {
   color: #007bff;
-}
-
-.rbc-row-bg {
-  display: none;
 }
 
 /* Week and Day Views */
@@ -179,6 +185,15 @@
   padding: 0 10px;
 }
 
+/* FIX: Ensure month view has enough height for all rows */
+.rbc-month-view .rbc-month-row {
+  min-height: 100px;
+}
+
+.rbc-month-view .rbc-row-content {
+  min-height: 80px;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .rbc-toolbar {
@@ -197,5 +212,14 @@
   
   .rbc-calendar {
     font-size: 14px;
+  }
+  
+  /* Adjust month view for mobile */
+  .rbc-month-view {
+    min-height: 400px;
+  }
+  
+  .rbc-month-row {
+    min-height: 80px;
   }
 }
