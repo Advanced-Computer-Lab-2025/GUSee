@@ -813,6 +813,10 @@ router.put('/workshops/:id/archive', verifyEventOffice, eventController.archiveW
 router.put('/conferences/:id/archive', verifyEventOffice, eventController.archiveConference);
 router.put('/gym-sessions/:id/archive', verifyEventOffice, eventController.archiveGymSession);
 
+// QR Code generation routes
+router.post('/bazaars/:id/generate-qr', verifyEventOffice, eventController.generateBazaarQRCode);
+router.post('/conferences/:id/generate-qr', verifyEventOffice, eventController.generateConferenceQRCode);
+
 // ========== EXPORT REGISTRATIONS ROUTE ========== //
 
 // Export registrations to XLSX

@@ -9,6 +9,11 @@ const ConferenceManagement = () => {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [deletingIds, setDeletingIds] = useState(new Set());
+  const [qrCodeModal, setQrCodeModal] = useState({ 
+    isOpen: false, 
+    qrCode: null, 
+    eventName: '' 
+  });
 
   // Fetch all conferences
   const fetchConferences = async () => {
@@ -93,6 +98,40 @@ const handleExportRegistrations = async (eventId, eventName) => {
     } catch (error) {
       console.error('Error exporting registrations:', error);
       alert(`Error exporting registrations: ${error.message}`);
+    }
+  };
+
+  const handleGenerateQRCode = async (conferenceId, conferenceName) => {
+    try {
+      setLoading(true);
+      console.log('🔄 Generating QR code for conference:', conferenceId, conferenceName);
+      
+      const response = await eventAPI.generateConferenceQRCode(conferenceId);
+      console.log('📦 Conference QR Code response:', response);
+      
+      const qrCodeData = response.qrCode;
+      
+      if (!qrCodeData) {
+        throw new Error('No QR code data received from server');
+      }
+      
+      setQrCodeModal({
+        isOpen: true,
+        qrCode: qrCodeData,
+        eventName: conferenceName
+      });
+      
+    } catch (error) {
+      console.error('❌ Error generating conference QR code:', error);
+      alert(`❌ Error generating QR code: ${error.message}`);
+      
+      setQrCodeModal({
+        isOpen: false,
+        qrCode: null,
+        eventName: ''
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -195,11 +234,63 @@ const handleExportRegistrations = async (eventId, eventName) => {
               conference={conference}
               onEdit={() => setEditingConference(conference)}
               onDelete={deleteConference}
+              onGenerateQRCode={handleGenerateQRCode}
               isDeleting={deletingIds.has(conference._id)}
             />
           ))
         )}
       </div>
+      {/* QR Code Modal */}
+      {qrCodeModal.isOpen && (
+        <div className="modal-overlay" onClick={() => setQrCodeModal({ isOpen: false, qrCode: null, eventName: '' })}>
+          <div className="modal-content qr-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>QR Code for {qrCodeModal.eventName}</h3>
+              <button
+                className="close-btn"
+                onClick={() => setQrCodeModal({ isOpen: false, qrCode: null, eventName: '' })}
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              {qrCodeModal.qrCode ? (
+                <div className="qr-code-container">
+                  <img
+                    src={qrCodeModal.qrCode}
+                    alt={`QR Code for ${qrCodeModal.eventName}`}
+                    className="qr-code-image"
+                    style={{ 
+                      maxWidth: '300px', 
+                      maxHeight: '300px',
+                      border: '1px solid #ddd',
+                      borderRadius: '8px'
+                    }}
+                  />
+                  <p>Scan this QR code to access the conference details</p>
+                  <div className="qr-actions">
+                    <button 
+                      onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = qrCodeModal.qrCode;
+                        link.download = `qr-code-${qrCodeModal.eventName.replace(/\s+/g, '-')}.png`;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                      }}
+                      className="action-btn primary"
+                    >
+                      📥 Download QR Code
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p>Failed to generate QR code.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -452,7 +543,7 @@ const ConferenceForm = ({ conference, onSubmit, onCancel, isEditing = false }) =
 };
 
 // Conference Card Component
-const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) => {
+const ConferenceCard = ({ conference, onEdit, onDelete, onGenerateQRCode, isDeleting = false }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [allowedRoles, setAllowedRoles] = useState(conference.allowedRoles || []);
 
@@ -546,6 +637,14 @@ const ConferenceCard = ({ conference, onEdit, onDelete, isDeleting = false }) =>
           className="role-btn"
         >
           👥 Manage Roles
+        </button>
+
+        <button
+          onClick={() => onGenerateQRCode(conference._id, conference.name)}
+          className="qr-btn"
+          title="Generate QR code for this conference"
+        >
+          📱 Generate QR Code
         </button>
 
           <button

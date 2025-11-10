@@ -628,7 +628,7 @@ filterEvents: async (filters = {}) => {
         try {
           const errorData = await response.json();
           errorText = JSON.stringify(errorData);
-        } catch (e) {
+        } catch {
           errorText = await response.text();
         }
         
@@ -1027,6 +1027,71 @@ deleteConference: async (conferenceId) => {
       throw error;
     }
   },
+
+  // QR Code generation
+generateBazaarQRCode: async (bazaarId) => {
+  console.log('🔄 Generating QR code for bazaar:', bazaarId);
+
+  const sessionId = getSessionId();
+
+  try {
+    const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}/generate-qr`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    const result = await handleResponse(response);
+    console.log('📦 QR Code API response:', result);
+
+    // Extract QR code from the nested bazaar object
+    const qrCodeData = result.bazaar?.qrCode || result.qrCode || result.data;
+    
+    if (!qrCodeData) {
+      throw new Error('No QR code data found in response');
+    }
+
+    return { qrCode: qrCodeData };
+
+  } catch (error) {
+    console.error('❌ Network error generating QR code:', error);
+    throw error;
+  }
+},
+
+  generateConferenceQRCode: async (conferenceId) => {
+    console.log('🔄 Generating QR code for conference:', conferenceId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}/generate-qr`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      const result = await handleResponse(response);
+      console.log('📦 Conference QR Code API response:', result);
+
+      // Extract QR code from the nested conference object (same pattern as bazaar)
+      const qrCodeData = result.conference?.qrCode || result.qrCode || result.data;
+      
+      if (!qrCodeData) {
+        throw new Error('No QR code data found in response');
+      }
+
+      return { qrCode: qrCodeData };
+
+    } catch (error) {
+      console.error('❌ Network error generating conference QR code:', error);
+      throw error;
+    }
+  },
 };
 
 // Vendor-specific API
@@ -1049,7 +1114,7 @@ export const vendorAPI = {
         // Mark as fallback to let UI disable actions like Apply
         const mapped = Array.isArray(pubData.results) ? pubData.results.map(r => ({ ...r, _source: 'dummy' })) : [];
         return { count: mapped.length, results: mapped };
-      } catch (_) {
+      } catch {
         // If public also fails, return the original
         return primary;
       }

@@ -7,6 +7,8 @@ const User = require('../models/User');
 const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
 const mongoose = require('mongoose');
+const QRCode = require('qrcode');
+const crypto = require('crypto');
 
 // We'll discover the existing Event Office ID from your data
 let EVENT_OFFICE_OBJECT_ID = null;
@@ -2136,6 +2138,110 @@ const archiveGymSession = async (req, res) => {
   }
 };
 
+// ========== QR CODE FUNCTIONS ========== //
+
+const generateBazaarQRCode = async (req, res) => {
+  try {
+    const bazaarId = req.params.id;
+    console.log('📱 Generating QR code for bazaar with ID:', bazaarId);
+
+    const bazaar = await Bazaar.findById(bazaarId);
+    if (!bazaar) {
+      return res.status(404).json({ error: 'Bazaar not found' });
+    }
+
+    // Generate QR code data - could be a URL or JSON with bazaar info
+    const qrData = JSON.stringify({
+      type: 'bazaar_checkin',
+      bazaarId: bazaar._id.toString(),
+      name: bazaar.name,
+      location: bazaar.location,
+      startDate: bazaar.startDate,
+      endDate: bazaar.endDate
+    });
+
+    // Generate QR code as data URL
+    const qrCodeDataURL = await QRCode.toDataURL(qrData);
+
+    // Save QR code to bazaar
+    bazaar.qrCode = qrCodeDataURL;
+    bazaar.qrCodeGeneratedAt = new Date();
+    await bazaar.save();
+
+    console.log('✅ QR code generated successfully for bazaar:', bazaar.name);
+
+    res.json({
+      success: true,
+      message: 'QR code generated successfully',
+      bazaar: {
+        id: bazaar._id,
+        name: bazaar.name,
+        qrCode: qrCodeDataURL,
+        qrCodeGeneratedAt: bazaar.qrCodeGeneratedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error generating QR code:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error generating QR code',
+      error: error.message
+    });
+  }
+};
+
+const generateConferenceQRCode = async (req, res) => {
+  try {
+    const conferenceId = req.params.id;
+    console.log('📱 Generating QR code for conference with ID:', conferenceId);
+
+    const conference = await Conference.findById(conferenceId);
+    if (!conference) {
+      return res.status(404).json({ error: 'Conference not found' });
+    }
+
+    // Generate QR code data - could be a URL or JSON with conference info
+    const qrData = JSON.stringify({
+      type: 'conference_checkin',
+      conferenceId: conference._id.toString(),
+      name: conference.name,
+      location: conference.location,
+      startDate: conference.startDate,
+      endDate: conference.endDate
+    });
+
+    // Generate QR code as data URL
+    const qrCodeDataURL = await QRCode.toDataURL(qrData);
+
+    // Save QR code to conference
+    conference.qrCode = qrCodeDataURL;
+    conference.qrCodeGeneratedAt = new Date();
+    await conference.save();
+
+    console.log('✅ QR code generated successfully for conference:', conference.name);
+
+    res.json({
+      success: true,
+      message: 'QR code generated successfully',
+      conference: {
+        id: conference._id,
+        name: conference.name,
+        qrCode: qrCodeDataURL,
+        qrCodeGeneratedAt: conference.qrCodeGeneratedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error generating QR code:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error generating QR code',
+      error: error.message
+    });
+  }
+};
+
 // ========== EXPORTS ========== //
 
 module.exports = {
@@ -2189,5 +2295,9 @@ module.exports = {
   commentOnEvent,
   getUserRating,
   getEventReviews,
-  markAttendance
-};
+  markAttendance,
+
+  // QR Code functions
+  generateBazaarQRCode,
+  generateConferenceQRCode
+  };

@@ -635,6 +635,7 @@ const EventOfficeDashboard = () => {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState([]);
   const [currentEventForRoles, setCurrentEventForRoles] = useState(null);
+  const [qrCodeModal, setQrCodeModal] = useState({ isOpen: false, qrCode: null, eventName: '' });
 
   useEffect(() => {
     if (activeView === 'bazaars' || activeView === 'dashboard') {
@@ -775,28 +776,65 @@ const EventOfficeDashboard = () => {
 
   const handleManageRoles = async (selectedRoles) => {
     if (!currentEventForRoles) return;
-    
+
     try {
       setLoading(true);
-      
+
       const { eventId, eventType, eventName } = currentEventForRoles;
-      
+
       // Update the selected roles in state
       setSelectedRoles(selectedRoles);
-      
+
       // Here you would call your backend API to save the roles
       // For now, we'll just show a success message
       console.log(`Updating roles for ${eventName} (${eventType}):`, selectedRoles);
       console.log(`Event ID: ${eventId}`);
-      
+
       alert(`✅ Roles updated successfully for "${eventName}"!\n\nSelected roles: ${selectedRoles.join(', ') || 'None'}`);
-      
+
       // If you had a backend API, you would call it here:
       // await eventAPI.updateEventRoles(eventId, eventType, { allowedRoles: selectedRoles });
-      
+
     } catch (error) {
       console.error('Error updating roles:', error);
       alert(`❌ Error updating roles: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGenerateQRCode = async (bazaarId, bazaarName) => {
+    try {
+      setLoading(true);
+      console.log('🔄 Generating QR code for bazaar:', bazaarId, bazaarName);
+      
+      const response = await eventAPI.generateBazaarQRCode(bazaarId);
+      console.log('📦 QR Code response:', response);
+      
+      // The QR code should now be in response.qrCode
+      const qrCodeData = response.qrCode;
+      
+      if (!qrCodeData) {
+        throw new Error('No QR code data received from server');
+      }
+      
+      console.log('🖼️ QR Code Data received:', qrCodeData.substring(0, 50) + '...');
+      
+      setQrCodeModal({
+        isOpen: true,
+        qrCode: qrCodeData,
+        eventName: bazaarName
+      });
+      
+    } catch (error) {
+      console.error('❌ Error generating QR code:', error);
+      alert(`❌ Error generating QR code: ${error.message}`);
+      
+      setQrCodeModal({
+        isOpen: false,
+        qrCode: null,
+        eventName: ''
+      });
     } finally {
       setLoading(false);
     }
@@ -917,8 +955,8 @@ const EventOfficeDashboard = () => {
                       >
                         Archive
                       </button>
-                       <button
-                        onClick={() => handleExportRegistrations(trip._id, trip.name)}
+                      <button
+                        onClick={() => handleExportRegistrations(bazaar._id, bazaar.name)}
                         className="export-btn"
                       >
                         📊 Export Registrations
@@ -935,6 +973,12 @@ const EventOfficeDashboard = () => {
                         className="role-btn"
                       >
                         👥 Manage Roles
+                      </button>
+                      <button
+                        onClick={() => handleGenerateQRCode(bazaar._id, bazaar.name)}
+                        className="qr-btn"
+                      >
+                        📱 Generate QR Code
                       </button>
                       <button
                         onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
@@ -1266,6 +1310,69 @@ const EventOfficeDashboard = () => {
           onSave={handleManageRoles}
           initialSelectedRoles={selectedRoles}
         />
+      )}
+
+      {qrCodeModal.isOpen && (
+        <div className="modal-overlay" onClick={() => setQrCodeModal({ isOpen: false, qrCode: null, eventName: '' })}>
+          <div className="modal-content qr-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>QR Code for {qrCodeModal.eventName}</h3>
+              <button
+                className="close-btn"
+                onClick={() => setQrCodeModal({ isOpen: false, qrCode: null, eventName: '' })}
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              {loading ? (
+                <div className="loading-state">
+                  <div className="spinner"></div>
+                  <p>Generating QR code...</p>
+                </div>
+              ) : qrCodeModal.qrCode ? (
+                <div className="qr-code-container">
+                  <img
+                    src={qrCodeModal.qrCode}
+                    alt={`QR Code for ${qrCodeModal.eventName}`}
+                    className="qr-code-image"
+                    style={{ 
+                      maxWidth: '300px', 
+                      maxHeight: '300px',
+                      border: '1px solid #ddd',
+                      borderRadius: '8px'
+                    }}
+                    onError={(e) => {
+                      console.error('❌ Error loading QR code image');
+                      console.log('QR code data:', qrCodeModal.qrCode?.substring(0, 100));
+                      alert('Failed to load QR code image. Please try again.');
+                    }}
+                    onLoad={() => console.log('✅ QR code image loaded successfully')}
+                  />
+                  <p>Scan this QR code to access the bazaar details</p>
+                  <div className="qr-actions">
+                    <button 
+                      onClick={() => {
+                        // Download QR code
+                        const link = document.createElement('a');
+                        link.href = qrCodeModal.qrCode;
+                        link.download = `qr-code-${qrCodeModal.eventName.replace(/\s+/g, '-')}.png`;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                      }}
+                      className="action-btn primary"
+                    >
+                      📥 Download QR Code
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p>Failed to generate QR code. Please try again.</p>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

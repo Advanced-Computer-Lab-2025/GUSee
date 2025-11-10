@@ -76,7 +76,15 @@ const bazaarSchema = new mongoose.Schema({
   }],
   averageRating: { type: Number, default: 0 },
   totalRatings: { type: Number, default: 0 },
-  totalComments: { type: Number, default: 0 }
+  totalComments: { type: Number, default: 0 },
+  qrCode: {
+    type: String,
+    default: null
+  },
+  qrCodeGeneratedAt: {
+    type: Date,
+    default: null
+  }
 });
 
 bazaarSchema.pre('save', function(next) {
