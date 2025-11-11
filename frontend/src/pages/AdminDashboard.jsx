@@ -529,6 +529,50 @@ const AdminDashboard = () => {
                     </button>
                   </div>
                 </div>
+                {/* Vendor-specific documents display */}
+                {request.requestedRole === 'vendor' && (request.taxCard || request.logo) && (
+                  <div style={{ marginTop: 16, padding: 16, background: '#fff', borderRadius: 8, border: '1px solid #e0e0e0' }}>
+                    <div style={{ fontWeight: 600, marginBottom: 12, fontSize: '14px', color: '#333' }}>
+                      Company Validity Documents:
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                      {request.taxCard && (
+                        <div>
+                          <div style={{ fontWeight: 600, marginBottom: 8, fontSize: '13px' }}>Tax Card:</div>
+                          <img 
+                            src={request.taxCard} 
+                            alt="Tax Card" 
+                            style={{ 
+                              maxWidth: '100%', 
+                              maxHeight: '200px', 
+                              border: '1px solid #ddd', 
+                              borderRadius: '4px',
+                              objectFit: 'contain',
+                              background: '#f5f5f5'
+                            }}
+                          />
+                        </div>
+                      )}
+                      {request.logo && (
+                        <div>
+                          <div style={{ fontWeight: 600, marginBottom: 8, fontSize: '13px' }}>Company Logo:</div>
+                          <img 
+                            src={request.logo} 
+                            alt="Company Logo" 
+                            style={{ 
+                              maxWidth: '100%', 
+                              maxHeight: '200px', 
+                              border: '1px solid #ddd', 
+                              borderRadius: '4px',
+                              objectFit: 'contain',
+                              background: '#f5f5f5'
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div style={{ marginTop: 12, fontSize: 12, color: '#666' }}>
                   Requested on: {new Date(request.createdAt).toLocaleDateString()}
                 </div>

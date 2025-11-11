@@ -163,7 +163,9 @@ const registrationRequest = new RegistrationRequest({
   password: req.body.password,
   requestedRole: role,
   idNumber: req.body.idNumber,
-  companyName: req.body.companyName
+  companyName: req.body.companyName,
+  taxCard: req.body.taxCard,
+  logo: req.body.logo
 });
 
 await registrationRequest.save();

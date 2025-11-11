@@ -40,6 +40,18 @@ const registrationRequestSchema = new mongoose.Schema({
       return this.requestedRole === 'vendor';
     }
   },
+  taxCard: {
+    type: String,
+    required: function() {
+      return this.requestedRole === 'vendor';
+    }
+  },
+  logo: {
+    type: String,
+    required: function() {
+      return this.requestedRole === 'vendor';
+    }
+  },
   additionalInfo: {
     type: String,
     maxlength: 500

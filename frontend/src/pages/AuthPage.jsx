@@ -12,10 +12,92 @@ const AuthPage = () => {
     lastName: '',
     idNumber: '',
     
-    companyName: ''
+    companyName: '',
+    taxCard: '',
+    logo: ''
   });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Compress image before converting to base64
+  const compressImage = (file, maxWidth = 1200, maxHeight = 1200, quality = 0.8) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          // Calculate new dimensions
+          if (width > height) {
+            if (width > maxWidth) {
+              height = (height * maxWidth) / width;
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = (width * maxHeight) / height;
+              height = maxHeight;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Convert to base64 with compression
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                reject(new Error('Failed to compress image'));
+                return;
+              }
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error('Failed to read compressed image'));
+              reader.readAsDataURL(blob);
+            },
+            'image/jpeg',
+            quality
+          );
+        };
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Handle file upload for tax card or logo
+  const handleFileUpload = async (field, file) => {
+    if (!file) return;
+    
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      setMessage('Please upload a valid image file.');
+      return;
+    }
+    
+    // Validate file size (max 10MB before compression)
+    if (file.size > 10 * 1024 * 1024) {
+      setMessage('Image size must be less than 10MB.');
+      return;
+    }
+    
+    try {
+      setMessage('');
+      // Compress the image before converting to base64
+      const compressedBase64 = await compressImage(file);
+      setFormData({ ...formData, [field]: compressedBase64 });
+    } catch (err) {
+      setMessage('Failed to process image. Please try again.');
+      console.error('Image compression error:', err);
+    }
+  };
 
   // Test backend connection
   const testConnection = async () => {
@@ -106,11 +188,19 @@ const AuthPage = () => {
       } else {
         // Signup 
         if (formData.role === 'vendor') {
+          // Validate that tax card and logo are uploaded
+          if (!formData.taxCard || !formData.logo) {
+            setMessage('Please upload both tax card and logo to complete registration.');
+            setLoading(false);
+            return;
+          }
           response = await authAPI.signup({
             companyName: formData.companyName,
             email: formData.email,
             password: formData.password,
-            role: formData.role
+            role: formData.role,
+            taxCard: formData.taxCard,
+            logo: formData.logo
           });
         } else {
           response = await authAPI.signup({
@@ -165,7 +255,9 @@ const AuthPage = () => {
       firstName: '',
       lastName: '',
       idNumber: '',
-      companyName: ''
+      companyName: '',
+      taxCard: '',
+      logo: ''
     });
   };
 
@@ -267,18 +359,70 @@ const AuthPage = () => {
             </>
           )}
 
-          {/* Vendor Field (Signup only) */}
+          {/* Vendor Fields (Signup only) */}
           {showVendorField && (
-            <div className="form-group">
-              <input
-                type="text"
-                name="companyName"
-                placeholder="Company Name"
-                value={formData.companyName}
-                onChange={handleChange}
-                required
-              />
-            </div>
+            <>
+              <div className="form-group">
+                <input
+                  type="text"
+                  name="companyName"
+                  placeholder="Company Name"
+                  value={formData.companyName}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
+                  Tax Card (Required)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) handleFileUpload('taxCard', file);
+                  }}
+                  style={{ width: '100%', padding: '8px' }}
+                  required
+                />
+                {formData.taxCard && (
+                  <div style={{ marginTop: '8px' }}>
+                    <img 
+                      src={formData.taxCard} 
+                      alt="Tax Card Preview" 
+                      style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
+                    />
+                    <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ Tax card uploaded</p>
+                  </div>
+                )}
+              </div>
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
+                  Company Logo (Required)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) handleFileUpload('logo', file);
+                  }}
+                  style={{ width: '100%', padding: '8px' }}
+                  required
+                />
+                {formData.logo && (
+                  <div style={{ marginTop: '8px' }}>
+                    <img 
+                      src={formData.logo} 
+                      alt="Logo Preview" 
+                      style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
+                    />
+                    <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ Logo uploaded</p>
+                  </div>
+                )}
+              </div>
+            </>
           )}
 
           {/* Email and Password */}
