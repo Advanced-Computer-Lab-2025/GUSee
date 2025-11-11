@@ -1196,6 +1196,29 @@ export const vendorApplicationsAPI = {
       }
     });
     return handleResponse(response);
+  },
+  applyToLoyaltyProgram: async (formData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/loyalty/apply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify(formData)
+    });
+    return handleResponse(response);
+  },
+  getMyLoyaltyApplication: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/loyalty/application`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      }
+    });
+    return handleResponse(response);
   }
 };
 

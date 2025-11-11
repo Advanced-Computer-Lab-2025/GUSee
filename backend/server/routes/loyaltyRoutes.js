@@ -15,4 +15,9 @@ router.put('/partners/:partnerId', requireLogin, requireEventOffice, loyaltyCont
 router.delete('/partners/:partnerId', requireLogin, requireEventOffice, loyaltyController.deleteLoyaltyPartner);
 router.patch('/partners/:partnerId/toggle-status', requireLogin, requireEventOffice, loyaltyController.togglePartnerStatus);
 
+// Vendor loyalty application routes (Admin/Event Office)
+router.get('/vendor-applications', requireLogin, requireEventOffice, loyaltyController.getVendorLoyaltyApplications);
+router.put('/vendor-applications/:applicationId/approve', requireLogin, requireEventOffice, loyaltyController.approveVendorLoyaltyApplication);
+router.put('/vendor-applications/:applicationId/reject', requireLogin, requireEventOffice, loyaltyController.rejectVendorLoyaltyApplication);
+
 module.exports = router;

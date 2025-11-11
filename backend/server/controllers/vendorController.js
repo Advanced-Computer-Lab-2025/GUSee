@@ -391,4 +391,88 @@ exports.cancelBoothApplication = async (req, res) => {
   }
 };
 
+// Apply to GUC Loyalty Program
+exports.applyToLoyaltyProgram = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+    const { discountRate, promoCode, termsAndConditions } = req.body;
+
+    // Validation
+    if (!discountRate || discountRate < 0 || discountRate > 100) {
+      return res.status(400).json({ message: 'Discount rate must be between 0 and 100' });
+    }
+
+    if (!promoCode || promoCode.trim().length === 0) {
+      return res.status(400).json({ message: 'Promo code is required' });
+    }
+
+    if (!termsAndConditions || termsAndConditions.trim().length === 0) {
+      return res.status(400).json({ message: 'Terms and conditions are required' });
+    }
+
+    // Check if vendor already has a pending or approved application
+    const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+    const existingApplication = await VendorLoyaltyApplication.findOne({
+      vendorId: vendorId,
+      status: { $in: ['pending', 'approved'] }
+    });
+
+    if (existingApplication) {
+      return res.status(400).json({ 
+        message: existingApplication.status === 'approved' 
+          ? 'You already have an approved loyalty program application' 
+          : 'You already have a pending loyalty program application' 
+      });
+    }
+
+    // Create new application
+    const application = new VendorLoyaltyApplication({
+      vendorId: vendorId,
+      discountRate: Number(discountRate),
+      promoCode: promoCode.trim().toUpperCase(),
+      termsAndConditions: termsAndConditions.trim(),
+      status: 'pending'
+    });
+
+    await application.save();
+
+    return res.status(201).json({ 
+      message: 'Loyalty program application submitted successfully', 
+      applicationId: application._id 
+    });
+
+  } catch (err) {
+    console.error('Vendor applyToLoyaltyProgram error:', err);
+    return res.status(500).json({ message: 'Server error submitting loyalty program application' });
+  }
+};
+
+// Get vendor's loyalty program application status
+exports.getMyLoyaltyApplication = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+    const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+    
+    const application = await VendorLoyaltyApplication.findOne({ vendorId: vendorId })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (!application) {
+      return res.status(200).json({ 
+        message: 'No loyalty program application found',
+        application: null 
+      });
+    }
+
+    return res.status(200).json({ 
+      message: 'Loyalty program application retrieved successfully',
+      application 
+    });
+
+  } catch (err) {
+    console.error('Vendor getMyLoyaltyApplication error:', err);
+    return res.status(500).json({ message: 'Server error fetching loyalty program application' });
+  }
+};
+
 

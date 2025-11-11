@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import LogoutButton from '../components/LogoutButton';
 import { vendorAPI, boothAPI, vendorApplicationsAPI } from '../services/api';
 import PaymentModal from '../components/PaymentModal';
@@ -25,6 +25,17 @@ const VendorDashboard = () => {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'pending', 'approved', 'rejected'
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState(null);
+  // Loyalty program application
+  const [showLoyaltyForm, setShowLoyaltyForm] = useState(false);
+  const [loyaltyForm, setLoyaltyForm] = useState({ discountRate: '', promoCode: '', termsAndConditions: '' });
+  const [loyaltyApplication, setLoyaltyApplication] = useState(null);
+  const [loadingLoyalty, setLoadingLoyalty] = useState(false);
+  
+  // Load loyalty application on mount
+  useEffect(() => {
+    loadLoyaltyApplication();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleToggleUpcoming = async () => {
     // If visible, hide and return
@@ -135,6 +146,52 @@ const VendorDashboard = () => {
       }
     } catch (err) {
       alert(`Error cancelling application: ${err.message}`);
+    }
+  };
+  
+  const loadLoyaltyApplication = async () => {
+    try {
+      setLoadingLoyalty(true);
+      const data = await vendorApplicationsAPI.getMyLoyaltyApplication();
+      setLoyaltyApplication(data.application);
+    } catch (err) {
+      console.error('Error loading loyalty application:', err);
+    } finally {
+      setLoadingLoyalty(false);
+    }
+  };
+  
+  const submitLoyaltyForm = async () => {
+    // Validation
+    if (!loyaltyForm.discountRate || Number(loyaltyForm.discountRate) < 0 || Number(loyaltyForm.discountRate) > 100) {
+      setError('Discount rate must be between 0 and 100');
+      return;
+    }
+    
+    if (!loyaltyForm.promoCode || loyaltyForm.promoCode.trim().length === 0) {
+      setError('Promo code is required');
+      return;
+    }
+    
+    if (!loyaltyForm.termsAndConditions || loyaltyForm.termsAndConditions.trim().length === 0) {
+      setError('Terms and conditions are required');
+      return;
+    }
+    
+    try {
+      setError('');
+      await vendorApplicationsAPI.applyToLoyaltyProgram({
+        discountRate: Number(loyaltyForm.discountRate),
+        promoCode: loyaltyForm.promoCode.trim(),
+        termsAndConditions: loyaltyForm.termsAndConditions.trim()
+      });
+      
+      alert('Loyalty program application submitted successfully!');
+      setShowLoyaltyForm(false);
+      setLoyaltyForm({ discountRate: '', promoCode: '', termsAndConditions: '' });
+      await loadLoyaltyApplication();
+    } catch (e) {
+      setError(e.message || 'Failed to submit loyalty program application');
     }
   };
 
@@ -379,10 +436,155 @@ const VendorDashboard = () => {
             >
               All My Applications
             </button>
+            <button
+              onClick={() => {
+                setShowLoyaltyForm(v => !v);
+                if (!loyaltyApplication) {
+                  loadLoyaltyApplication();
+                }
+              }}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              Loyalty Program Application
+            </button>
           </div>
 
           {loading && <p>Loading...</p>}
           {error && <p style={{ color: 'crimson' }}>{error}</p>}
+          {showLoyaltyForm && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 720 }}>
+              <h3 style={{ marginTop: 0 }}>GUC Loyalty Program Application</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>Apply to participate in the GUC Loyalty Program. Fill in your discount details and terms below.</p>
+              
+              {loadingLoyalty && <p>Loading application status...</p>}
+              
+              {!loadingLoyalty && loyaltyApplication && (
+                <div style={{ 
+                  marginBottom: '16px', 
+                  padding: '16px', 
+                  background: loyaltyApplication.status === 'approved' ? '#d4edda' : 
+                             loyaltyApplication.status === 'rejected' ? '#f8d7da' : '#fff3cd',
+                  border: `1px solid ${loyaltyApplication.status === 'approved' ? '#c3e6cb' : 
+                                     loyaltyApplication.status === 'rejected' ? '#f5c6cb' : '#ffeaa7'}`,
+                  borderRadius: '8px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <p style={{ margin: 0, fontWeight: '600', fontSize: '16px' }}>
+                      <strong>Application Status:</strong> {loyaltyApplication.status.charAt(0).toUpperCase() + loyaltyApplication.status.slice(1)}
+                    </p>
+                    <span style={{ 
+                      padding: '4px 12px',
+                      borderRadius: '4px',
+                      background: loyaltyApplication.status === 'approved' ? '#28a745' : 
+                                 loyaltyApplication.status === 'rejected' ? '#dc3545' : '#ffc107',
+                      color: 'white',
+                      fontWeight: '600',
+                      fontSize: '12px'
+                    }}>
+                      {loyaltyApplication.status === 'approved' ? '✓ Approved' : 
+                       loyaltyApplication.status === 'rejected' ? '✗ Rejected' : '⏳ Pending'}
+                    </span>
+                  </div>
+                  
+                  {loyaltyApplication.status === 'pending' && (
+                    <div style={{ marginTop: '12px' }}>
+                      <p style={{ margin: '4px 0', color: '#856404', fontSize: '14px' }}>
+                        Your application is under review. You will be notified once a decision is made.
+                      </p>
+                      <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #dee2e6' }}>
+                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
+                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px' }}>{loyaltyApplication.promoCode}</code></p>
+                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Applied:</strong> {formatDate(loyaltyApplication.createdAt)}</p>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {loyaltyApplication.status === 'approved' && (
+                    <div style={{ marginTop: '12px' }}>
+                      <p style={{ margin: '4px 0', color: '#155724', fontSize: '14px', fontWeight: '600' }}>
+                        ✓ Your application has been approved! You are now part of the GUC Loyalty Program.
+                      </p>
+                      <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #c3e6cb' }}>
+                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
+                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px', fontWeight: '600' }}>{loyaltyApplication.promoCode}</code></p>
+                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Approved:</strong> {formatDate(loyaltyApplication.reviewedAt || loyaltyApplication.updatedAt)}</p>
+                        <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #dee2e6' }}>
+                          <p style={{ margin: '4px 0', fontSize: '13px', fontWeight: '600' }}>Terms and Conditions:</p>
+                          <p style={{ margin: '4px 0', fontSize: '13px', color: '#666', whiteSpace: 'pre-wrap' }}>{loyaltyApplication.termsAndConditions}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {loyaltyApplication.status === 'rejected' && loyaltyApplication.rejectionReason && (
+                    <div style={{ marginTop: '12px' }}>
+                      <p style={{ margin: '4px 0', color: '#721c24', fontSize: '14px', fontWeight: '600' }}>
+                        Your application was rejected.
+                      </p>
+                      <div style={{ marginTop: '8px', padding: '12px', background: '#f8d7da', borderRadius: '6px', border: '1px solid #f5c6cb' }}>
+                        <p style={{ margin: '4px 0', color: '#721c24', fontWeight: '600' }}>Rejection Reason:</p>
+                        <p style={{ margin: '4px 0', color: '#721c24' }}>{loyaltyApplication.rejectionReason}</p>
+                        <p style={{ margin: '8px 0 0 0', color: '#721c24', fontSize: '13px' }}>
+                          <strong>Rejected:</strong> {formatDate(loyaltyApplication.reviewedAt || loyaltyApplication.updatedAt)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              {(!loyaltyApplication || loyaltyApplication.status === 'rejected') && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 16 }}>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Discount Rate (%)</label>
+                      <input 
+                        type="number" 
+                        min="0" 
+                        max="100" 
+                        step="0.1"
+                        style={{ width: '100%', padding: 8 }} 
+                        placeholder="e.g., 10"
+                        value={loyaltyForm.discountRate}
+                        onChange={e => setLoyaltyForm({ ...loyaltyForm, discountRate: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Promo Code</label>
+                      <input 
+                        type="text" 
+                        style={{ width: '100%', padding: 8 }} 
+                        placeholder="e.g., GUC10"
+                        value={loyaltyForm.promoCode}
+                        onChange={e => setLoyaltyForm({ ...loyaltyForm, promoCode: e.target.value.toUpperCase() })}
+                      />
+                    </div>
+                  </div>
+                  
+                  <div style={{ marginTop: 16 }}>
+                    <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Terms and Conditions</label>
+                    <textarea 
+                      style={{ width: '100%', padding: 8, minHeight: '120px', resize: 'vertical' }} 
+                      placeholder="Enter the terms and conditions for your discount offer..."
+                      value={loyaltyForm.termsAndConditions}
+                      onChange={e => setLoyaltyForm({ ...loyaltyForm, termsAndConditions: e.target.value })}
+                    />
+                  </div>
+                  
+                  <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
+                    <button className="action-btn primary" onClick={submitLoyaltyForm} style={{ padding: '10px 16px' }}>
+                      Submit Application
+                    </button>
+                    <button className="action-btn" onClick={() => setShowLoyaltyForm(false)} style={{ padding: '10px 16px' }}>
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          
           {showBoothForm && (
             <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 720 }}>
               <h3 style={{ marginTop: 0 }}>Booth Application</h3>

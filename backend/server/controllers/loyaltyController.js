@@ -262,3 +262,119 @@ exports.togglePartnerStatus = async (req, res) => {
     res.status(500).json({ message: error.message || 'Failed to toggle partner status' });
   }
 };
+
+// Get all vendor loyalty program applications (Admin/Event Office)
+exports.getVendorLoyaltyApplications = async (req, res) => {
+  try {
+    const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+    const { status } = req.query;
+    
+    const filter = status ? { status } : {};
+    const applications = await VendorLoyaltyApplication.find(filter)
+      .populate('vendorId', 'companyName email')
+      .populate('reviewedBy', 'firstName lastName email')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({
+      count: applications.length,
+      applications
+    });
+  } catch (error) {
+    console.error('Get vendor loyalty applications error:', error);
+    res.status(500).json({ message: error.message || 'Failed to get vendor loyalty applications' });
+  }
+};
+
+// Approve vendor loyalty application (Admin/Event Office)
+exports.approveVendorLoyaltyApplication = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+    const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+    const LoyaltyPartner = require('../models/LoyaltyPartner');
+
+    const application = await VendorLoyaltyApplication.findById(applicationId)
+      .populate('vendorId', 'companyName email');
+    
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({ message: 'Application is not pending approval' });
+    }
+
+    // Update application status
+    application.status = 'approved';
+    application.reviewedBy = req.user._id;
+    application.reviewedAt = new Date();
+    application.rejectionReason = undefined;
+    await application.save();
+
+    // Create loyalty partner entry from approved application
+    const partner = new LoyaltyPartner({
+      name: application.vendorId.companyName,
+      description: `Loyalty partner offering ${application.discountRate}% discount with promo code: ${application.promoCode}`,
+      category: 'other', // Default category, can be updated later
+      discount: `${application.discountRate}%`,
+      location: 'GUC Campus', // Default, can be updated
+      contactInfo: {
+        email: application.vendorId.email
+      },
+      terms: application.termsAndConditions,
+      addedBy: req.user._id,
+      isActive: true
+    });
+
+    await partner.save();
+
+    // Create notification for all eligible users
+    await createPartnerNotification(partner);
+
+    res.json({
+      message: 'Vendor loyalty application approved successfully',
+      application,
+      partner
+    });
+  } catch (error) {
+    console.error('Approve vendor loyalty application error:', error);
+    res.status(500).json({ message: error.message || 'Failed to approve application' });
+  }
+};
+
+// Reject vendor loyalty application (Admin/Event Office)
+exports.rejectVendorLoyaltyApplication = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+    const { rejectionReason } = req.body;
+    const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+
+    if (!rejectionReason || rejectionReason.trim().length === 0) {
+      return res.status(400).json({ message: 'Rejection reason is required' });
+    }
+
+    const application = await VendorLoyaltyApplication.findById(applicationId);
+    
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({ message: 'Application is not pending approval' });
+    }
+
+    application.status = 'rejected';
+    application.rejectionReason = rejectionReason.trim();
+    application.reviewedBy = req.user._id;
+    application.reviewedAt = new Date();
+    await application.save();
+
+    res.json({
+      message: 'Vendor loyalty application rejected successfully',
+      application
+    });
+  } catch (error) {
+    console.error('Reject vendor loyalty application error:', error);
+    res.status(500).json({ message: error.message || 'Failed to reject application' });
+  }
+};

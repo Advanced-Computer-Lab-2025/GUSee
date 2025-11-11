@@ -6,6 +6,7 @@ const VendorApplicationsList = () => {
     bazaarApplications: { count: 0, applications: [] },
     boothApplications: { count: 0, applications: [] }
   });
+  const [loyaltyApplications, setLoyaltyApplications] = useState({ count: 0, applications: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [rejectionReasons, setRejectionReasons] = useState({});
@@ -15,6 +16,7 @@ const VendorApplicationsList = () => {
   useEffect(() => {
     console.log('🔍 VendorApplicationsList mounted');
     fetchVendorApplications();
+    fetchLoyaltyApplications();
   }, []);
 
   const fetchVendorApplications = async () => {
@@ -55,6 +57,32 @@ const VendorApplicationsList = () => {
       setError(`Failed to load vendor applications: ${err.message}`);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchLoyaltyApplications = async () => {
+    try {
+      const API_URL = 'http://localhost:4000/api/loyalty/vendor-applications';
+      const sessionId = localStorage.getItem('sessionId');
+      
+      const response = await fetch(API_URL, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || ''
+        },
+        credentials: 'include'
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch loyalty applications: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      setLoyaltyApplications(data);
+    } catch (err) {
+      console.error('❌ Error fetching loyalty applications:', err);
+      // Don't set error state, just log it (loyalty applications are optional)
     }
   };
 
@@ -133,6 +161,84 @@ const VendorApplicationsList = () => {
     } catch (err) {
       console.error('❌ Error approving application:', err);
       alert(`Error approving application: ${err.message}`);
+    } finally {
+      setProcessing(prev => ({ ...prev, [applicationId]: null }));
+    }
+  };
+
+  // Handle loyalty application approval
+  const handleApproveLoyalty = async (applicationId) => {
+    try {
+      setProcessing(prev => ({ ...prev, [applicationId]: 'approving' }));
+      
+      const endpoint = `http://localhost:4000/api/loyalty/vendor-applications/${applicationId}/approve`;
+      const sessionId = localStorage.getItem('sessionId');
+      
+      const response = await fetch(endpoint, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || ''
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(errorData.error || `Failed to approve application: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Loyalty application approved:', result);
+      
+      await fetchLoyaltyApplications();
+      alert('Loyalty program application approved successfully!');
+      
+    } catch (err) {
+      console.error('❌ Error approving loyalty application:', err);
+      alert(`Error approving application: ${err.message}`);
+    } finally {
+      setProcessing(prev => ({ ...prev, [applicationId]: null }));
+    }
+  };
+
+  // Handle loyalty application rejection
+  const handleRejectLoyalty = async (applicationId) => {
+    const rejectionReason = rejectionReasons[applicationId];
+    
+    if (!rejectionReason?.trim()) {
+      alert('Please provide a rejection reason');
+      return;
+    }
+
+    try {
+      setProcessing(prev => ({ ...prev, [applicationId]: 'rejecting' }));
+      
+      const endpoint = `http://localhost:4000/api/loyalty/vendor-applications/${applicationId}/reject`;
+      const sessionId = localStorage.getItem('sessionId');
+      
+      const response = await fetch(endpoint, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || ''
+        },
+        body: JSON.stringify({ rejectionReason: rejectionReason.trim() })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to reject application: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Loyalty application rejected:', result);
+      
+      setRejectionReasons(prev => ({ ...prev, [applicationId]: '' }));
+      await fetchLoyaltyApplications();
+      alert('Loyalty program application rejected successfully!');
+      
+    } catch (err) {
+      console.error('❌ Error rejecting loyalty application:', err);
+      alert(`Error rejecting application: ${err.message}`);
     } finally {
       setProcessing(prev => ({ ...prev, [applicationId]: null }));
     }
@@ -225,7 +331,10 @@ const VendorApplicationsList = () => {
     <div className="vendor-applications">
       <div className="vendor-applications-header">
         <h2>Vendor Participation Requests</h2>
-        <button onClick={fetchVendorApplications} className="refresh-btn">
+        <button onClick={() => {
+          fetchVendorApplications();
+          fetchLoyaltyApplications();
+        }} className="refresh-btn">
           🔄 Refresh
         </button>
       </div>
@@ -234,7 +343,7 @@ const VendorApplicationsList = () => {
         <div className="summary-card">
           <h3>Total Applications</h3>
           <p className="summary-number">
-            {(applications.bazaarApplications?.count || 0) + (applications.boothApplications?.count || 0)}
+            {(applications.bazaarApplications?.count || 0) + (applications.boothApplications?.count || 0) + (loyaltyApplications?.count || 0)}
           </p>
         </div>
         <div className="summary-card">
@@ -246,10 +355,15 @@ const VendorApplicationsList = () => {
           <p className="summary-number">{applications.boothApplications?.count || 0}</p>
         </div>
         <div className="summary-card">
+          <h3>Loyalty Applications</h3>
+          <p className="summary-number">{loyaltyApplications?.count || 0}</p>
+        </div>
+        <div className="summary-card">
           <h3>Pending Review</h3>
           <p className="summary-number">
             {(applications.bazaarApplications?.applications?.filter(app => app.status === 'pending').length || 0) +
-             (applications.boothApplications?.applications?.filter(app => app.status === 'pending').length || 0)}
+             (applications.boothApplications?.applications?.filter(app => app.status === 'pending').length || 0) +
+             (loyaltyApplications?.applications?.filter(app => app.status === 'pending').length || 0)}
           </p>
         </div>
       </div>
@@ -308,6 +422,141 @@ const VendorApplicationsList = () => {
             )}
           </div>
         </div>
+
+        {/* Loyalty Program Applications Column */}
+        <div className="application-type">
+          <h3>🎁 Loyalty Program Applications ({loyaltyApplications?.count || 0})</h3>
+          <div className="applications-list">
+            {loyaltyApplications?.applications?.length > 0 ? (
+              loyaltyApplications.applications.map(app => (
+                <LoyaltyApplicationCard 
+                  key={app._id} 
+                  application={app} 
+                  formatDate={formatDate}
+                  onApprove={handleApproveLoyalty}
+                  onReject={handleRejectLoyalty}
+                  rejectionReasons={rejectionReasons}
+                  setRejectionReasons={setRejectionReasons}
+                  processing={processing}
+                />
+              ))
+            ) : (
+              <p className="no-applications">No loyalty program applications found</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Loyalty Application Card Component
+const LoyaltyApplicationCard = ({ 
+  application, 
+  formatDate,
+  onApprove,
+  onReject,
+  rejectionReasons,
+  setRejectionReasons,
+  processing
+}) => {
+  const getStatusBadgeClass = (status) => {
+    switch (status) {
+      case 'pending': return 'status-pending';
+      case 'approved': return 'status-approved';
+      case 'rejected': return 'status-rejected';
+      default: return 'status-pending';
+    }
+  };
+
+  const isProcessing = processing[application._id];
+
+  return (
+    <div className="application-card">
+      <div className="card-header">
+        <h4>Loyalty Program Application</h4>
+        <span className={`status-badge ${getStatusBadgeClass(application.status)}`}>
+          {application.status.charAt(0).toUpperCase() + application.status.slice(1)}
+        </span>
+      </div>
+      
+      <div className="card-body">
+        <p><strong>Vendor:</strong> {application.vendorId?.companyName || 'Unknown Vendor'}</p>
+        <p><strong>Contact:</strong> {application.vendorId?.email || 'No email provided'}</p>
+        <p><strong>Applied:</strong> {formatDate(application.createdAt)}</p>
+        <p><strong>Discount Rate:</strong> {application.discountRate}%</p>
+        <p><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px' }}>{application.promoCode}</code></p>
+        <div style={{ marginTop: '12px' }}>
+          <strong>Terms and Conditions:</strong>
+          <div style={{ 
+            marginTop: '8px', 
+            padding: '12px', 
+            background: '#f8f9fa', 
+            borderRadius: '6px',
+            border: '1px solid #dee2e6',
+            whiteSpace: 'pre-wrap',
+            fontSize: '14px'
+          }}>
+            {application.termsAndConditions}
+          </div>
+        </div>
+
+        {/* Show rejection reason if application was rejected */}
+        {application.status === 'rejected' && application.rejectionReason && (
+          <p style={{ color: '#dc3545', fontStyle: 'italic', marginTop: '10px' }}>
+            <strong>Rejection Reason:</strong> {application.rejectionReason}
+          </p>
+        )}
+
+        {/* Show reviewed info */}
+        {application.status !== 'pending' && application.reviewedAt && (
+          <p style={{ fontSize: '12px', color: '#666', marginTop: '10px' }}>
+            <strong>Reviewed:</strong> {formatDate(application.reviewedAt)} by {application.reviewedBy?.firstName || 'Admin'}
+          </p>
+        )}
+      </div>
+
+      {/* Approval/Rejection Actions - Only show for pending applications */}
+      {application.status === 'pending' && (
+        <div className="card-actions">
+          <button 
+            onClick={() => onApprove(application._id)}
+            disabled={isProcessing}
+            className="btn-approve"
+          >
+            {isProcessing === 'approving' ? 'Approving...' : 'Approve'}
+          </button>
+          <div className="reject-section">
+            <input
+              type="text"
+              placeholder="Rejection reason..."
+              value={rejectionReasons[application._id] || ''}
+              onChange={(e) => setRejectionReasons(prev => ({
+                ...prev,
+                [application._id]: e.target.value
+              }))}
+              disabled={isProcessing}
+            />
+            <button 
+              onClick={() => onReject(application._id)}
+              disabled={isProcessing || !rejectionReasons[application._id]?.trim()}
+              className="btn-reject"
+            >
+              {isProcessing === 'rejecting' ? 'Rejecting...' : 'Reject'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Status information */}
+      <div style={{ 
+        fontSize: '12px', 
+        color: '#666', 
+        borderTop: '1px solid #eee', 
+        paddingTop: '10px',
+        marginTop: '10px'
+      }}>
+        <strong>Application ID:</strong> {application._id}
       </div>
     </div>
   );
