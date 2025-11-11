@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import LogoutButton from '../components/LogoutButton';
 import { vendorAPI, boothAPI, vendorApplicationsAPI } from '../services/api';
 import PaymentModal from '../components/PaymentModal';
+import BoothLocationPicker from '../components/BoothLocationPicker';
 
 const VendorDashboard = () => {
   const [bazaars, setBazaars] = useState([]);
@@ -691,8 +692,11 @@ const VendorDashboard = () => {
                   </select>
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
-                  <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Booth Location</label>
-                  <input style={{ width: '100%', padding: 8 }} placeholder="e.g., A3 on map" value={boothForm.boothLocation} onChange={e => setBoothForm({ ...boothForm, boothLocation: e.target.value })} />
+                  <BoothLocationPicker
+                    value={boothForm.boothLocation}
+                    onChange={(location) => setBoothForm({ ...boothForm, boothLocation: location })}
+                    mapImageSrc="/platform-booth-map.png"
+                  />
                 </div>
               </div>
 
