@@ -333,6 +333,71 @@ const ApplicationCard = ({
             <strong>Rejection Reason:</strong> {application.rejectionReason}
           </p>
         )}
+
+        {/* Display Attendees with ID Images */}
+        {application.attendees && application.attendees.length > 0 && (
+          <div style={{ 
+            marginTop: '15px', 
+            padding: '15px', 
+            background: '#f8f9fa', 
+            borderRadius: '8px',
+            border: '1px solid #dee2e6'
+          }}>
+            <h5 style={{ marginTop: 0, marginBottom: '12px', color: '#495057' }}>
+              📋 Attendees & ID Documents ({application.attendees.length})
+            </h5>
+            <div style={{ display: 'grid', gap: '12px' }}>
+              {application.attendees.map((attendee, idx) => (
+                <div 
+                  key={idx} 
+                  style={{ 
+                    padding: '12px', 
+                    background: 'white', 
+                    borderRadius: '6px',
+                    border: '1px solid #dee2e6'
+                  }}
+                >
+                  <div style={{ marginBottom: '8px' }}>
+                    <strong style={{ color: '#212529' }}>{attendee.name}</strong>
+                    <span style={{ color: '#6c757d', marginLeft: '8px' }}>({attendee.email})</span>
+                  </div>
+                  {attendee.idImage && (
+                    <div style={{ marginTop: '8px' }}>
+                      <p style={{ fontSize: '13px', fontWeight: 600, marginBottom: '6px', color: '#495057' }}>
+                        ID Document:
+                      </p>
+                      <img 
+                        src={attendee.idImage} 
+                        alt={`ID for ${attendee.name}`}
+                        style={{ 
+                          maxWidth: '100%', 
+                          maxHeight: '300px', 
+                          border: '2px solid #dee2e6', 
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                        }}
+                        onClick={() => {
+                          // Open in new window for full view
+                          const newWindow = window.open();
+                          newWindow.document.write(`
+                            <html>
+                              <head><title>ID Document - ${attendee.name}</title></head>
+                              <body style="margin:0; padding:20px; background:#f5f5f5; display:flex; justify-content:center; align-items:center; min-height:100vh;">
+                                <img src="${attendee.idImage}" style="max-width:90%; max-height:90vh; border:2px solid #ddd; border-radius:8px; box-shadow:0 4px 8px rgba(0,0,0,0.2);" />
+                              </body>
+                            </html>
+                          `);
+                        }}
+                        title="Click to view full size"
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Approval/Rejection Actions - Only show for pending applications */}

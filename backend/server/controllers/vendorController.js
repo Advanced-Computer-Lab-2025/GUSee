@@ -32,7 +32,7 @@ exports.applyToBazaar = async (req, res) => {
     }
 
     if (!Array.isArray(attendees) || attendees.length === 0 || attendees.length > 5) {
-      return res.status(400).json({ message: 'Provide 1 to 5 attendees with name and email.' });
+      return res.status(400).json({ message: 'Provide 1 to 5 attendees with name, email, and ID image.' });
     }
 
     const bazaar = await Bazaar.findById(id);
@@ -51,11 +51,25 @@ exports.applyToBazaar = async (req, res) => {
     }
 
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const cleanedAttendees = attendees.map(a => ({ name: String(a.name || '').trim(), email: String(a.email || '').trim().toLowerCase() }))
-      .filter(a => a.name && a.email && emailRe.test(a.email));
+    const cleanedAttendees = attendees.map(a => {
+      const name = String(a.name || '').trim();
+      const email = String(a.email || '').trim().toLowerCase();
+      const idImage = String(a.idImage || '').trim();
+      
+      // Validate base64 image format (should start with data:image/;base64,)
+      if (!idImage || !idImage.startsWith('data:image/')) {
+        return null;
+      }
+      
+      if (!name || !email || !emailRe.test(email)) {
+        return null;
+      }
+      
+      return { name, email, idImage };
+    }).filter(a => a !== null);
 
     if (cleanedAttendees.length !== attendees.length) {
-      return res.status(400).json({ message: 'All attendees must have valid name and email.' });
+      return res.status(400).json({ message: 'All attendees must have valid name, email, and ID image.' });
     }
 
     const app = new BazaarApplication({
@@ -88,15 +102,30 @@ exports.applyForBooth = async (req, res) => {
       return res.status(400).json({ message: 'Booth location is required.' });
     }
     if (!Array.isArray(attendees) || attendees.length === 0 || attendees.length > 5) {
-      return res.status(400).json({ message: 'Provide 1 to 5 attendees with name and email.' });
+      return res.status(400).json({ message: 'Provide 1 to 5 attendees with name, email, and ID image.' });
     }
 
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const cleanedAttendees = attendees
-      .map(a => ({ name: String(a.name || '').trim(), email: String(a.email || '').trim().toLowerCase() }))
-      .filter(a => a.name && a.email && emailRe.test(a.email));
+      .map(a => {
+        const name = String(a.name || '').trim();
+        const email = String(a.email || '').trim().toLowerCase();
+        const idImage = String(a.idImage || '').trim();
+        
+        // Validate base64 image format (should start with data:image/;base64,)
+        if (!idImage || !idImage.startsWith('data:image/')) {
+          return null;
+        }
+        
+        if (!name || !email || !emailRe.test(email)) {
+          return null;
+        }
+        
+        return { name, email, idImage };
+      })
+      .filter(a => a !== null);
     if (cleanedAttendees.length !== attendees.length) {
-      return res.status(400).json({ message: 'All attendees must have valid name and email.' });
+      return res.status(400).json({ message: 'All attendees must have valid name, email, and ID image.' });
     }
 
     const app = new BoothApplication({

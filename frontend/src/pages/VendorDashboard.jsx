@@ -8,11 +8,11 @@ const VendorDashboard = () => {
   const [error, setError] = useState('');
   const [showList, setShowList] = useState(false);
   const [showApplyFor, setShowApplyFor] = useState(null); // bazaarId
-  const [form, setForm] = useState({ boothSize: '2x2', attendees: [{ name: '', email: '' }] });
+  const [form, setForm] = useState({ boothSize: '2x2', attendees: [{ name: '', email: '', idImage: '' }] });
   const [submitting, setSubmitting] = useState(false);
   // Standalone booth application (independent from bazaars)
   const [showBoothForm, setShowBoothForm] = useState(false);
-  const [boothForm, setBoothForm] = useState({ boothSize: '2x2', durationWeeks: 1, boothLocation: '', attendees: [{ name: '', email: '' }] });
+  const [boothForm, setBoothForm] = useState({ boothSize: '2x2', durationWeeks: 1, boothLocation: '', attendees: [{ name: '', email: '', idImage: '' }] });
   // Accepted applications
   const [acceptedApplications, setAcceptedApplications] = useState([]);
   const [showAcceptedApplications, setShowAcceptedApplications] = useState(false);
@@ -118,7 +118,92 @@ const VendorDashboard = () => {
 
   const addAttendee = () => {
     if (form.attendees.length >= 5) return;
-    setForm({ ...form, attendees: [...form.attendees, { name: '', email: '' }] });
+    setForm({ ...form, attendees: [...form.attendees, { name: '', email: '', idImage: '' }] });
+  };
+
+  // Compress image before converting to base64
+  const compressImage = (file, maxWidth = 1200, maxHeight = 1200, quality = 0.8) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          // Calculate new dimensions
+          if (width > height) {
+            if (width > maxWidth) {
+              height = (height * maxWidth) / width;
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = (width * maxHeight) / height;
+              height = maxHeight;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Convert to base64 with compression
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                reject(new Error('Failed to compress image'));
+                return;
+              }
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error('Failed to read compressed image'));
+              reader.readAsDataURL(blob);
+            },
+            'image/jpeg',
+            quality
+          );
+        };
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Handle ID image upload and convert to base64
+  const handleIdImageUpload = async (idx, file, isBooth = false) => {
+    if (!file) return;
+    
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      setError('Please upload a valid image file.');
+      return;
+    }
+    
+    // Validate file size (max 10MB before compression)
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Image size must be less than 10MB.');
+      return;
+    }
+    
+    try {
+      setError('');
+      // Compress the image before converting to base64
+      const compressedBase64 = await compressImage(file);
+      
+      if (isBooth) {
+        boothUpdateAttendee(idx, 'idImage', compressedBase64);
+      } else {
+        updateAttendee(idx, 'idImage', compressedBase64);
+      }
+    } catch (err) {
+      setError('Failed to process image. Please try again.');
+      console.error('Image compression error:', err);
+    }
   };
 
   const removeAttendee = (idx) => {
@@ -133,23 +218,23 @@ const VendorDashboard = () => {
 
   const openApply = (bazaarId) => {
     setShowApplyFor(bazaarId);
-    setForm({ boothSize: '2x2', attendees: [{ name: '', email: '' }] });
+    setForm({ boothSize: '2x2', attendees: [{ name: '', email: '', idImage: '' }] });
   };
 
   const submitApplication = async (bazaarId) => {
     try {
-      // Frontend email validation
+      // Frontend validation
       const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      const invalid = form.attendees.some(a => !a.name || !emailRe.test(String(a.email || '')));
+      const invalid = form.attendees.some(a => !a.name || !emailRe.test(String(a.email || '')) || !a.idImage);
       if (invalid) {
-        setError('Please provide valid names and emails for all attendees.');
+        setError('Please provide valid names, emails, and ID images for all attendees.');
         return;
       }
       setSubmitting(true);
       setError('');
       const payload = {
         boothSize: form.boothSize,
-        attendees: form.attendees.filter(a => a.name && a.email)
+        attendees: form.attendees.filter(a => a.name && a.email && a.idImage)
       };
       await vendorAPI.applyToBazaar(bazaarId, payload);
       setShowApplyFor(null);
@@ -164,7 +249,7 @@ const VendorDashboard = () => {
   // ----- Standalone booth form helpers -----
   const boothAddAttendee = () => {
     if (boothForm.attendees.length >= 5) return;
-    setBoothForm({ ...boothForm, attendees: [...boothForm.attendees, { name: '', email: '' }] });
+    setBoothForm({ ...boothForm, attendees: [...boothForm.attendees, { name: '', email: '', idImage: '' }] });
   };
   const boothRemoveAttendee = (idx) => {
     const next = boothForm.attendees.filter((_, i) => i !== idx);
@@ -179,9 +264,9 @@ const VendorDashboard = () => {
   };
   const submitBoothForm = async () => {
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const invalid = boothForm.attendees.some(a => !a.name || !emailRe.test(String(a.email || '')));
+    const invalid = boothForm.attendees.some(a => !a.name || !emailRe.test(String(a.email || '')) || !a.idImage);
     if (invalid) {
-      setError('Please provide valid names and emails for all attendees.');
+      setError('Please provide valid names, emails, and ID images for all attendees.');
       return;
     }
     if (![1,2,3,4].includes(Number(boothForm.durationWeeks))) {
@@ -197,7 +282,7 @@ const VendorDashboard = () => {
         boothSize: boothForm.boothSize,
         durationWeeks: Number(boothForm.durationWeeks),
         boothLocation: boothForm.boothLocation,
-        attendees: boothForm.attendees.filter(a => a.name && a.email)
+        attendees: boothForm.attendees.filter(a => a.name && a.email && a.idImage)
       });
       alert('Booth application submitted');
       setShowBoothForm(false);
@@ -281,18 +366,44 @@ const VendorDashboard = () => {
               </div>
 
               <div style={{ marginTop: 16 }}>
-                <strong>Attendees (max 5)</strong>
+                <strong>Attendees (max 5) - Upload ID for each attendee</strong>
                 {boothForm.attendees.map((a, idx) => (
-                  <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8, margin: '8px 0' }}>
-                    <input style={{ padding: 8 }} placeholder="Name" value={a.name} onChange={e => boothUpdateAttendee(idx, 'name', e.target.value)} />
-                    <input style={{ padding: 8 }} placeholder="Email" value={a.email} onChange={e => boothUpdateAttendee(idx, 'email', e.target.value)} />
+                  <div key={idx} style={{ border: '1px solid #ddd', padding: '12px', borderRadius: '8px', margin: '12px 0' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                      <input style={{ padding: 8 }} placeholder="Name" value={a.name} onChange={e => boothUpdateAttendee(idx, 'name', e.target.value)} />
+                      <input style={{ padding: 8 }} placeholder="Email" value={a.email} onChange={e => boothUpdateAttendee(idx, 'email', e.target.value)} />
+                    </div>
+                    <div style={{ marginBottom: 8 }}>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: 4, fontSize: '14px' }}>
+                        Upload ID Image (Required)
+                      </label>
+                      <input 
+                        type="file" 
+                        accept="image/*" 
+                        style={{ padding: 8, width: '100%' }}
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) handleIdImageUpload(idx, file, true);
+                        }}
+                      />
+                      {a.idImage && (
+                        <div style={{ marginTop: 8 }}>
+                          <img 
+                            src={a.idImage} 
+                            alt="ID Preview" 
+                            style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
+                          />
+                          <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ ID uploaded</p>
+                        </div>
+                      )}
+                    </div>
                     {boothForm.attendees.length > 1 && (
-                      <button type="button" onClick={() => boothRemoveAttendee(idx)}>Remove</button>
+                      <button type="button" onClick={() => boothRemoveAttendee(idx)} style={{ padding: '6px 12px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Remove Attendee</button>
                     )}
                   </div>
                 ))}
                 {boothForm.attendees.length < 5 && (
-                  <button type="button" onClick={boothAddAttendee}>Add attendee</button>
+                  <button type="button" onClick={boothAddAttendee} style={{ padding: '8px 16px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Add attendee</button>
                 )}
               </div>
 
@@ -497,18 +608,44 @@ const VendorDashboard = () => {
                           </select>
                         </div>
                         <div>
-                          <strong>Attendees (max 5)</strong>
+                          <strong>Attendees (max 5) - Upload ID for each attendee</strong>
                           {form.attendees.map((a, idx) => (
-                            <div key={idx} style={{ display: 'flex', gap: 8, margin: '6px 0' }}>
-                              <input placeholder="Name" value={a.name} onChange={e => updateAttendee(idx, 'name', e.target.value)} />
-                              <input placeholder="Email" value={a.email} onChange={e => updateAttendee(idx, 'email', e.target.value)} />
+                            <div key={idx} style={{ border: '1px solid #ddd', padding: '12px', borderRadius: '8px', margin: '12px 0' }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                                <input placeholder="Name" value={a.name} onChange={e => updateAttendee(idx, 'name', e.target.value)} style={{ padding: 8 }} />
+                                <input placeholder="Email" value={a.email} onChange={e => updateAttendee(idx, 'email', e.target.value)} style={{ padding: 8 }} />
+                              </div>
+                              <div style={{ marginBottom: 8 }}>
+                                <label style={{ display: 'block', fontWeight: 600, marginBottom: 4, fontSize: '14px' }}>
+                                  Upload ID Image (Required)
+                                </label>
+                                <input 
+                                  type="file" 
+                                  accept="image/*" 
+                                  style={{ padding: 8, width: '100%' }}
+                                  onChange={(e) => {
+                                    const file = e.target.files[0];
+                                    if (file) handleIdImageUpload(idx, file, false);
+                                  }}
+                                />
+                                {a.idImage && (
+                                  <div style={{ marginTop: 8 }}>
+                                    <img 
+                                      src={a.idImage} 
+                                      alt="ID Preview" 
+                                      style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
+                                    />
+                                    <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ ID uploaded</p>
+                                  </div>
+                                )}
+                              </div>
                               {form.attendees.length > 1 && (
-                                <button type="button" onClick={() => removeAttendee(idx)}>Remove</button>
+                                <button type="button" onClick={() => removeAttendee(idx)} style={{ padding: '6px 12px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Remove Attendee</button>
                               )}
                             </div>
                           ))}
                           {form.attendees.length < 5 && (
-                            <button type="button" onClick={addAttendee}>Add attendee</button>
+                            <button type="button" onClick={addAttendee} style={{ padding: '8px 16px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Add attendee</button>
                           )}
                         </div>
 

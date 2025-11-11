@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 
 const attendeeSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
-  email: { type: String, required: true, trim: true, lowercase: true }
+  email: { type: String, required: true, trim: true, lowercase: true },
+  idImage: { type: String, required: true } // Base64 encoded ID image
 }, { _id: false });
 
 const boothApplicationSchema = new mongoose.Schema({
