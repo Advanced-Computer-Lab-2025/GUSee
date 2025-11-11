@@ -16,7 +16,10 @@ const PaymentModal = ({
   registration, 
   amount, 
   eventName,
-  onPaymentSuccess 
+  onPaymentSuccess,
+  isVendorPayment = false,
+  applicationId = null,
+  applicationType = null
 }) => {
   const [walletBalance, setWalletBalance] = useState(0);
   const [useWallet, setUseWallet] = useState(true);
@@ -79,22 +82,40 @@ const PaymentModal = ({
         }
 
         // In production, create payment intent with Stripe
-        const intentRes = await fetch(`${API_ROOT}/api/payments/create-intent`, {
+        const intentEndpoint = isVendorPayment 
+          ? `${API_ROOT}/api/payments/vendor/create-intent`
+          : `${API_ROOT}/api/payments/create-intent`;
+        
+        const intentBody = isVendorPayment
+          ? {
+              applicationId: applicationId || registration._id,
+              applicationType: applicationType || registration.kind,
+              amount: cardAmount
+            }
+          : {
+              registrationId: registration._id,
+              amount: cardAmount
+            };
+        
+        const intentRes = await fetch(intentEndpoint, {
           method: 'POST',
           headers: authHeaders,
           credentials: 'include',
-          body: JSON.stringify({
-            registrationId: registration._id,
-            amount: cardAmount
-          })
+          body: JSON.stringify(intentBody)
         });
 
         if (!intentRes.ok) {
-          throw new Error('Failed to create payment intent');
+          const errorData = await intentRes.json().catch(() => ({ message: 'Unknown error' }));
+          throw new Error(errorData.message || 'Failed to create payment intent');
         }
 
         const intentData = await intentRes.json();
         stripePaymentIntentId = intentData.paymentIntentId;
+        
+        // If it's a mock payment intent (Stripe not configured), we'll skip actual Stripe confirmation
+        if (intentData.mock) {
+          console.log('Using mock payment intent (Stripe not configured)');
+        }
 
         // Simulate Stripe payment confirmation
         // In production, use Stripe.js to confirm payment
@@ -102,16 +123,30 @@ const PaymentModal = ({
       }
 
       // Process payment
-      const paymentRes = await fetch(`${API_ROOT}/api/payments/process`, {
+      const paymentEndpoint = isVendorPayment
+        ? `${API_ROOT}/api/payments/vendor/process`
+        : `${API_ROOT}/api/payments/process`;
+      
+      const paymentBody = isVendorPayment
+        ? {
+            applicationId: applicationId || registration._id,
+            applicationType: applicationType || registration.kind,
+            paymentMethod: needsCard ? (walletAmount > 0 ? 'mixed' : 'card') : 'wallet',
+            useWallet: useWallet && walletBalance > 0,
+            stripePaymentIntentId: stripePaymentIntentId
+          }
+        : {
+            registrationId: registration._id,
+            paymentMethod: needsCard ? (walletAmount > 0 ? 'mixed' : 'card') : 'wallet',
+            useWallet: useWallet && walletBalance > 0,
+            stripePaymentIntentId: stripePaymentIntentId
+          };
+      
+      const paymentRes = await fetch(paymentEndpoint, {
         method: 'POST',
         headers: authHeaders,
         credentials: 'include',
-        body: JSON.stringify({
-          registrationId: registration._id,
-          paymentMethod: needsCard ? (walletAmount > 0 ? 'mixed' : 'card') : 'wallet',
-          useWallet: useWallet && walletBalance > 0,
-          stripePaymentIntentId: stripePaymentIntentId
-        })
+        body: JSON.stringify(paymentBody)
       });
 
       if (!paymentRes.ok) {

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import LogoutButton from '../components/LogoutButton';
 import { vendorAPI, boothAPI, vendorApplicationsAPI } from '../services/api';
+import PaymentModal from '../components/PaymentModal';
 
 const VendorDashboard = () => {
   const [bazaars, setBazaars] = useState([]);
@@ -22,6 +23,8 @@ const VendorDashboard = () => {
   const [showAllApplications, setShowAllApplications] = useState(false);
   const [loadingAllApplications, setLoadingAllApplications] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'pending', 'approved', 'rejected'
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [selectedApplication, setSelectedApplication] = useState(null);
 
   const handleToggleUpcoming = async () => {
     // If visible, hide and return
@@ -91,6 +94,21 @@ const VendorDashboard = () => {
   };
 
   const formatDate = (d) => new Date(d).toLocaleString();
+  
+  const handlePaymentClick = (application) => {
+    setSelectedApplication(application);
+    setPaymentModalOpen(true);
+  };
+  
+  const handlePaymentSuccess = () => {
+    setPaymentModalOpen(false);
+    setSelectedApplication(null);
+    // Refresh accepted applications
+    if (showAcceptedApplications) {
+      handleToggleAcceptedApplications();
+      setTimeout(() => handleToggleAcceptedApplications(), 100);
+    }
+  };
 
   const getStatusBadge = (status) => {
     const styles = {
@@ -477,6 +495,61 @@ const VendorDashboard = () => {
                           ))}
                         </ul>
                       </div>
+                      
+                      {/* Payment Section */}
+                      {app.participationFee > 0 && (
+                        <div style={{ 
+                          marginTop: '16px', 
+                          padding: '16px', 
+                          background: app.paymentStatus === 'completed' ? '#d4edda' : '#fff3cd',
+                          border: `1px solid ${app.paymentStatus === 'completed' ? '#c3e6cb' : '#ffeaa7'}`,
+                          borderRadius: '8px'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <strong style={{ fontSize: '16px' }}>Participation Fee:</strong>
+                            <span style={{ fontSize: '18px', fontWeight: '700', color: '#28a745' }}>
+                              ${app.participationFee.toFixed(2)}
+                            </span>
+                          </div>
+                          <p style={{ margin: '4px 0', fontSize: '14px', color: '#666' }}>
+                            <strong>Payment Deadline:</strong> {formatDate(app.paymentDeadline)}
+                          </p>
+                          <p style={{ margin: '4px 0', fontSize: '14px' }}>
+                            <strong>Status:</strong> 
+                            <span style={{ 
+                              marginLeft: '8px',
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              background: app.paymentStatus === 'completed' ? '#28a745' : 
+                                         (new Date(app.paymentDeadline) < new Date() ? '#dc3545' : '#ffc107'),
+                              color: 'white',
+                              fontWeight: '600',
+                              fontSize: '12px'
+                            }}>
+                              {app.paymentStatus === 'completed' ? '✓ Paid' : 
+                               (new Date(app.paymentDeadline) < new Date() ? '⚠ Overdue' : '⏳ Pending')}
+                            </span>
+                          </p>
+                          {app.paymentStatus !== 'completed' && (
+                            <button
+                              onClick={() => handlePaymentClick(app)}
+                              style={{
+                                marginTop: '12px',
+                                padding: '10px 20px',
+                                background: '#007bff',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '14px'
+                              }}
+                            >
+                              Pay Fees
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -664,6 +737,28 @@ const VendorDashboard = () => {
           )}
         </div>
       </main>
+      
+      {/* Payment Modal */}
+      {paymentModalOpen && selectedApplication && (
+        <PaymentModal
+          open={paymentModalOpen}
+          onClose={() => {
+            setPaymentModalOpen(false);
+            setSelectedApplication(null);
+          }}
+          registration={{
+            _id: selectedApplication.id,
+            kind: selectedApplication.type === 'bazaar' ? 'bazaar' : 'booth',
+            eventId: selectedApplication.id
+          }}
+          amount={selectedApplication.participationFee}
+          eventName={selectedApplication.type === 'bazaar' ? selectedApplication.bazaarName : 'Booth Setup'}
+          onPaymentSuccess={handlePaymentSuccess}
+          isVendorPayment={true}
+          applicationId={selectedApplication.id}
+          applicationType={selectedApplication.type}
+        />
+      )}
     </div>
   );
 };

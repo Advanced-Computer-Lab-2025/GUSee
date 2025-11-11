@@ -13,6 +13,13 @@ const boothApplicationSchema = new mongoose.Schema({
   boothLocation: { type: String, required: true, trim: true },
   attendees: { type: [attendeeSchema], validate: v => Array.isArray(v) && v.length > 0 && v.length <= 5 },
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  participationFee: { type: Number, default: 0, min: 0 },
+  paymentDeadline: { type: Date, default: null },
+  paymentStatus: { type: String, enum: ['pending', 'completed', 'overdue'], default: 'pending' },
+  paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  reviewedAt: { type: Date, default: null },
+  rejectionReason: { type: String, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });

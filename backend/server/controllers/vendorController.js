@@ -178,7 +178,11 @@ exports.getMyAcceptedApplications = async (req, res) => {
       attendees: app.attendees,
       status: app.status,
       appliedAt: app.createdAt,
-      approvedAt: app.updatedAt
+      approvedAt: app.updatedAt,
+      participationFee: app.participationFee || 0,
+      paymentDeadline: app.paymentDeadline,
+      paymentStatus: app.paymentStatus || 'pending',
+      paymentId: app.paymentId
     }));
 
     const formattedBoothApps = boothApplications.map(app => ({
@@ -190,7 +194,11 @@ exports.getMyAcceptedApplications = async (req, res) => {
       attendees: app.attendees,
       status: app.status,
       appliedAt: app.createdAt,
-      approvedAt: app.updatedAt
+      approvedAt: app.updatedAt,
+      participationFee: app.participationFee || 0,
+      paymentDeadline: app.paymentDeadline,
+      paymentStatus: app.paymentStatus || 'pending',
+      paymentId: app.paymentId
     }));
 
     const allApplications = [...formattedBazaarApps, ...formattedBoothApps]

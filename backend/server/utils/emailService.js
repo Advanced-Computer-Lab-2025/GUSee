@@ -58,6 +58,86 @@ If you didn't request this, please contact administrator.`;
   }
 };
 
+// Send vendor acceptance email with payment information
+const sendVendorAcceptanceEmail = async (email, companyName, applicationType, eventName, participationFee, paymentDeadline, boothSize, location, durationWeeks = null) => {
+  const deadlineDate = new Date(paymentDeadline).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  let subject, text;
+  
+  if (applicationType === 'bazaar') {
+    subject = `Your Bazaar Application Has Been Approved - Payment Required`;
+    text = `Dear ${companyName},
+
+Congratulations! Your application to participate in "${eventName}" has been approved.
+
+Application Details:
+- Event: ${eventName}
+- Location: ${location}
+- Booth Size: ${boothSize}
+
+Payment Information:
+- Participation Fee: $${participationFee.toFixed(2)}
+- Payment Deadline: ${deadlineDate}
+
+IMPORTANT: Please complete your payment within 3 days (by ${deadlineDate}) to secure your participation.
+
+You can make the payment by logging into your vendor dashboard and accessing your accepted applications.
+
+If you have any questions, please contact the events office.
+
+Best regards,
+Events Office`;
+  } else {
+    const durationText = durationWeeks ? `${durationWeeks} week${durationWeeks > 1 ? 's' : ''}` : '';
+    subject = `Your Booth Application Has Been Approved - Payment Required`;
+    text = `Dear ${companyName},
+
+Congratulations! Your booth application has been approved.
+
+Application Details:
+- Booth Size: ${boothSize}
+- Location: ${location}
+${durationWeeks ? `- Duration: ${durationText}` : ''}
+
+Payment Information:
+- Participation Fee: $${participationFee.toFixed(2)}
+- Payment Deadline: ${deadlineDate}
+
+IMPORTANT: Please complete your payment within 3 days (by ${deadlineDate}) to secure your booth.
+
+You can make the payment by logging into your vendor dashboard and accessing your accepted applications.
+
+If you have any questions, please contact the events office.
+
+Best regards,
+Events Office`;
+  }
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: subject,
+    text: text
+  };
+
+  try {
+    console.log('🔧 Sending vendor acceptance email to:', email);
+    const result = await transporter.sendMail(mailOptions);
+    console.log('✅ Vendor acceptance email sent successfully to:', email);
+    return true;
+  } catch (error) {
+    console.error('❌ Error sending vendor acceptance email:', error);
+    return false;
+  }
+};
+
 module.exports = {
-  sendVerificationEmail
+  sendVerificationEmail,
+  sendVendorAcceptanceEmail
 };

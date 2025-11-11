@@ -3,6 +3,8 @@ const Registration = require('../models/Registration');
 const User = require('../models/User');
 const Workshop = require('../models/Workshop');
 const Trip = require('../models/Trip');
+const BazaarApplication = require('../models/BazaarApplication');
+const BoothApplication = require('../models/BoothApplication');
 const { v4: uuidv4 } = require('uuid');
 
 // Initialize Stripe (will be configured with environment variables)
@@ -318,6 +320,229 @@ exports.checkPaymentRequired = async (req, res) => {
   } catch (error) {
     console.error('Check payment required error:', error);
     res.status(500).json({ message: error.message || 'Failed to check payment requirement' });
+  }
+};
+
+// Process vendor participation fee payment
+exports.processVendorPayment = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { applicationId, applicationType, paymentMethod, useWallet, stripePaymentIntentId } = req.body;
+
+    if (!applicationId || !applicationType) {
+      return res.status(400).json({ message: 'Application ID and type are required' });
+    }
+
+    // Get the application
+    const ApplicationModel = applicationType === 'bazaar' ? BazaarApplication : BoothApplication;
+    const application = await ApplicationModel.findOne({ _id: applicationId, vendorId: userId });
+    
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    // Check if already paid
+    if (application.paymentStatus === 'completed') {
+      return res.status(400).json({ message: 'Participation fee already paid' });
+    }
+
+    // Check if application is approved
+    if (application.status !== 'approved') {
+      return res.status(400).json({ message: 'Application must be approved before payment' });
+    }
+
+    const participationFee = application.participationFee || 0;
+    if (participationFee === 0) {
+      return res.status(400).json({ message: 'No participation fee required for this application' });
+    }
+
+    // Get vendor
+    const Vendor = require('../models/Vendor');
+    const vendor = await Vendor.findById(userId);
+    if (!vendor) {
+      return res.status(404).json({ message: 'Vendor not found' });
+    }
+
+    // Check if vendor has a User account with wallet (vendors might have both)
+    // First try to find User by email (vendors might have linked User accounts)
+    const user = await User.findOne({ email: vendor.email });
+    let walletBalance = 0;
+    if (user && user.wallet) {
+      walletBalance = user.wallet.balance || 0;
+    }
+    
+    // If no User account found, vendors can still pay with card only
+
+    let walletAmount = 0;
+    let cardAmount = 0;
+    let finalPaymentMethod = paymentMethod;
+
+    // Calculate payment split
+    if (useWallet && walletBalance > 0) {
+      walletAmount = Math.min(walletBalance, participationFee);
+      cardAmount = participationFee - walletAmount;
+      
+      if (cardAmount > 0) {
+        finalPaymentMethod = 'mixed';
+      } else {
+        finalPaymentMethod = 'wallet';
+      }
+    } else {
+      cardAmount = participationFee;
+      finalPaymentMethod = 'card';
+    }
+
+    // Verify Stripe payment if card is used
+    if (cardAmount > 0) {
+      if (!stripePaymentIntentId) {
+        return res.status(400).json({ message: 'Stripe payment intent ID required for card payment' });
+      }
+
+      // If Stripe is not configured and it's a mock payment, allow it for testing
+      if (!stripe) {
+        if (stripePaymentIntentId.startsWith('mock_')) {
+          console.warn('Mock payment intent detected - allowing payment for testing');
+        } else {
+          return res.status(503).json({ message: 'Payment service not configured' });
+        }
+      } else {
+        try {
+          const paymentIntent = await stripe.paymentIntents.retrieve(stripePaymentIntentId);
+          
+          if (paymentIntent.status !== 'succeeded') {
+            return res.status(400).json({ message: 'Card payment not completed' });
+          }
+        } catch (stripeError) {
+          console.error('Stripe verification error:', stripeError);
+          return res.status(400).json({ 
+            message: 'Payment verification failed: ' + (stripeError.message || 'Unknown error')
+          });
+        }
+      }
+    }
+
+    // Create payment record
+    const eventName = applicationType === 'bazaar' 
+      ? (await require('../models/Bazaar').findById(application.bazaarId))?.name || 'Bazaar Participation'
+      : 'Booth Setup';
+    
+    const payment = new Payment({
+      userId,
+      eventType: applicationType === 'bazaar' ? 'bazaar' : 'booth',
+      eventId: applicationId,
+      eventName: eventName,
+      amount: participationFee,
+      paymentMethod: finalPaymentMethod,
+      walletAmount,
+      cardAmount,
+      status: 'completed',
+      stripePaymentIntentId: stripePaymentIntentId || null,
+      transactionId: uuidv4(),
+      metadata: {
+        applicationType,
+        applicationId: applicationId.toString()
+      }
+    });
+
+    await payment.save();
+
+    // Deduct from wallet if used
+    if (walletAmount > 0 && user) {
+      user.wallet.balance -= walletAmount;
+      user.wallet.lastUpdated = new Date();
+      await user.save();
+    }
+
+    // Update application payment status
+    application.paymentStatus = 'completed';
+    application.paymentId = payment._id;
+    await application.save();
+
+    res.json({
+      message: 'Payment successful',
+      payment: {
+        transactionId: payment.transactionId,
+        amount: payment.amount,
+        paymentMethod: payment.paymentMethod,
+        walletAmount: payment.walletAmount,
+        cardAmount: payment.cardAmount
+      },
+      application: {
+        id: application._id,
+        paymentStatus: application.paymentStatus
+      },
+      walletBalance: user ? user.wallet.balance : 0
+    });
+  } catch (error) {
+    console.error('Process vendor payment error:', error);
+    res.status(500).json({ message: error.message || 'Payment processing failed' });
+  }
+};
+
+// Create payment intent for vendor participation fee
+exports.createVendorPaymentIntent = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { applicationId, applicationType, amount } = req.body;
+
+    if (!applicationId || !applicationType) {
+      return res.status(400).json({ message: 'Application ID and type are required' });
+    }
+
+    // Verify application belongs to user
+    const ApplicationModel = applicationType === 'bazaar' ? BazaarApplication : BoothApplication;
+    const application = await ApplicationModel.findOne({ _id: applicationId, vendorId: userId });
+    
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    if (application.paymentStatus === 'completed') {
+      return res.status(400).json({ message: 'Application already paid' });
+    }
+
+    // Use amount from request or from application
+    const paymentAmount = amount || application.participationFee || 0;
+    if (paymentAmount <= 0) {
+      return res.status(400).json({ message: 'Invalid payment amount' });
+    }
+
+    // If Stripe is not configured, return a mock payment intent for testing
+    if (!stripe) {
+      console.warn('Stripe not configured, returning mock payment intent');
+      return res.json({
+        clientSecret: 'mock_client_secret_' + Date.now(),
+        paymentIntentId: 'mock_payment_intent_' + Date.now(),
+        mock: true
+      });
+    }
+
+    // Create Stripe payment intent
+    try {
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: Math.round(paymentAmount * 100), // Convert to cents
+        currency: 'usd',
+        metadata: {
+          applicationId: applicationId.toString(),
+          userId: userId.toString(),
+          applicationType: applicationType
+        }
+      });
+
+      res.json({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id
+      });
+    } catch (stripeError) {
+      console.error('Stripe API error:', stripeError);
+      return res.status(500).json({ 
+        message: 'Payment service error: ' + (stripeError.message || 'Failed to create payment intent'),
+        error: stripeError.type || 'stripe_error'
+      });
+    }
+  } catch (error) {
+    console.error('Create vendor payment intent error:', error);
+    res.status(500).json({ message: error.message || 'Failed to create payment intent' });
   }
 };
 

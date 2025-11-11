@@ -1776,14 +1776,36 @@ const getVendorParticipationRequests = async (req, res) => {
 
 const approveBazaarApplication = async (req, res) => {
   try {
-    const application = await BazaarApplication.findById(req.params.id);
+    const { participationFee } = req.body;
+    
+    const application = await BazaarApplication.findById(req.params.id)
+      .populate('vendorId', 'email companyName')
+      .populate('bazaarId', 'location');
     if (!application) return res.status(404).json({ error: 'Bazaar application not found' });
     if (application.status !== 'pending') return res.status(400).json({ error: 'Application is not pending approval' });
+    
+    // Calculate fee automatically if not provided, or use provided fee
+    let finalFee;
+    if (participationFee !== undefined && participationFee !== null && participationFee >= 0) {
+      finalFee = Number(participationFee);
+    } else {
+      // Auto-calculate based on location and booth size
+      const feeCalculator = require('../utils/feeCalculator');
+      const location = application.bazaarId?.location || 'default';
+      finalFee = feeCalculator.calculateBazaarFee(location, application.boothSize);
+    }
     
     application.status = 'approved';
     application.reviewedBy = req.user._id.toString();
     application.reviewedAt = new Date();
     application.rejectionReason = undefined;
+    application.participationFee = finalFee;
+    
+    // Set payment deadline to 3 days from now
+    const paymentDeadline = new Date();
+    paymentDeadline.setDate(paymentDeadline.getDate() + 3);
+    application.paymentDeadline = paymentDeadline;
+    application.paymentStatus = 'pending';
     
     await application.save();
     
@@ -1817,14 +1839,33 @@ const rejectBazaarApplication = async (req, res) => {
 
 const approveBoothApplication = async (req, res) => {
   try {
-    const application = await BoothApplication.findById(req.params.id);
+    const { participationFee } = req.body;
+    
+    const application = await BoothApplication.findById(req.params.id).populate('vendorId', 'email companyName');
     if (!application) return res.status(404).json({ error: 'Booth application not found' });
     if (application.status !== 'pending') return res.status(400).json({ error: 'Application is not pending approval' });
+    
+    // Calculate fee automatically if not provided, or use provided fee
+    let finalFee;
+    if (participationFee !== undefined && participationFee !== null && participationFee >= 0) {
+      finalFee = Number(participationFee);
+    } else {
+      // Auto-calculate based on duration and location
+      const feeCalculator = require('../utils/feeCalculator');
+      finalFee = feeCalculator.calculateBoothFee(application.durationWeeks, application.boothLocation);
+    }
     
     application.status = 'approved';
     application.reviewedBy = req.user._id.toString();
     application.reviewedAt = new Date();
     application.rejectionReason = undefined;
+    application.participationFee = finalFee;
+    
+    // Set payment deadline to 3 days from now
+    const paymentDeadline = new Date();
+    paymentDeadline.setDate(paymentDeadline.getDate() + 3);
+    application.paymentDeadline = paymentDeadline;
+    application.paymentStatus = 'pending';
     
     await application.save();
     

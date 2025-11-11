@@ -13,7 +13,7 @@ const paymentSchema = new mongoose.Schema({
   },
   eventType: {
     type: String,
-    enum: ['workshop', 'trip', 'bazaar', 'conference', 'gymSession', 'wallet_topup'],
+    enum: ['workshop', 'trip', 'bazaar', 'booth', 'conference', 'gymSession', 'wallet_topup'],
     required: true
   },
   eventId: {

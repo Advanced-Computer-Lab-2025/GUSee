@@ -31,4 +31,8 @@ router.get('/:paymentId', paymentController.getPaymentDetails);
 // Check if event requires payment
 router.get('/check/:eventType/:eventId', paymentController.checkPaymentRequired);
 
+// Vendor participation fee payment endpoints
+router.post('/vendor/create-intent', paymentController.createVendorPaymentIntent);
+router.post('/vendor/process', paymentController.processVendorPayment);
+
 module.exports = router;

@@ -10,6 +10,7 @@ const VendorApplicationsList = () => {
   const [error, setError] = useState('');
   const [rejectionReasons, setRejectionReasons] = useState({});
   const [processing, setProcessing] = useState({});
+  const [participationFees, setParticipationFees] = useState({});
 
   useEffect(() => {
     console.log('🔍 VendorApplicationsList mounted');
@@ -57,8 +58,50 @@ const VendorApplicationsList = () => {
     }
   };
 
+  // Calculate fee based on application details
+  const calculateFee = (application, type) => {
+    if (type === 'bazaar') {
+      // For bazaar: based on location and booth size
+      const location = application.bazaarId?.location || 'default';
+      const boothSize = application.boothSize || '2x2';
+      
+      // Simple calculation (can be enhanced)
+      const baseFee = boothSize === '4x4' ? 200 : 100;
+      const locationMultiplier = location.includes('Main') || location.includes('Hall') ? 1.2 : 
+                                 location.includes('Outdoor') ? 0.8 : 1.0;
+      return Math.round(baseFee * locationMultiplier);
+    } else {
+      // For booth: based on duration and location
+      const durationWeeks = application.durationWeeks || 1;
+      const location = application.boothLocation || 'default';
+      
+      const baseFeePerWeek = 50;
+      const locationMultiplier = location.includes('Main') || location.includes('Entrance') ? 1.3 :
+                                 location.includes('Food') ? 1.1 : 1.0;
+      return Math.max(Math.round(baseFeePerWeek * durationWeeks * locationMultiplier), 50);
+    }
+  };
+
   // Handle application approval
   const handleApprove = async (applicationId, type) => {
+    const application = type === 'bazaar' 
+      ? applications.bazaarApplications?.applications?.find(app => app._id === applicationId)
+      : applications.boothApplications?.applications?.find(app => app._id === applicationId);
+    
+    // Use provided fee or calculate automatically
+    let feeToUse = participationFees[applicationId];
+    if (!feeToUse || feeToUse === '' || Number(feeToUse) < 0) {
+      // Auto-calculate if not provided
+      if (application) {
+        feeToUse = calculateFee(application, type);
+        // Update the input field with calculated fee
+        setParticipationFees(prev => ({ ...prev, [applicationId]: feeToUse.toString() }));
+      } else {
+        alert('Unable to calculate fee. Please enter a participation fee.');
+        return;
+      }
+    }
+    
     try {
       setProcessing(prev => ({ ...prev, [applicationId]: 'approving' }));
       
@@ -70,19 +113,22 @@ const VendorApplicationsList = () => {
         headers: {
           'Content-Type': 'application/json',
           'session-id': sessionId || ''
-        }
+        },
+        body: JSON.stringify({ participationFee: Number(feeToUse) })
       });
 
       if (!response.ok) {
-        throw new Error(`Failed to approve application: ${response.status}`);
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(errorData.error || `Failed to approve application: ${response.status}`);
       }
 
       const result = await response.json();
       console.log('✅ Application approved:', result);
       
-      // Refresh the applications list
+      // Clear participation fee and refresh list
+      setParticipationFees(prev => ({ ...prev, [applicationId]: '' }));
       await fetchVendorApplications();
-      alert(`${type} application approved successfully!`);
+      alert(`${type} application approved successfully! Fee: $${Number(feeToUse).toFixed(2)}. Vendor can now pay from their dashboard.`);
       
     } catch (err) {
       console.error('❌ Error approving application:', err);
@@ -225,6 +271,8 @@ const VendorApplicationsList = () => {
                   onReject={handleReject}
                   rejectionReasons={rejectionReasons}
                   setRejectionReasons={setRejectionReasons}
+                  participationFees={participationFees}
+                  setParticipationFees={setParticipationFees}
                   processing={processing}
                 />
               ))
@@ -250,6 +298,8 @@ const VendorApplicationsList = () => {
                   onReject={handleReject}
                   rejectionReasons={rejectionReasons}
                   setRejectionReasons={setRejectionReasons}
+                  participationFees={participationFees}
+                  setParticipationFees={setParticipationFees}
                   processing={processing}
                 />
               ))
@@ -273,6 +323,8 @@ const ApplicationCard = ({
   onReject,
   rejectionReasons,
   setRejectionReasons,
+  participationFees,
+  setParticipationFees,
   processing
 }) => {
   const getStatusBadgeClass = (status) => {
@@ -403,13 +455,64 @@ const ApplicationCard = ({
       {/* Approval/Rejection Actions - Only show for pending applications */}
       {application.status === 'pending' && (
         <div className="card-actions">
-          <button 
-            onClick={() => onApprove(application._id, type)}
-            disabled={isProcessing}
-            className="btn-approve"
-          >
-            {isProcessing === 'approving' ? 'Approving...' : 'Approve'}
-          </button>
+          <div className="approve-section" style={{ marginBottom: '12px' }}>
+            <label style={{ display: 'block', marginBottom: '4px', fontWeight: '600', fontSize: '14px' }}>
+              Participation Fee ($):
+            </label>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Auto-calculated or enter manually"
+                value={participationFees[application._id] || ''}
+                onChange={(e) => setParticipationFees(prev => ({
+                  ...prev,
+                  [application._id]: e.target.value
+                }))}
+                disabled={isProcessing}
+                style={{ 
+                  flex: 1,
+                  padding: '8px', 
+                  borderRadius: '4px',
+                  border: '1px solid #ddd'
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const calculatedFee = type === 'bazaar' 
+                    ? (application.boothSize === '4x4' ? 200 : 100) * (application.bazaarId?.location?.includes('Main') ? 1.2 : 1.0)
+                    : Math.max(50 * (application.durationWeeks || 1) * (application.boothLocation?.includes('Main') ? 1.3 : 1.0), 50);
+                  setParticipationFees(prev => ({
+                    ...prev,
+                    [application._id]: Math.round(calculatedFee).toString()
+                  }));
+                }}
+                disabled={isProcessing}
+                style={{
+                  padding: '8px 12px',
+                  background: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  whiteSpace: 'nowrap'
+                }}
+                title="Calculate fee automatically"
+              >
+                Calculate
+              </button>
+            </div>
+            <button 
+              onClick={() => onApprove(application._id, type)}
+              disabled={isProcessing}
+              className="btn-approve"
+            >
+              {isProcessing === 'approving' ? 'Approving...' : 'Approve'}
+            </button>
+          </div>
           <div className="reject-section">
             <input
               type="text"
