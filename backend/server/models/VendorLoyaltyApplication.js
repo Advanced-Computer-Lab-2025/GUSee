@@ -41,6 +41,14 @@ const vendorLoyaltyApplicationSchema = new mongoose.Schema({
     type: String, 
     default: null 
   },
+  cancelled: {
+    type: Boolean,
+    default: false
+  },
+  cancelledAt: {
+    type: Date,
+    default: null
+  },
   createdAt: { 
     type: Date, 
     default: Date.now 

@@ -1219,6 +1219,17 @@ export const vendorApplicationsAPI = {
       }
     });
     return handleResponse(response);
+  },
+  cancelLoyaltyParticipation: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/loyalty/cancel`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      }
+    });
+    return handleResponse(response);
   }
 };
 

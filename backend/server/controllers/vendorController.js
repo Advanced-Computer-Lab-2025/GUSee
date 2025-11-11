@@ -410,11 +410,12 @@ exports.applyToLoyaltyProgram = async (req, res) => {
       return res.status(400).json({ message: 'Terms and conditions are required' });
     }
 
-    // Check if vendor already has a pending or approved application
+    // Check if vendor already has a pending or approved application (not cancelled)
     const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
     const existingApplication = await VendorLoyaltyApplication.findOne({
       vendorId: vendorId,
-      status: { $in: ['pending', 'approved'] }
+      status: { $in: ['pending', 'approved'] },
+      cancelled: { $ne: true }
     });
 
     if (existingApplication) {
@@ -472,6 +473,46 @@ exports.getMyLoyaltyApplication = async (req, res) => {
   } catch (err) {
     console.error('Vendor getMyLoyaltyApplication error:', err);
     return res.status(500).json({ message: 'Server error fetching loyalty program application' });
+  }
+};
+
+// Cancel loyalty program participation (pending or approved)
+exports.cancelLoyaltyParticipation = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+    const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+    
+    const application = await VendorLoyaltyApplication.findOne({
+      vendorId: vendorId,
+      status: { $in: ['pending', 'approved'] },
+      cancelled: { $ne: true }
+    });
+
+    if (!application) {
+      return res.status(404).json({ 
+        message: 'No active loyalty program application found' 
+      });
+    }
+
+    // Check if already cancelled
+    if (application.cancelled) {
+      return res.status(400).json({ 
+        message: 'Loyalty program application is already cancelled' 
+      });
+    }
+
+    // Mark as cancelled
+    application.cancelled = true;
+    application.cancelledAt = new Date();
+    await application.save();
+
+    return res.status(200).json({ 
+      message: 'Loyalty program application cancelled successfully' 
+    });
+
+  } catch (err) {
+    console.error('Vendor cancelLoyaltyParticipation error:', err);
+    return res.status(500).json({ message: 'Server error cancelling loyalty program application' });
   }
 };
 

@@ -160,6 +160,27 @@ const VendorDashboard = () => {
       setLoadingLoyalty(false);
     }
   };
+
+  const handleCancelLoyaltyParticipation = async () => {
+    const isPending = loyaltyApplication?.status === 'pending';
+    const message = isPending 
+      ? 'Are you sure you want to cancel your loyalty program application? This action cannot be undone.'
+      : 'Are you sure you want to cancel your participation in the GUC Loyalty Program? This action cannot be undone.';
+    
+    if (!window.confirm(message)) {
+      return;
+    }
+    
+    try {
+      await vendorApplicationsAPI.cancelLoyaltyParticipation();
+      alert(isPending 
+        ? 'Loyalty program application cancelled successfully'
+        : 'Loyalty program participation cancelled successfully');
+      await loadLoyaltyApplication();
+    } catch (err) {
+      alert(`Error cancelling: ${err.message}`);
+    }
+  };
   
   const submitLoyaltyForm = async () => {
     // Validation
@@ -489,14 +510,45 @@ const VendorDashboard = () => {
                   
                   {loyaltyApplication.status === 'pending' && (
                     <div style={{ marginTop: '12px' }}>
-                      <p style={{ margin: '4px 0', color: '#856404', fontSize: '14px' }}>
-                        Your application is under review. You will be notified once a decision is made.
-                      </p>
-                      <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #dee2e6' }}>
-                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
-                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px' }}>{loyaltyApplication.promoCode}</code></p>
-                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Applied:</strong> {formatDate(loyaltyApplication.createdAt)}</p>
-                      </div>
+                      {loyaltyApplication.cancelled && (
+                        <div style={{ marginBottom: '8px', padding: '8px', background: '#f8d7da', borderRadius: '4px', border: '1px solid #f5c6cb' }}>
+                          <p style={{ margin: 0, color: '#721c24', fontWeight: '600' }}>
+                            ⚠ Application Cancelled
+                          </p>
+                          <p style={{ margin: '4px 0 0 0', color: '#721c24', fontSize: '13px' }}>
+                            Cancelled on: {formatDate(loyaltyApplication.cancelledAt)}
+                          </p>
+                        </div>
+                      )}
+                      {!loyaltyApplication.cancelled && (
+                        <>
+                          <p style={{ margin: '4px 0', color: '#856404', fontSize: '14px' }}>
+                            Your application is under review. You will be notified once a decision is made.
+                          </p>
+                          <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #dee2e6' }}>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px' }}>{loyaltyApplication.promoCode}</code></p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Applied:</strong> {formatDate(loyaltyApplication.createdAt)}</p>
+                          </div>
+                          <div style={{ marginTop: '12px' }}>
+                            <button
+                              onClick={handleCancelLoyaltyParticipation}
+                              style={{
+                                padding: '10px 20px',
+                                background: '#dc3545',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '14px'
+                              }}
+                            >
+                              Cancel Application
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
                   
@@ -505,15 +557,46 @@ const VendorDashboard = () => {
                       <p style={{ margin: '4px 0', color: '#155724', fontSize: '14px', fontWeight: '600' }}>
                         ✓ Your application has been approved! You are now part of the GUC Loyalty Program.
                       </p>
-                      <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #c3e6cb' }}>
-                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
-                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px', fontWeight: '600' }}>{loyaltyApplication.promoCode}</code></p>
-                        <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Approved:</strong> {formatDate(loyaltyApplication.reviewedAt || loyaltyApplication.updatedAt)}</p>
-                        <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #dee2e6' }}>
-                          <p style={{ margin: '4px 0', fontSize: '13px', fontWeight: '600' }}>Terms and Conditions:</p>
-                          <p style={{ margin: '4px 0', fontSize: '13px', color: '#666', whiteSpace: 'pre-wrap' }}>{loyaltyApplication.termsAndConditions}</p>
+                      {loyaltyApplication.cancelled && (
+                        <div style={{ marginTop: '8px', padding: '8px', background: '#f8d7da', borderRadius: '4px', border: '1px solid #f5c6cb' }}>
+                          <p style={{ margin: 0, color: '#721c24', fontWeight: '600' }}>
+                            ⚠ Participation Cancelled
+                          </p>
+                          <p style={{ margin: '4px 0 0 0', color: '#721c24', fontSize: '13px' }}>
+                            Cancelled on: {formatDate(loyaltyApplication.cancelledAt)}
+                          </p>
                         </div>
-                      </div>
+                      )}
+                      {!loyaltyApplication.cancelled && (
+                        <>
+                          <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #c3e6cb' }}>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px', fontWeight: '600' }}>{loyaltyApplication.promoCode}</code></p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Approved:</strong> {formatDate(loyaltyApplication.reviewedAt || loyaltyApplication.updatedAt)}</p>
+                            <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #dee2e6' }}>
+                              <p style={{ margin: '4px 0', fontSize: '13px', fontWeight: '600' }}>Terms and Conditions:</p>
+                              <p style={{ margin: '4px 0', fontSize: '13px', color: '#666', whiteSpace: 'pre-wrap' }}>{loyaltyApplication.termsAndConditions}</p>
+                            </div>
+                          </div>
+                          <div style={{ marginTop: '12px' }}>
+                            <button
+                              onClick={handleCancelLoyaltyParticipation}
+                              style={{
+                                padding: '10px 20px',
+                                background: '#dc3545',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '14px'
+                              }}
+                            >
+                              Cancel Participation
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
                   
@@ -896,27 +979,6 @@ const VendorDashboard = () => {
                             ))}
                           </ul>
                         </div>
-                        
-                        {/* Cancel button for unpaid applications */}
-                        {app.paymentStatus !== 'completed' && app.status !== 'rejected' && (
-                          <div style={{ marginTop: '12px' }}>
-                            <button
-                              onClick={() => handleCancelApplication(app)}
-                              style={{
-                                padding: '8px 16px',
-                                background: '#dc3545',
-                                color: 'white',
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                fontWeight: '600',
-                                fontSize: '14px'
-                              }}
-                            >
-                              Cancel Application
-                            </button>
-                          </div>
-                        )}
                       </div>
                     );
                   })}
