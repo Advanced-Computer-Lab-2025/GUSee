@@ -20,6 +20,8 @@ const boothApplicationSchema = new mongoose.Schema({
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   reviewedAt: { type: Date, default: null },
   rejectionReason: { type: String, default: null },
+  cancelled: { type: Boolean, default: false },
+  cancelledAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });

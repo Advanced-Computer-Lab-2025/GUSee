@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 const requireLogin = require('../middleware/requireLogin');
-const { getUpcomingBazaars, applyToBazaar, applyForBooth, getMyAcceptedApplications, getAllMyApplications } = require('../controllers/vendorController');
+const { getUpcomingBazaars, applyToBazaar, applyForBooth, getMyAcceptedApplications, getAllMyApplications, cancelBazaarApplication, cancelBoothApplication } = require('../controllers/vendorController');
 
 // All vendor routes require a valid session (vendor or user)
 router.use(requireLogin);
@@ -21,6 +21,12 @@ router.get('/applications/accepted', getMyAcceptedApplications);
 
 // GET /api/vendor/applications/all
 router.get('/applications/all', getAllMyApplications);
+
+// DELETE /api/vendor/applications/bazaar/:applicationId
+router.delete('/applications/bazaar/:applicationId', cancelBazaarApplication);
+
+// DELETE /api/vendor/applications/booth/:applicationId
+router.delete('/applications/booth/:applicationId', cancelBoothApplication);
 
 module.exports = router;
 

@@ -1174,6 +1174,28 @@ export const vendorApplicationsAPI = {
       }
     });
     return handleResponse(response);
+  },
+  cancelBazaarApplication: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/applications/bazaar/${applicationId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      }
+    });
+    return handleResponse(response);
+  },
+  cancelBoothApplication: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor/applications/booth/${applicationId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId || 'test-session'
+      }
+    });
+    return handleResponse(response);
   }
 };
 

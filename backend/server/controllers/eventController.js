@@ -1743,11 +1743,13 @@ const getVendorParticipationRequests = async (req, res) => {
     const bazaarApplications = await BazaarApplication.find()
       .populate('bazaarId', 'name startDate endDate location description')
       .populate('vendorId', 'companyName email status')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     const boothApplications = await BoothApplication.find()
       .populate('vendorId', 'companyName email status')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     console.log(`✅ Found ${bazaarApplications.length} bazaar applications and ${boothApplications.length} booth applications`);
 

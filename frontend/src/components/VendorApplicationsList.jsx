@@ -357,6 +357,36 @@ const ApplicationCard = ({
         <p><strong>Contact:</strong> {application.vendorId?.email || 'No email provided'}</p>
         <p><strong>Applied:</strong> {formatDate(application.createdAt)}</p>
         
+        {/* Payment/Cancellation Status */}
+        {application.status === 'approved' && (
+          <div style={{ 
+            marginTop: '12px', 
+            padding: '12px', 
+            background: application.cancelled ? '#f8d7da' : 
+                       (application.paymentStatus === 'completed' ? '#d4edda' : '#fff3cd'),
+            border: `1px solid ${application.cancelled ? '#f5c6cb' : 
+                               (application.paymentStatus === 'completed' ? '#c3e6cb' : '#ffeaa7')}`,
+            borderRadius: '6px'
+          }}>
+            <p style={{ margin: 0, fontWeight: '600', fontSize: '14px' }}>
+              <strong>Status:</strong>{' '}
+              {application.cancelled ? (
+                <span style={{ color: '#721c24' }}>❌ Cancelled by vendor</span>
+              ) : application.paymentStatus === 'completed' ? (
+                <span style={{ color: '#155724' }}>✅ Confirmed</span>
+              ) : (
+                <span style={{ color: '#856404' }}>⏳ Not paid yet</span>
+              )}
+            </p>
+            {application.participationFee > 0 && !application.cancelled && (
+              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#666' }}>
+                Fee: ${application.participationFee?.toFixed(2) || '0.00'} | 
+                Deadline: {application.paymentDeadline ? formatDate(application.paymentDeadline) : 'N/A'}
+              </p>
+            )}
+          </div>
+        )}
+        
         {type === 'bazaar' ? (
           <>
             <p><strong>Booth Size:</strong> {application.boothSize || 'Not specified'}</p>
@@ -452,8 +482,8 @@ const ApplicationCard = ({
         )}
       </div>
 
-      {/* Approval/Rejection Actions - Only show for pending applications */}
-      {application.status === 'pending' && (
+      {/* Approval/Rejection Actions - Only show for pending applications that are not cancelled */}
+      {application.status === 'pending' && !application.cancelled && (
         <div className="card-actions">
           <div className="approve-section" style={{ marginBottom: '12px' }}>
             <label style={{ display: 'block', marginBottom: '4px', fontWeight: '600', fontSize: '14px' }}>

@@ -109,6 +109,34 @@ const VendorDashboard = () => {
       setTimeout(() => handleToggleAcceptedApplications(), 100);
     }
   };
+  
+  const handleCancelApplication = async (application) => {
+    if (!window.confirm(`Are you sure you want to cancel this ${application.type} application? This action cannot be undone.`)) {
+      return;
+    }
+    
+    try {
+      if (application.type === 'bazaar') {
+        await vendorApplicationsAPI.cancelBazaarApplication(application.id);
+      } else {
+        await vendorApplicationsAPI.cancelBoothApplication(application.id);
+      }
+      
+      alert('Application cancelled successfully');
+      
+      // Refresh the applications list
+      if (showAcceptedApplications) {
+        handleToggleAcceptedApplications();
+        setTimeout(() => handleToggleAcceptedApplications(), 100);
+      }
+      if (showAllApplications) {
+        handleToggleAllApplications();
+        setTimeout(() => handleToggleAllApplications(), 100);
+      }
+    } catch (err) {
+      alert(`Error cancelling application: ${err.message}`);
+    }
+  };
 
   const getStatusBadge = (status) => {
     const styles = {
@@ -530,24 +558,42 @@ const VendorDashboard = () => {
                                (new Date(app.paymentDeadline) < new Date() ? '⚠ Overdue' : '⏳ Pending')}
                             </span>
                           </p>
-                          {app.paymentStatus !== 'completed' && (
-                            <button
-                              onClick={() => handlePaymentClick(app)}
-                              style={{
-                                marginTop: '12px',
-                                padding: '10px 20px',
-                                background: '#007bff',
-                                color: 'white',
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                fontWeight: '600',
-                                fontSize: '14px'
-                              }}
-                            >
-                              Pay Fees
-                            </button>
-                          )}
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                            {app.paymentStatus !== 'completed' && (
+                              <>
+                                <button
+                                  onClick={() => handlePaymentClick(app)}
+                                  style={{
+                                    padding: '10px 20px',
+                                    background: '#007bff',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: '600',
+                                    fontSize: '14px'
+                                  }}
+                                >
+                                  Pay Fees
+                                </button>
+                                <button
+                                  onClick={() => handleCancelApplication(app)}
+                                  style={{
+                                    padding: '10px 20px',
+                                    background: '#dc3545',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: '600',
+                                    fontSize: '14px'
+                                  }}
+                                >
+                                  Cancel Application
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -648,6 +694,27 @@ const VendorDashboard = () => {
                             ))}
                           </ul>
                         </div>
+                        
+                        {/* Cancel button for unpaid applications */}
+                        {app.paymentStatus !== 'completed' && app.status !== 'rejected' && (
+                          <div style={{ marginTop: '12px' }}>
+                            <button
+                              onClick={() => handleCancelApplication(app)}
+                              style={{
+                                padding: '8px 16px',
+                                background: '#dc3545',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '14px'
+                              }}
+                            >
+                              Cancel Application
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

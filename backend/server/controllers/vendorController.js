@@ -148,19 +148,21 @@ exports.getMyAcceptedApplications = async (req, res) => {
   try {
     const vendorId = req.user._id;
 
-    // Get accepted bazaar applications with bazaar details
+    // Get accepted bazaar applications with bazaar details (exclude cancelled)
     const bazaarApplications = await BazaarApplication.find({
       vendorId: vendorId,
-      status: 'approved'
+      status: 'approved',
+      cancelled: { $ne: true }
     })
     .populate('bazaarId', 'name location startDate endDate description')
     .sort({ createdAt: -1 })
     .lean();
 
-    // Get accepted booth applications
+    // Get accepted booth applications (exclude cancelled)
     const boothApplications = await BoothApplication.find({
       vendorId: vendorId,
-      status: 'approved'
+      status: 'approved',
+      cancelled: { $ne: true }
     })
     .sort({ createdAt: -1 })
     .lean();
@@ -250,7 +252,11 @@ exports.getAllMyApplications = async (req, res) => {
       status: app.status,
       appliedAt: app.createdAt,
       reviewedAt: app.updatedAt,
-      rejectionReason: app.rejectionReason || null
+      rejectionReason: app.rejectionReason || null,
+      participationFee: app.participationFee || 0,
+      paymentDeadline: app.paymentDeadline,
+      paymentStatus: app.paymentStatus || 'pending',
+      paymentId: app.paymentId
     }));
 
     const formattedBoothApps = boothApplications.map(app => ({
@@ -263,7 +269,11 @@ exports.getAllMyApplications = async (req, res) => {
       status: app.status,
       appliedAt: app.createdAt,
       reviewedAt: app.updatedAt,
-      rejectionReason: app.rejectionReason || null
+      rejectionReason: app.rejectionReason || null,
+      participationFee: app.participationFee || 0,
+      paymentDeadline: app.paymentDeadline,
+      paymentStatus: app.paymentStatus || 'pending',
+      paymentId: app.paymentId
     }));
 
     const allApplications = [...formattedBazaarApps, ...formattedBoothApps]
@@ -286,6 +296,98 @@ exports.getAllMyApplications = async (req, res) => {
   } catch (err) {
     console.error('Vendor getAllMyApplications error:', err);
     return res.status(500).json({ message: 'Server error fetching applications' });
+  }
+};
+
+// Cancel bazaar application (only if not paid)
+exports.cancelBazaarApplication = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+    const { applicationId } = req.params;
+
+    const application = await BazaarApplication.findOne({
+      _id: applicationId,
+      vendorId: vendorId
+    });
+
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    // Check if payment has been completed
+    if (application.paymentStatus === 'completed') {
+      return res.status(400).json({ 
+        message: 'Cannot cancel application. Payment has already been completed.' 
+      });
+    }
+
+    // Check if application is already rejected or cancelled
+    if (application.status === 'rejected') {
+      return res.status(400).json({ message: 'Application is already rejected' });
+    }
+
+    if (application.cancelled) {
+      return res.status(400).json({ message: 'Application is already cancelled' });
+    }
+
+    // Mark as cancelled instead of deleting
+    application.cancelled = true;
+    application.cancelledAt = new Date();
+    await application.save();
+
+    return res.status(200).json({ 
+      message: 'Bazaar application cancelled successfully' 
+    });
+
+  } catch (err) {
+    console.error('Vendor cancelBazaarApplication error:', err);
+    return res.status(500).json({ message: 'Server error cancelling application' });
+  }
+};
+
+// Cancel booth application (only if not paid)
+exports.cancelBoothApplication = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+    const { applicationId } = req.params;
+
+    const application = await BoothApplication.findOne({
+      _id: applicationId,
+      vendorId: vendorId
+    });
+
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    // Check if payment has been completed
+    if (application.paymentStatus === 'completed') {
+      return res.status(400).json({ 
+        message: 'Cannot cancel application. Payment has already been completed.' 
+      });
+    }
+
+    // Check if application is already rejected or cancelled
+    if (application.status === 'rejected') {
+      return res.status(400).json({ message: 'Application is already rejected' });
+    }
+
+    if (application.cancelled) {
+      return res.status(400).json({ message: 'Application is already cancelled' });
+    }
+
+    // Mark as cancelled instead of deleting
+    application.cancelled = true;
+    application.cancelledAt = new Date();
+    await application.save();
+
+    return res.status(200).json({ 
+      message: 'Booth application cancelled successfully' 
+    });
+
+  } catch (err) {
+    console.error('Vendor cancelBoothApplication error:', err);
+    return res.status(500).json({ message: 'Server error cancelling application' });
   }
 };
 
