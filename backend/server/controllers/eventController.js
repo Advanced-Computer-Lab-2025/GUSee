@@ -2285,6 +2285,209 @@ const generateConferenceQRCode = async (req, res) => {
   }
 };
 
+// ========== ADMIN COMMENT DELETION FUNCTIONS ========== //
+
+// Delete a standalone comment from an event (Admin only)
+const deleteComment = async (req, res) => {
+  try {
+    const { eventType, eventId, commentId } = req.params;
+
+    console.log(`🗑️ Admin deleting comment: ${commentId} from ${eventType}/${eventId}`);
+
+    // Get the appropriate model based on event type
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return res.status(400).json({ 
+          success: false,
+          message: 'Invalid event type' 
+        });
+    }
+
+    // Find the event
+    const event = await Model.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    // Check if comments array exists
+    if (!event.comments || !Array.isArray(event.comments)) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'No comments found on this event' 
+      });
+    }
+
+    // Find the comment index
+    const commentIndex = event.comments.findIndex(
+      c => c._id.toString() === commentId
+    );
+
+    if (commentIndex === -1) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Comment not found' 
+      });
+    }
+
+    // Store comment info for response
+    const deletedComment = event.comments[commentIndex];
+
+    // Remove the comment
+    event.comments.splice(commentIndex, 1);
+
+    // Update totalComments count
+    event.totalComments = event.comments.length;
+
+    // Save the event
+    await event.save();
+
+    console.log(`✅ Comment deleted successfully from event: ${event.name}`);
+
+    res.json({
+      success: true,
+      message: 'Comment deleted successfully',
+      deletedComment: {
+        _id: deletedComment._id,
+        userId: deletedComment.userId,
+        comment: deletedComment.comment,
+        createdAt: deletedComment.createdAt
+      },
+      totalComments: event.totalComments
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting comment:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error deleting comment', 
+      error: error.message 
+    });
+  }
+};
+
+// Delete comment from a rating (Admin only) - removes comment but keeps rating
+const deleteRatingComment = async (req, res) => {
+  try {
+    const { eventType, eventId, ratingId } = req.params;
+
+    console.log(`🗑️ Admin deleting comment from rating: ${ratingId} on ${eventType}/${eventId}`);
+
+    // Get the appropriate model based on event type
+    let Model;
+    switch (eventType) {
+      case 'bazaar':
+        Model = Bazaar;
+        break;
+      case 'trip':
+        Model = Trip;
+        break;
+      case 'workshop':
+        Model = Workshop;
+        break;
+      case 'conference':
+        Model = Conference;
+        break;
+      case 'gymSession':
+        Model = GymSession;
+        break;
+      default:
+        return res.status(400).json({ 
+          success: false,
+          message: 'Invalid event type' 
+        });
+    }
+
+    // Find the event
+    const event = await Model.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    // Check if ratings array exists
+    if (!event.ratings || !Array.isArray(event.ratings)) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'No ratings found on this event' 
+      });
+    }
+
+    // Find the rating index
+    const ratingIndex = event.ratings.findIndex(
+      r => r._id.toString() === ratingId
+    );
+
+    if (ratingIndex === -1) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Rating not found' 
+      });
+    }
+
+    const rating = event.ratings[ratingIndex];
+
+    // Check if rating has a comment
+    if (!rating.comment || rating.comment.trim().length === 0) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'This rating has no comment to delete' 
+      });
+    }
+
+    // Store comment for response
+    const deletedComment = rating.comment;
+
+    // Remove the comment from the rating
+    rating.comment = '';
+
+    // Save the event
+    await event.save();
+
+    console.log(`✅ Comment removed from rating successfully on event: ${event.name}`);
+
+    res.json({
+      success: true,
+      message: 'Comment removed from rating successfully',
+      rating: {
+        _id: rating._id,
+        userId: rating.userId,
+        rating: rating.rating,
+        comment: '', // Comment removed
+        createdAt: rating.createdAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error deleting rating comment:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error deleting rating comment', 
+      error: error.message 
+    });
+  }
+};
+
 // ========== EXPORTS ========== //
 
 module.exports = {
@@ -2339,6 +2542,10 @@ module.exports = {
   getUserRating,
   getEventReviews,
   markAttendance,
+
+  // ========== ADMIN COMMENT DELETION FUNCTIONS ==========
+  deleteComment,
+  deleteRatingComment,
 
   // QR Code functions
   generateBazaarQRCode,

@@ -2,7 +2,7 @@ const User = require('../models/User');
 const Vendor = require('../models/Vendor');
 const RegistrationRequest = require('../models/RegistrationRequest');
 const { v4: uuidv4 } = require('uuid'); 
-const { storeSession } = require('../middleware/requireAdmin');
+const { storeSession, removeSession } = require('../middleware/sessionStore');
 const crypto = require('crypto');
 const { sendVerificationEmail } = require('../utils/emailService'); 
 
@@ -118,6 +118,15 @@ const handleDatabaseLogin = async (Model, email, password, role = null) => {
   if (!isMatch) return null;
 
   const sessionId = await generateSession(entity);
+  
+  // Store session in memory for admin and event_office users
+  if (Model.modelName === 'User' && (entity.role === 'admin' || entity.role === 'event_office')) {
+    storeSession(sessionId, {
+      email: entity.email,
+      role: entity.role
+    });
+  }
+  
   return { sessionId, [Model.modelName.toLowerCase()]: entity };
 };
 
@@ -242,6 +251,9 @@ const logout = async (req, res) => {
     if (!sessionId) {
       return res.status(400).json({ message: 'Session ID required' });
     }
+
+    // Remove session from in-memory store
+    removeSession(sessionId);
 
     // Clear session from database 
     const user = await User.findOne({ sessionId });

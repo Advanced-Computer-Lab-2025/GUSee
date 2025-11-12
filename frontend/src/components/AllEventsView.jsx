@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { adminAPI } from '../services/api';
 
 const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
 
@@ -21,6 +22,25 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
     hasNext: false,
     hasPrev: false
   });
+
+  // Comments/Reviews modal state
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [eventReviews, setEventReviews] = useState(null);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+
+  // Check if user is admin or events_office
+  const userRole = useMemo(() => {
+    try {
+      const userData = JSON.parse(localStorage.getItem("userData") || "{}");
+      return userData.role;
+    } catch (error) {
+      return null;
+    }
+  }, []);
+
+  const isAdmin = userRole === "admin";
+  const isAdminOrEventsOffice = isAdmin || userRole === "event_office";
 
   const loadEvents = async () => {
     setLoading(true);
@@ -191,6 +211,183 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
       style: 'currency',
       currency: 'USD'
     }).format(amount);
+  };
+
+  // Fetch event reviews/comments
+  const getEventReviews = async (eventType, eventId) => {
+    try {
+      const response = await fetch(`${API_ROOT}/api/secure/events/${eventType}/${eventId}/reviews`, {
+        method: "GET",
+        headers: headers,
+        credentials: "include",
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Failed to load reviews: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('Error fetching reviews:', error);
+      throw error;
+    }
+  };
+
+  // Handle view reviews/comments
+  const handleViewReviews = async (event) => {
+    setSelectedEvent(event);
+    setReviewsOpen(true);
+    setEventReviews(null);
+    setReviewsLoading(true);
+
+    try {
+      const reviews = await getEventReviews(event.kind, event._id);
+      setEventReviews(reviews);
+    } catch (error) {
+      console.error('Failed to load reviews:', error);
+      setError('Failed to load reviews: ' + error.message);
+    } finally {
+      setReviewsLoading(false);
+    }
+  };
+
+  // Delete a standalone comment (Admin only)
+  const handleDeleteComment = async (commentId) => {
+    if (!selectedEvent || !isAdmin) return;
+    
+    if (!confirm('Are you sure you want to delete this comment?')) return;
+
+    try {
+      await adminAPI.deleteComment(selectedEvent.kind, selectedEvent._id, commentId);
+      alert('Comment deleted successfully!');
+      
+      // Refresh reviews
+      const reviews = await getEventReviews(selectedEvent.kind, selectedEvent._id);
+      setEventReviews(reviews);
+      
+      // Refresh events list
+      loadEvents();
+    } catch (error) {
+      alert(error.message || 'Failed to delete comment');
+    }
+  };
+
+  // Delete comment from a rating (Admin only)
+  const handleDeleteRatingComment = async (ratingId) => {
+    if (!selectedEvent || !isAdmin) return;
+    
+    if (!confirm('Are you sure you want to delete this comment from the rating?')) return;
+
+    try {
+      await adminAPI.deleteRatingComment(selectedEvent.kind, selectedEvent._id, ratingId);
+      alert('Comment removed from rating successfully!');
+      
+      // Refresh reviews
+      const reviews = await getEventReviews(selectedEvent.kind, selectedEvent._id);
+      setEventReviews(reviews);
+      
+      // Refresh events list
+      loadEvents();
+    } catch (error) {
+      alert(error.message || 'Failed to delete comment from rating');
+    }
+  };
+
+  // Rating Stars Component
+  const RatingStars = ({ rating, size = 20 }) => {
+    return (
+      <div style={{ display: 'flex', gap: 2 }}>
+        {[1, 2, 3, 4, 5].map((star) => (
+          <span
+            key={star}
+            style={{
+              fontSize: `${size}px`,
+              color: star <= rating ? '#FFD700' : '#E5E7EB',
+            }}
+          >
+            ★
+          </span>
+        ))}
+      </div>
+    );
+  };
+
+  // Modal Component
+  const Modal = ({ open, onClose, children, size = "md" }) => {
+    if (!open) return null;
+    
+    const sizes = {
+      sm: "min(400px, 92vw)",
+      md: "min(520px, 92vw)",
+      lg: "min(800px, 92vw)",
+      xl: "min(1000px, 92vw)"
+    };
+
+    return (
+      <div 
+        style={{
+          position: "fixed", 
+          inset: 0, 
+          background: "rgba(0,0,0,0.5)",
+          display: "grid", 
+          placeItems: "center", 
+          zIndex: 1000,
+          padding: 16,
+          backdropFilter: "blur(4px)"
+        }}
+        onClick={onClose}
+      >
+        <div 
+          style={{
+            background: "#fff", 
+            borderRadius: 16, 
+            width: sizes[size],
+            padding: 24, 
+            boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
+            maxHeight: "90vh",
+            overflow: "auto",
+            position: "relative"
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={onClose}
+            style={{
+              position: "absolute",
+              top: 16,
+              right: 16,
+              width: 32,
+              height: 32,
+              borderRadius: "50%",
+              border: "none",
+              background: "#F3F4F6",
+              color: "#6B7280",
+              fontSize: 20,
+              fontWeight: "bold",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transition: "all 0.2s",
+              zIndex: 10
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.background = "#E5E7EB";
+              e.target.style.color = "#374151";
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.background = "#F3F4F6";
+              e.target.style.color = "#6B7280";
+            }}
+            aria-label="Close modal"
+          >
+            ×
+          </button>
+          {children}
+        </div>
+      </div>
+    );
   };
 
   const renderEventDetails = (event) => {
@@ -527,6 +724,62 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
                   </div>
                 </div>
 
+                {/* Ratings and Comments Summary - Show for admin and events_office */}
+                {isAdminOrEventsOffice && (
+                  <div style={{ 
+                    marginTop: 12,
+                    padding: 12,
+                    background: '#F9FAFB',
+                    borderRadius: 8,
+                    border: '1px solid #E5E7EB'
+                  }}>
+                    {(event.totalRatings || 0) > 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                        <RatingStars rating={event.averageRating || 0} size={14} />
+                        <span style={{ fontSize: 13, color: '#6B7280' }}>
+                          {event.averageRating?.toFixed(1) || '0'} ({event.totalRatings} {event.totalRatings === 1 ? 'rating' : 'ratings'})
+                        </span>
+                      </div>
+                    )}
+                    {(event.totalComments || 0) > 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#6B7280', marginBottom: 8 }}>
+                        <span>💬</span>
+                        <span>{event.totalComments} {event.totalComments === 1 ? 'comment' : 'comments'}</span>
+                      </div>
+                    )}
+                    {(event.totalRatings || 0) === 0 && (event.totalComments || 0) === 0 && (
+                      <div style={{ fontSize: 13, color: '#9CA3AF', marginBottom: 8, textAlign: 'center' }}>
+                        No reviews or comments yet
+                      </div>
+                    )}
+                    <button
+                      onClick={() => handleViewReviews(event)}
+                      style={{
+                        width: '100%',
+                        padding: '8px 12px',
+                        borderRadius: 6,
+                        border: '1px solid #667eea',
+                        background: '#EFF6FF',
+                        color: '#667eea',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        transition: 'all 0.2s'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.target.style.background = '#DBEAFE';
+                        e.target.style.borderColor = '#3B82F6';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.target.style.background = '#EFF6FF';
+                        e.target.style.borderColor = '#667eea';
+                      }}
+                    >
+                      📊 View Comments & Reviews
+                    </button>
+                  </div>
+                )}
+
                 <div style={{ 
                   marginTop: 12, 
                   paddingTop: 12, 
@@ -610,6 +863,238 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
           )}
         </>
       )}
+
+      {/* Reviews & Comments Modal */}
+      <Modal open={reviewsOpen} onClose={() => setReviewsOpen(false)} size="lg">
+        <div style={{ paddingBottom: 16 }}>
+          <h3 style={{ margin: "0 0 8px 0", fontSize: 24, fontWeight: "700", color: "#111827" }}>
+            Reviews & Comments for {selectedEvent?.name}
+          </h3>
+          
+          {reviewsLoading ? (
+            <div style={{ textAlign: "center", padding: 40 }}>
+              <div style={{ 
+                width: 32, 
+                height: 32, 
+                border: "3px solid #F3F4F6", 
+                borderTop: "3px solid #667eea", 
+                borderRadius: "50%", 
+                animation: "spin 1s linear infinite",
+                margin: "0 auto 16px auto"
+              }}></div>
+              Loading reviews...
+            </div>
+          ) : eventReviews ? (
+            <div style={{ marginTop: 24 }}>
+              {/* Overall Rating */}
+              {eventReviews.event?.averageRating > 0 && (
+                <div style={{
+                  background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                  padding: 24,
+                  borderRadius: 16,
+                  marginBottom: 24,
+                  textAlign: "center",
+                  color: "#fff"
+                }}>
+                  <div style={{ fontSize: 56, fontWeight: "800", marginBottom: 8 }}>
+                    {eventReviews.event.averageRating.toFixed(1)}
+                  </div>
+                  <div style={{ marginBottom: 8 }}>
+                    <RatingStars rating={eventReviews.event.averageRating} size={28} />
+                  </div>
+                  <div style={{ fontSize: 14, opacity: 0.9 }}>
+                    Based on {eventReviews.event.totalRatings} {eventReviews.event.totalRatings === 1 ? 'rating' : 'ratings'}
+                  </div>
+                </div>
+              )}
+
+              {/* Ratings List */}
+              <div style={{ marginBottom: 32 }}>
+                <h4 style={{ margin: "0 0 16px 0", fontSize: 16, fontWeight: "700", color: "#374151" }}>
+                  Ratings with Reviews ({eventReviews.ratings?.length || 0})
+                </h4>
+                <div style={{ maxHeight: 300, overflow: "auto" }}>
+                  {eventReviews.ratings && eventReviews.ratings.length > 0 ? (
+                    <div style={{ display: "grid", gap: 12 }}>
+                      {eventReviews.ratings.map((review, index) => (
+                        <div key={index} style={{
+                          padding: 16,
+                          background: "#F9FAFB",
+                          border: "1px solid #E5E7EB",
+                          borderRadius: 12
+                        }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ fontWeight: "600", color: "#111827", fontSize: 14 }}>
+                                {review.userName || `User ${review.userId?.substring(0, 8)}...`}
+                              </div>
+                              <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>
+                                {new Date(review.createdAt).toLocaleDateString('en-US', { 
+                                  year: 'numeric', 
+                                  month: 'short', 
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <RatingStars rating={review.rating} size={16} />
+                              {isAdmin && review.comment && (
+                                <button
+                                  onClick={() => handleDeleteRatingComment(review._id)}
+                                  style={{
+                                    padding: "4px 8px",
+                                    borderRadius: 6,
+                                    border: "1px solid #FCA5A5",
+                                    background: "#FEE2E2",
+                                    color: "#DC2626",
+                                    fontSize: 12,
+                                    fontWeight: 500,
+                                    cursor: "pointer",
+                                    transition: "all 0.2s"
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.target.style.background = "#FECACA";
+                                    e.target.style.borderColor = "#F87171";
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.target.style.background = "#FEE2E2";
+                                    e.target.style.borderColor = "#FCA5A5";
+                                  }}
+                                  title="Delete comment (Admin only)"
+                                >
+                                  🗑️
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {review.comment && (
+                            <div style={{ 
+                              color: "#374151", 
+                              fontSize: 14, 
+                              lineHeight: 1.6, 
+                              marginTop: 8,
+                              padding: 12,
+                              background: "#fff",
+                              borderRadius: 8,
+                              border: "1px solid #E5E7EB"
+                            }}>
+                              "{review.comment}"
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ 
+                      textAlign: "center", 
+                      padding: 40, 
+                      color: "#9CA3AF",
+                      background: "#F9FAFB",
+                      borderRadius: 12
+                    }}>
+                      <div style={{ fontSize: 40, marginBottom: 12 }}>⭐</div>
+                      <div>No ratings yet.</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Comments List */}
+              <div>
+                <h4 style={{ margin: "0 0 16px 0", fontSize: 16, fontWeight: "700", color: "#374151" }}>
+                  Comments ({eventReviews.comments?.length || 0})
+                </h4>
+                <div style={{ maxHeight: 300, overflow: "auto" }}>
+                  {eventReviews.comments && eventReviews.comments.length > 0 ? (
+                    <div style={{ display: "grid", gap: 12 }}>
+                      {eventReviews.comments.map((commentItem, index) => (
+                        <div key={index} style={{
+                          padding: 16,
+                          background: "#EFF6FF",
+                          border: "1px solid #DBEAFE",
+                          borderRadius: 12
+                        }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ fontWeight: "600", color: "#1E40AF", fontSize: 14 }}>
+                                💬 {commentItem.userName || `User ${commentItem.userId?.substring(0, 8)}...`}
+                              </div>
+                              <div style={{ fontSize: 12, color: "#60A5FA", marginTop: 2 }}>
+                                {new Date(commentItem.createdAt).toLocaleDateString('en-US', { 
+                                  year: 'numeric', 
+                                  month: 'short', 
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </div>
+                            </div>
+                            {isAdmin && (
+                              <button
+                                onClick={() => handleDeleteComment(commentItem._id)}
+                                style={{
+                                  padding: "4px 8px",
+                                  borderRadius: 6,
+                                  border: "1px solid #FCA5A5",
+                                  background: "#FEE2E2",
+                                  color: "#DC2626",
+                                  fontSize: 12,
+                                  fontWeight: 500,
+                                  cursor: "pointer",
+                                  transition: "all 0.2s"
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.target.style.background = "#FECACA";
+                                  e.target.style.borderColor = "#F87171";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.target.style.background = "#FEE2E2";
+                                  e.target.style.borderColor = "#FCA5A5";
+                                }}
+                                title="Delete comment (Admin only)"
+                              >
+                                🗑️
+                              </button>
+                            )}
+                          </div>
+                          <div style={{ 
+                            color: "#1E3A8A", 
+                            fontSize: 14, 
+                            lineHeight: 1.6,
+                            padding: 12,
+                            background: "#fff",
+                            borderRadius: 8,
+                            border: "1px solid #DBEAFE"
+                          }}>
+                            {commentItem.comment}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ 
+                      textAlign: "center", 
+                      padding: 40, 
+                      color: "#9CA3AF",
+                      background: "#F9FAFB",
+                      borderRadius: 12
+                    }}>
+                      <div style={{ fontSize: 40, marginBottom: 12 }}>💬</div>
+                      <div>No comments yet.</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ textAlign: "center", padding: 40, color: "#9CA3AF" }}>
+              No reviews available for this event.
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 };

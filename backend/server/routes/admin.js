@@ -9,7 +9,7 @@ const Bazaar = require('../models/Bazaar');
 const requireAdmin = require('../middleware/requireAdmin');
 const crypto = require('crypto');
 const { sendVerificationEmail } = require('../utils/emailService');
-const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop } = require('../controllers/eventController');
+const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop, deleteComment, deleteRatingComment } = require('../controllers/eventController');
 
 // Generate verification token
 const generateVerificationToken = () => {
@@ -479,7 +479,7 @@ router.get('/events', requireAdmin, async (req, res) => {
     // Fetch events based on type filter - using your actual models
     if (shouldFetchBazaars) {
       const bazaars = await Bazaar.find(baseFilter)
-        .select('name description startDate endDate location status createdAt updatedAt registrationDeadline averageRating totalRatings')
+        .select('name description startDate endDate location status createdAt updatedAt registrationDeadline averageRating totalRatings comments')
         .lean();
       console.log(`🎪 Found ${bazaars.length} bazaars`);
       events.push(...bazaars.map(b => ({
@@ -489,13 +489,14 @@ router.get('/events', requireAdmin, async (req, res) => {
         location: b.location,
         registrationDeadline: b.registrationDeadline,
         averageRating: b.averageRating || 0,
-        totalRatings: b.totalRatings || 0
+        totalRatings: b.totalRatings || 0,
+        totalComments: b.comments ? b.comments.length : 0
       })));
     }
 
     if (shouldFetchTrips) {
       const trips = await Trip.find(baseFilter)
-        .select('name description startDate endDate location status createdAt updatedAt price capacity registrationDeadline averageRating totalRatings')
+        .select('name description startDate endDate location status createdAt updatedAt price capacity registrationDeadline averageRating totalRatings comments')
         .lean();
       console.log(`✈️ Found ${trips.length} trips`);
       events.push(...trips.map(t => ({
@@ -507,7 +508,8 @@ router.get('/events', requireAdmin, async (req, res) => {
         capacity: t.capacity,
         registrationDeadline: t.registrationDeadline,
         averageRating: t.averageRating || 0,
-        totalRatings: t.totalRatings || 0
+        totalRatings: t.totalRatings || 0,
+        totalComments: t.comments ? t.comments.length : 0
       })));
     }
 
@@ -522,7 +524,7 @@ router.get('/events', requireAdmin, async (req, res) => {
       console.log('🔧 Conference filter:', JSON.stringify(conferenceFilter, null, 2));
       
       const conferences = await Conference.find(conferenceFilter)
-        .select('name description startDate endDate location status createdAt updatedAt requiredBudget fundingSource capacity registrationDeadline professors averageRating totalRatings')
+        .select('name description startDate endDate location status createdAt updatedAt requiredBudget fundingSource capacity registrationDeadline professors averageRating totalRatings comments')
         .lean();
       
       console.log(`📚 Found ${conferences.length} conferences`);
@@ -539,7 +541,8 @@ router.get('/events', requireAdmin, async (req, res) => {
         registrationDeadline: c.registrationDeadline,
         professors: c.professors,
         averageRating: c.averageRating || 0,
-        totalRatings: c.totalRatings || 0
+        totalRatings: c.totalRatings || 0,
+        totalComments: c.comments ? c.comments.length : 0
       })));
     }
 
@@ -554,7 +557,7 @@ router.get('/events', requireAdmin, async (req, res) => {
       console.log('🔧 Workshop filter:', JSON.stringify(workshopFilter, null, 2));
       
       const workshops = await Workshop.find(workshopFilter)
-        .select('name description startDate endDate location status createdAt updatedAt professors requiredBudget fundingSource capacity registrationDeadline faculty agenda averageRating totalRatings')
+        .select('name description startDate endDate location status createdAt updatedAt professors requiredBudget fundingSource capacity registrationDeadline faculty agenda averageRating totalRatings comments')
         .lean();
       
       console.log(`📚 Found ${workshops.length} workshops`);
@@ -573,7 +576,8 @@ router.get('/events', requireAdmin, async (req, res) => {
         faculty: w.faculty,
         agenda: w.agenda,
         averageRating: w.averageRating || 0,
-        totalRatings: w.totalRatings || 0
+        totalRatings: w.totalRatings || 0,
+        totalComments: w.comments ? w.comments.length : 0
       })));
     }
 
@@ -688,5 +692,13 @@ router.delete('/events/conferences/:id', requireAdmin, deleteConference);
 
 // Delete Workshop (Admin)
 router.delete('/events/workshops/:id', requireAdmin, deleteWorkshop);
+
+// ========== ADMIN COMMENT DELETION ROUTES ========== //
+
+// Delete a standalone comment from an event (Admin only)
+router.delete('/events/:eventType/:eventId/comments/:commentId', requireAdmin, deleteComment);
+
+// Delete comment from a rating (Admin only) - removes comment but keeps rating
+router.delete('/events/:eventType/:eventId/ratings/:ratingId/comment', requireAdmin, deleteRatingComment);
 
 module.exports = router;

@@ -1310,13 +1310,13 @@ export const notificationAPI = {
     }
   },
 
-  markAllAsRead: async (role) => {
-    console.log('🔄 Marking all notifications as read for role:', role);
+  markAllAsRead: async () => {
+    console.log('🔄 Marking all notifications as read');
 
     const sessionId = getSessionId();
 
     try {
-      const response = await fetch(`${API_BASE}/notifications/${role}/read-all`, {
+      const response = await fetch(`${API_BASE}/notifications/read-all`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -1330,45 +1330,52 @@ export const notificationAPI = {
       throw error;
     }
   },
+};
 
-  getUnreadCount: async (role) => {
-    console.log('🔄 Getting unread count for role:', role);
-
+// Admin API for comment deletion
+export const adminAPI = {
+  // Delete a standalone comment from an event
+  deleteComment: async (eventType, eventId, commentId) => {
+    console.log('🔄 Admin deleting comment:', commentId, 'from', eventType, eventId);
+    
     const sessionId = getSessionId();
-
+    
     try {
-      const response = await fetch(`${API_BASE}/notifications/${role}/unread-count`, {
-        method: 'GET',
+      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/comments/${commentId}`, {
+        method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
+          'session-id': sessionId || 'test-session',
+          'Authorization': `Session ${sessionId || 'test-session'}`
         },
       });
 
       return handleResponse(response);
     } catch (error) {
-      console.error('❌ Network error getting unread count:', error);
+      console.error('❌ Network error deleting comment:', error);
       throw error;
     }
   },
 
-  deleteNotification: async (notificationId) => {
-    console.log('🔄 Deleting notification:', notificationId);
-
+  // Delete comment from a rating (keeps the rating)
+  deleteRatingComment: async (eventType, eventId, ratingId) => {
+    console.log('🔄 Admin deleting comment from rating:', ratingId, 'on', eventType, eventId);
+    
     const sessionId = getSessionId();
-
+    
     try {
-      const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
+      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/ratings/${ratingId}/comment`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
+          'session-id': sessionId || 'test-session',
+          'Authorization': `Session ${sessionId || 'test-session'}`
         },
       });
 
       return handleResponse(response);
     } catch (error) {
-      console.error('❌ Network error deleting notification:', error);
+      console.error('❌ Network error deleting rating comment:', error);
       throw error;
     }
   },

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import PaymentModal from "../components/PaymentModal";
+import { adminAPI } from "../services/api";
 
 /** ================== CONFIG ================== **/
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -1173,6 +1174,58 @@ if (!reg?._id) return alert("Missing registration id");
     }
   };
 
+  // Check if user is admin
+  const isAdmin = useMemo(() => {
+    try {
+      const userData = JSON.parse(localStorage.getItem("userData") || "{}");
+      return userData.role === "admin";
+    } catch (error) {
+      return false;
+    }
+  }, []);
+
+  // Delete a standalone comment (Admin only)
+  const handleDeleteComment = async (commentId) => {
+    if (!selectedEvent || !isAdmin) return;
+    
+    if (!confirm('Are you sure you want to delete this comment?')) return;
+
+    try {
+      await adminAPI.deleteComment(selectedEvent.kind, selectedEvent.id, commentId);
+      alert('Comment deleted successfully!');
+      
+      // Refresh reviews
+      const reviews = await getEventReviews(selectedEvent.kind, selectedEvent.id);
+      setEventReviews(reviews);
+      
+      // Refresh event list
+      load({ resetPage: true });
+    } catch (error) {
+      alert(error.message || 'Failed to delete comment');
+    }
+  };
+
+  // Delete comment from a rating (Admin only)
+  const handleDeleteRatingComment = async (ratingId) => {
+    if (!selectedEvent || !isAdmin) return;
+    
+    if (!confirm('Are you sure you want to delete this comment from the rating?')) return;
+
+    try {
+      await adminAPI.deleteRatingComment(selectedEvent.kind, selectedEvent.id, ratingId);
+      alert('Comment removed from rating successfully!');
+      
+      // Refresh reviews
+      const reviews = await getEventReviews(selectedEvent.kind, selectedEvent.id);
+      setEventReviews(reviews);
+      
+      // Refresh event list
+      load({ resetPage: true });
+    } catch (error) {
+      alert(error.message || 'Failed to delete comment from rating');
+    }
+  };
+
   const clearFilters = () => {
     setQ("");
     setType("");
@@ -2131,7 +2184,7 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
                           borderRadius: 12
                         }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                            <div>
+                            <div style={{ flex: 1 }}>
                               <div style={{ fontWeight: "600", color: "#111827", fontSize: 14 }}>
                                 {review.userName || `User ${review.userId?.substring(0, 8)}...`}
                               </div>
@@ -2145,7 +2198,36 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
                                 })}
                               </div>
                             </div>
-                            <RatingStars rating={review.rating} size={16} />
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <RatingStars rating={review.rating} size={16} />
+                              {isAdmin && review.comment && (
+                                <button
+                                  onClick={() => handleDeleteRatingComment(review._id)}
+                                  style={{
+                                    padding: "4px 8px",
+                                    borderRadius: 6,
+                                    border: "1px solid #FCA5A5",
+                                    background: "#FEE2E2",
+                                    color: "#DC2626",
+                                    fontSize: 12,
+                                    fontWeight: 500,
+                                    cursor: "pointer",
+                                    transition: "all 0.2s"
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.target.style.background = "#FECACA";
+                                    e.target.style.borderColor = "#F87171";
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.target.style.background = "#FEE2E2";
+                                    e.target.style.borderColor = "#FCA5A5";
+                                  }}
+                                  title="Delete comment (Admin only)"
+                                >
+                                  🗑️
+                                </button>
+                              )}
+                            </div>
                           </div>
                           {review.comment && (
                             <div style={{ 
@@ -2195,7 +2277,7 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
                           borderRadius: 12
                         }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                            <div>
+                            <div style={{ flex: 1 }}>
                               <div style={{ fontWeight: "600", color: "#1E40AF", fontSize: 14 }}>
                                 💬 {commentItem.userName || `User ${commentItem.userId?.substring(0, 8)}...`}
                               </div>
@@ -2209,6 +2291,33 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
                                 })}
                               </div>
                             </div>
+                            {isAdmin && (
+                              <button
+                                onClick={() => handleDeleteComment(commentItem._id)}
+                                style={{
+                                  padding: "4px 8px",
+                                  borderRadius: 6,
+                                  border: "1px solid #FCA5A5",
+                                  background: "#FEE2E2",
+                                  color: "#DC2626",
+                                  fontSize: 12,
+                                  fontWeight: 500,
+                                  cursor: "pointer",
+                                  transition: "all 0.2s"
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.target.style.background = "#FECACA";
+                                  e.target.style.borderColor = "#F87171";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.target.style.background = "#FEE2E2";
+                                  e.target.style.borderColor = "#FCA5A5";
+                                }}
+                                title="Delete comment (Admin only)"
+                              >
+                                🗑️
+                              </button>
+                            )}
                           </div>
                           <div style={{ 
                             color: "#1E3A8A", 

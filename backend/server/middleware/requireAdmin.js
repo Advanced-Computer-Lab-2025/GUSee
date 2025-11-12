@@ -1,28 +1,14 @@
-const HARDCODED_ADMINS = {
-  'admin@guc.edu.eg': {
-    _id: 'admin-user',
-    firstName: 'System',
-    lastName: 'Administrator',
-    email: 'admin@guc.edu.eg',
-    role: 'admin',
-    status: 'active'
-  },
-  'events@guc.edu.eg': {
-    _id: 'event-office-user', 
-    firstName: 'Event',
-    lastName: 'Office',
-    email: 'events@guc.edu.eg',
-    role: 'event_office',
-    status: 'active'
-  }
-};
-
-// In-memory session store (for development without DB)
-const activeSessions = new Map();
+// Use shared session store
+const { activeSessions, HARDCODED_ADMINS, storeSession: storeSessionShared, getSession } = require('./sessionStore');
 
 const requireAdmin = async function(req, res, next) {
   try {
     console.log('=== requireAdmin Middleware Debug ===');
+    console.log('Request path:', req.path);
+    console.log('Request method:', req.method);
+    console.log('Authorization header:', req.headers.authorization);
+    console.log('x-session-id header:', req.headers['x-session-id']);
+    console.log('session-id header:', req.headers['session-id']);
     
     const auth = req.headers.authorization || '';
     let sessionId = null;
@@ -39,14 +25,15 @@ const requireAdmin = async function(req, res, next) {
     }
 
     console.log('Extracted sessionId:', sessionId);
+    console.log('SessionId length:', sessionId ? sessionId.length : 0);
 
-    if (!sessionId) {
-      console.log('No sessionId found');
+    if (!sessionId || sessionId === '') {
+      console.log('No sessionId found - all headers:', JSON.stringify(req.headers, null, 2));
       return res.status(401).json({ message: 'Missing Authorization token or session id' });
     }
 
     // Check in-memory session store first
-    const sessionData = activeSessions.get(sessionId);
+    const sessionData = getSession(sessionId);
     console.log('Session data from memory:', sessionData);
     
     let user = null;
@@ -100,9 +87,16 @@ const requireAdmin = async function(req, res, next) {
             status: dbUser.status
           };
           console.log('Database user found by sessionId:', user);
+          
+          // Store in memory for faster access next time
+          storeSessionShared(sessionId, {
+            email: dbUser.email,
+            role: dbUser.role
+          });
         }
       } catch (dbErr) {
         console.log('Database sessionId lookup failed:', dbErr.message);
+        console.error('Full error:', dbErr);
       }
     }
     
@@ -125,21 +119,8 @@ const requireAdmin = async function(req, res, next) {
   }
 };
 
-// Helper function to store sessions (call this after successful login)
-const storeSession = (sessionId, userData) => {
-  activeSessions.set(sessionId, userData);
-  console.log('Stored session:', sessionId, 'for user:', userData.email);
-  console.log('Active sessions count:', activeSessions.size);
-};
-
-// Helper function to remove sessions (call this on logout)
-const removeSession = (sessionId) => {
-  activeSessions.delete(sessionId);
-  console.log('Removed session:', sessionId);
-};
-
-// Export both the middleware and the helper functions
+// Export the middleware and re-export the helper functions for backward compatibility
 module.exports = requireAdmin;
-module.exports.storeSession = storeSession;
-module.exports.removeSession = removeSession;
+module.exports.storeSession = storeSessionShared;
+module.exports.removeSession = require('./sessionStore').removeSession;
 module.exports.HARDCODED_ADMINS = HARDCODED_ADMINS; // Export this too if needed
