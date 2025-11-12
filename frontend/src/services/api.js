@@ -106,6 +106,37 @@ filterEvents: async (filters = {}) => {
     throw error;
   }
 },
+  attendanceReport: async (options = {}) => {
+    console.log('🔄 Fetching attendance report...', options);
+
+    const sessionId = getSessionId();
+    const params = new URLSearchParams();
+
+    if (options.kind && options.kind !== 'all') {
+      params.append('kind', options.kind);
+    }
+    if (options.includeDeleted) {
+      params.append('includeDeleted', 'true');
+    }
+
+    const query = params.toString();
+    const url = `${API_BASE}/events/reports/attendance${query ? `?${query}` : ''}`;
+
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        }
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching attendance report:', error);
+      throw error;
+    }
+  },
   createBazaar: async (bazaarData) => {
     console.log('🔄 Creating bazaar:', bazaarData);
     
@@ -1334,6 +1365,36 @@ export const notificationAPI = {
 
 // Admin API for comment deletion
 export const adminAPI = {
+  attendanceReport: async (options = {}) => {
+    console.log('🔄 Admin fetching attendance report...', options);
+
+    const sessionId = getSessionId();
+    const params = new URLSearchParams();
+
+    if (options.kind && options.kind !== 'all') {
+      params.append('kind', options.kind);
+    }
+    if (options.includeDeleted) {
+      params.append('includeDeleted', 'true');
+    }
+
+    const query = params.toString();
+    try {
+      const response = await fetch(`${API_BASE}/admin/reports/attendance${query ? `?${query}` : ''}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session',
+          Authorization: `Session ${sessionId || 'test-session'}`
+        }
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching admin attendance report:', error);
+      throw error;
+    }
+  },
   // Delete a standalone comment from an event
   deleteComment: async (eventType, eventId, commentId) => {
     console.log('🔄 Admin deleting comment:', commentId, 'from', eventType, eventId);

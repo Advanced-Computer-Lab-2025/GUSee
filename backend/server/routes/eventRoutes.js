@@ -12,6 +12,7 @@ const eventController = require('../controllers/eventController');
 const { verifyEventOffice} = require('../controllers/eventController');
 const XLSX = require('xlsx');
 const Registration = require('../models/Registration');
+const { getAttendanceReport } = require('../controllers/reportController');
 
 // Apply Event Office middleware to all routes
 router.use(verifyEventOffice);
@@ -36,6 +37,9 @@ router.get('/filter', async (req, res) => {
 router.get('/test', (req, res) => {
   res.json({ message: 'Event routes are working!' });
 });
+
+// Attendance report for Events Office
+router.get('/reports/attendance', getAttendanceReport);
 
 // REPLACE the entire getRegistrationCount function with this:
 const getRegistrationCount = (doc) => {

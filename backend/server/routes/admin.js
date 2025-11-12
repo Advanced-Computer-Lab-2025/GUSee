@@ -10,6 +10,7 @@ const requireAdmin = require('../middleware/requireAdmin');
 const crypto = require('crypto');
 const { sendVerificationEmail } = require('../utils/emailService');
 const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop, deleteComment, deleteRatingComment } = require('../controllers/eventController');
+const { getAttendanceReport } = require('../controllers/reportController');
 
 // Generate verification token
 const generateVerificationToken = () => {
@@ -66,6 +67,9 @@ router.get('/registration-requests', requireAdmin, async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
+
+// Attendance report for admins
+router.get('/reports/attendance', requireAdmin, getAttendanceReport);
 
 // Approve registration request
 router.post('/registration-requests/:id/approve', requireAdmin, async (req, res) => {

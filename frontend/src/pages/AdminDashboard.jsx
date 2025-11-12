@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import LogoutButton from '../components/LogoutButton';
 import VendorApplicationsList from '../components/VendorApplicationsList';
 import AllEventsView from '../components/AllEventsView';
+import AttendanceReport from '../components/AttendanceReport';
 
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
@@ -371,6 +372,7 @@ const AdminDashboard = () => {
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button onClick={() => changeTab('events')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='events'?'#111':'#fff', color: tab==='events'?'#fff':'#111' }}>Events</button>
+        <button onClick={() => changeTab('attendance-report')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='attendance-report'?'#111':'#fff', color: tab==='attendance-report'?'#fff':'#111' }}>Attendance Report</button>
         <button onClick={() => changeTab('users')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='users'?'#111':'#fff', color: tab==='users'?'#fff':'#111' }}>Users ({users.length})</button>
         <button onClick={() => changeTab('requests')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='requests'?'#111':'#fff', color: tab==='requests'?'#fff':'#111' }}>Registration Requests ({registrationRequests.length})</button>
         <button onClick={() => changeTab('vendor-applications')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='vendor-applications'?'#111':'#fff', color: tab==='vendor-applications'?'#fff':'#111' }}>Vendor Applications</button>
@@ -395,6 +397,10 @@ const AdminDashboard = () => {
         <div>
           <AllEventsView headers={headers} API_ROOT={API_ROOT} />
         </div>
+      )}
+
+      {tab === 'attendance-report' && (
+        <AttendanceReport role="admin" />
       )}
 
       {/* Updated Users tab */}

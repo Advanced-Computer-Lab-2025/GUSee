@@ -12,6 +12,7 @@ import GymSessionManagement from '../components/GymSessionManagement';
 import EventSearch from '../components/EventSearch';
 import AllEventsView from '../components/AllEventsView';
 import RoleSelectionModal from '../components/RoleSelectionModal';
+import AttendanceReport from '../components/AttendanceReport';
 
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -1093,6 +1094,9 @@ const EventOfficeDashboard = () => {
 
       case 'vendor-applications':
         return <VendorApplicationsList />;
+
+      case 'attendance-report':
+        return <AttendanceReport role="event_office" />;
       
       case 'gym-sessions':
         return <GymSessionManagement />;
@@ -1281,6 +1285,12 @@ const EventOfficeDashboard = () => {
           className={activeView === 'vendor-applications' ? 'active' : ''}
         >
           🏢 Vendor Applications
+        </button>
+        <button 
+          onClick={() => setActiveView('attendance-report')}
+          className={activeView === 'attendance-report' ? 'active' : ''}
+        >
+          📊 Attendance Report
         </button>
         <button 
           onClick={() => setActiveView('gym-sessions')}
