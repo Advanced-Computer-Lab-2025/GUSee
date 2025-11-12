@@ -280,14 +280,29 @@ router.get('/users', requireAdmin, async (req, res) => {
 router.put('/users/:id/block', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
+    const currentUser = req.user; // Current admin user from requireAdmin middleware
 
     const user = await User.findById(id);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    if (user.role === 'admin') {
-      return res.status(400).json({ message: 'Cannot block admin users' });
+    // Prevent blocking hardcoded system accounts
+    const hardcodedAccounts = ['admin@guc.edu.eg', 'events@guc.edu.eg'];
+    if (hardcodedAccounts.includes(user.email)) {
+      return res.status(400).json({ message: 'Cannot block system accounts' });
+    }
+
+    // Prevent blocking the currently logged-in admin
+    if (user._id.toString() === currentUser._id.toString() || user.email === currentUser.email) {
+      return res.status(400).json({ message: 'Cannot block your own account' });
+    }
+
+    // Clear session if user is logged in (before blocking)
+    if (user.sessionId) {
+      const { removeSession } = require('../middleware/sessionStore');
+      removeSession(user.sessionId);
+      user.sessionId = null;
     }
 
     user.status = 'blocked';

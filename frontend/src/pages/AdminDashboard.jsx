@@ -186,24 +186,53 @@ const AdminDashboard = () => {
 
   // Block/Unblock users
   const blockUser = async (id) => {
+    const userToBlock = users.find(u => u._id === id);
+    if (!userToBlock) return;
+
+    // Show confirmation dialog, especially for admin users
+    const confirmMessage = userToBlock.role === 'admin' 
+      ? `Are you sure you want to block the admin user "${userToBlock.email}"? This will prevent them from accessing the system.`
+      : `Are you sure you want to block the user "${userToBlock.email}"?`;
+    
+    if (!window.confirm(confirmMessage)) {
+      return;
+    }
+
     try {
       const res = await fetch(`${API_ROOT}/api/admin/users/${id}/block`, {
         method: 'PUT', headers, credentials: 'include'
       });
-      if (!res.ok) throw new Error('Failed to block user');
+      
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to block user');
+      }
+      
       setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'blocked' } : u));
+      setError(`User ${userToBlock.email} has been blocked successfully.`);
+      setTimeout(() => setError(''), 5000);
     } catch (e) {
       setError(e?.message || 'Failed to block user');
     }
   };
 
   const unblockUser = async (id) => {
+    const userToUnblock = users.find(u => u._id === id);
+    if (!userToUnblock) return;
+
     try {
       const res = await fetch(`${API_ROOT}/api/admin/users/${id}/unblock`, {
         method: 'PUT', headers, credentials: 'include'
       });
-      if (!res.ok) throw new Error('Failed to unblock user');
+      
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to unblock user');
+      }
+      
       setUsers(prev => prev.map(u => u._id === id ? { ...u, status: 'active' } : u));
+      setError(`User ${userToUnblock.email} has been unblocked successfully.`);
+      setTimeout(() => setError(''), 5000);
     } catch (e) {
       setError(e?.message || 'Failed to unblock user');
     }
@@ -415,17 +444,19 @@ const AdminDashboard = () => {
                     {!isBlocked ? (
                       <button 
                         onClick={() => blockUser(u._id)} 
-                        disabled={u.role === 'admin' || isHardcoded}
+                        disabled={isHardcoded || isCurrentUser}
                         style={{ 
                           padding: '4px 8px', 
                           borderRadius: 6, 
                           border: '1px solid #b00020', 
                           background: '#fff', 
-                          color: (u.role === 'admin' || isHardcoded) ? '#aaa' : '#b00020', 
-                          cursor: (u.role === 'admin' || isHardcoded) ? 'default' : 'pointer' 
+                          color: (isHardcoded || isCurrentUser) ? '#aaa' : '#b00020', 
+                          cursor: (isHardcoded || isCurrentUser) ? 'default' : 'pointer',
+                          fontWeight: u.role === 'admin' ? 'bold' : 'normal'
                         }}
+                        title={isHardcoded ? 'Cannot block system accounts' : isCurrentUser ? 'Cannot block your own account' : u.role === 'admin' ? 'Block admin user' : 'Block user'}
                       >
-                        {(u.role === 'admin' || isHardcoded) ? 'Cannot Block' : 'Block'}
+                        {(isHardcoded || isCurrentUser) ? 'Cannot Block' : 'Block'}
                       </button>
                     ) : (
                       <button 
