@@ -118,6 +118,15 @@ filterEvents: async (filters = {}) => {
     if (options.includeDeleted) {
       params.append('includeDeleted', 'true');
     }
+    if (options.search && options.search.trim() !== '') {
+      params.append('search', options.search.trim());
+    }
+    if (options.dateFrom) {
+      params.append('dateFrom', options.dateFrom);
+    }
+    if (options.dateTo) {
+      params.append('dateTo', options.dateTo);
+    }
 
     const query = params.toString();
     const url = `${API_BASE}/events/reports/attendance${query ? `?${query}` : ''}`;
@@ -1376,6 +1385,15 @@ export const adminAPI = {
     }
     if (options.includeDeleted) {
       params.append('includeDeleted', 'true');
+    }
+    if (options.search && options.search.trim() !== '') {
+      params.append('search', options.search.trim());
+    }
+    if (options.dateFrom) {
+      params.append('dateFrom', options.dateFrom);
+    }
+    if (options.dateTo) {
+      params.append('dateTo', options.dateTo);
     }
 
     const query = params.toString();

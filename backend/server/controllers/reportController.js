@@ -36,15 +36,32 @@ const roundToOneDecimal = (value) => {
  *  - kind: restrict to single event kind
  *  - includeDeleted=true to include soft-deleted events
  */
+const parseDate = (value) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 const getAttendanceReport = async (req, res) => {
   try {
-    const { kind, includeDeleted } = req.query;
+    const { kind, includeDeleted, search, dateFrom, dateTo } = req.query;
     const allowedKinds = Object.keys(EVENT_MODELS);
 
     if (kind && !allowedKinds.includes(kind)) {
       return res.status(400).json({
         message: `Invalid kind "${kind}". Expected one of: ${allowedKinds.join(', ')}`
       });
+    }
+
+    const startDateFrom = parseDate(dateFrom);
+    const startDateTo = parseDate(dateTo);
+
+    if (dateFrom && !startDateFrom) {
+      return res.status(400).json({ message: `Invalid dateFrom value "${dateFrom}"` });
+    }
+
+    if (dateTo && !startDateTo) {
+      return res.status(400).json({ message: `Invalid dateTo value "${dateTo}"` });
     }
 
     const kindsToProcess = kind ? [kind] : allowedKinds;
@@ -104,6 +121,20 @@ const getAttendanceReport = async (req, res) => {
       if (!Model) continue;
 
       const findFilter = includeDeletedEvents ? {} : { deleted: { $ne: true } };
+
+      if (search && search.trim() !== '') {
+        findFilter.name = { $regex: search.trim(), $options: 'i' };
+      }
+
+      if (startDateFrom || startDateTo) {
+        findFilter.startDate = {};
+        if (startDateFrom) {
+          findFilter.startDate.$gte = startDateFrom;
+        }
+        if (startDateTo) {
+          findFilter.startDate.$lte = startDateTo;
+        }
+      }
       const events = await Model.find(findFilter)
         .select('name startDate endDate status capacity location registrationDeadline deleted attendees participants registeredUsers allowedRoles')
         .lean();
@@ -197,7 +228,7 @@ const getAttendanceReport = async (req, res) => {
         byType: summaryByKind
       },
       events: eventsReport,
-      missingEvents
+      missingEvents: (search || startDateFrom || startDateTo) ? [] : missingEvents
     };
 
     return res.json(response);

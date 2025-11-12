@@ -30,6 +30,9 @@ const AttendanceReport = ({ role = 'admin' }) => {
   const [report, setReport] = useState(null);
   const [kindFilter, setKindFilter] = useState('all');
   const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const fetchReportFn = useMemo(() => {
     return role === 'event_office' ? eventAPI.attendanceReport : adminAPI.attendanceReport;
@@ -41,7 +44,10 @@ const AttendanceReport = ({ role = 'admin' }) => {
     try {
       const result = await fetchReportFn({
         kind: kindFilter === 'all' ? undefined : kindFilter,
-        includeDeleted
+        includeDeleted,
+        search: searchTerm,
+        dateFrom,
+        dateTo
       });
       setReport(result);
     } catch (err) {
@@ -56,7 +62,7 @@ const AttendanceReport = ({ role = 'admin' }) => {
   useEffect(() => {
     loadReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kindFilter, includeDeleted, fetchReportFn]);
+  }, [kindFilter, includeDeleted, searchTerm, dateFrom, dateTo, fetchReportFn]);
 
   const summaryCards = useMemo(() => {
     if (!report?.summary) return [];
@@ -109,6 +115,37 @@ const AttendanceReport = ({ role = 'admin' }) => {
                 </option>
               ))}
             </select>
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, color: '#555' }}>
+            Event name
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search by event name"
+              style={{ padding: 8, borderRadius: 6, border: '1px solid #ccc', minWidth: 200 }}
+            />
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, color: '#555' }}>
+            Start date from
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              style={{ padding: 8, borderRadius: 6, border: '1px solid #ccc' }}
+            />
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, color: '#555' }}>
+            Start date to
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              style={{ padding: 8, borderRadius: 6, border: '1px solid #ccc' }}
+            />
           </label>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#555' }}>
