@@ -1,4 +1,5 @@
 const Registration = require('../models/Registration');
+const Payment = require('../models/Payment');
 const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
@@ -25,9 +26,20 @@ const TITLE_BY_KIND = {
   conference: 'Conference'
 };
 
+const parseDate = (value) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 const roundToOneDecimal = (value) => {
   if (typeof value !== 'number' || Number.isNaN(value)) return null;
   return Math.round(value * 10) / 10;
+};
+
+const formatCurrency = (value) => {
+  if (typeof value !== 'number' || Number.isNaN(value)) return 0;
+  return Math.round(value * 100) / 100;
 };
 
 /**
@@ -36,11 +48,6 @@ const roundToOneDecimal = (value) => {
  *  - kind: restrict to single event kind
  *  - includeDeleted=true to include soft-deleted events
  */
-const parseDate = (value) => {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-};
 
 const getAttendanceReport = async (req, res) => {
   try {
@@ -241,7 +248,215 @@ const getAttendanceReport = async (req, res) => {
   }
 };
 
+/**
+ * Build sales report aggregating completed payments per event.
+ */
+const getSalesReport = async (req, res) => {
+  try {
+    const { kind, search, dateFrom, dateTo } = req.query;
+    const allowedKinds = Object.keys(EVENT_MODELS);
+
+    if (kind && !allowedKinds.includes(kind)) {
+      return res.status(400).json({
+        message: `Invalid kind "${kind}". Expected one of: ${allowedKinds.join(', ')}`
+      });
+    }
+
+    const createdFrom = parseDate(dateFrom);
+    const createdTo = parseDate(dateTo);
+
+    if (dateFrom && !createdFrom) {
+      return res.status(400).json({ message: `Invalid dateFrom value "${dateFrom}"` });
+    }
+
+    if (dateTo && !createdTo) {
+      return res.status(400).json({ message: `Invalid dateTo value "${dateTo}"` });
+    }
+
+    const matchStage = {
+      status: 'completed',
+      eventType: { $ne: 'wallet_topup' }
+    };
+
+    if (kind) {
+      matchStage.eventType = kind;
+    }
+
+    if (search && search.trim() !== '') {
+      matchStage.eventName = { $regex: search.trim(), $options: 'i' };
+    }
+
+    if (createdFrom || createdTo) {
+      matchStage.createdAt = {};
+      if (createdFrom) {
+        matchStage.createdAt.$gte = createdFrom;
+      }
+      if (createdTo) {
+        matchStage.createdAt.$lte = createdTo;
+      }
+    }
+
+    const salesStats = await Payment.aggregate([
+      { $match: matchStage },
+      {
+        $group: {
+          _id: { kind: '$eventType', eventId: '$eventId' },
+          eventName: { $first: '$eventName' },
+          totalRevenue: { $sum: '$amount' },
+          walletRevenue: { $sum: '$walletAmount' },
+          cardRevenue: { $sum: '$cardAmount' },
+          transactions: { $sum: 1 },
+          uniquePayers: { $addToSet: '$userId' },
+          firstPayment: { $min: '$createdAt' },
+          lastPayment: { $max: '$createdAt' }
+        }
+      },
+      { $sort: { totalRevenue: -1 } }
+    ]);
+
+    const idsByKind = {};
+    salesStats.forEach((stat) => {
+      const kindKey = stat?._id?.kind;
+      const eventId = stat?._id?.eventId;
+      if (!kindKey || !eventId) return;
+      if (!EVENT_MODELS[kindKey]) return;
+      const key = eventId.toString();
+      if (!idsByKind[kindKey]) {
+        idsByKind[kindKey] = new Set();
+      }
+      idsByKind[kindKey].add(key);
+    });
+
+    const eventDocsByKind = {};
+    for (const [kindKey, idSet] of Object.entries(idsByKind)) {
+      const Model = EVENT_MODELS[kindKey];
+      if (!Model) continue;
+      const ids = Array.from(idSet);
+      const docs = await Model.find({ _id: { $in: ids } })
+        .select('name startDate endDate status location capacity registrationDeadline deleted')
+        .lean();
+      const docMap = new Map();
+      docs.forEach((doc) => docMap.set(doc._id.toString(), doc));
+      eventDocsByKind[kindKey] = docMap;
+    }
+
+    const eventsReport = [];
+    const missingEvents = [];
+    const summaryByKind = {};
+    let totalRevenue = 0;
+    let totalWalletRevenue = 0;
+    let totalCardRevenue = 0;
+    let totalTransactions = 0;
+
+    salesStats.forEach((stat) => {
+      const kindKey = stat?._id?.kind;
+      const eventIdRaw = stat?._id?.eventId;
+      const eventId = eventIdRaw ? eventIdRaw.toString() : null;
+      const baseEntry = {
+        kind: kindKey || 'unknown',
+        eventId,
+        eventName: stat.eventName || 'Unknown event',
+        totalRevenue: formatCurrency(stat.totalRevenue || 0),
+        walletRevenue: formatCurrency(stat.walletRevenue || 0),
+        cardRevenue: formatCurrency(stat.cardRevenue || 0),
+        transactions: stat.transactions || 0,
+        uniquePayers: Array.isArray(stat.uniquePayers) ? stat.uniquePayers.length : 0,
+        firstPayment: stat.firstPayment || null,
+        lastPayment: stat.lastPayment || null
+      };
+
+      if (!kindKey || !EVENT_MODELS[kindKey] || !eventId) {
+        missingEvents.push({
+          ...baseEntry,
+          kindLabel: TITLE_BY_KIND[kindKey] || kindKey,
+          note: !eventId
+            ? 'Payments are not linked to a specific event record'
+            : 'No matching event model for this event type'
+        });
+        totalRevenue += baseEntry.totalRevenue;
+        totalWalletRevenue += baseEntry.walletRevenue;
+        totalCardRevenue += baseEntry.cardRevenue;
+        totalTransactions += baseEntry.transactions;
+        return;
+      }
+
+      const eventDoc = eventDocsByKind[kindKey]?.get(eventId);
+      if (!eventDoc) {
+        missingEvents.push({
+          ...baseEntry,
+          kindLabel: TITLE_BY_KIND[kindKey] || kindKey,
+          note: 'Event record not found (possibly deleted or archived)'
+        });
+      }
+
+      const reportEntry = {
+        ...baseEntry,
+        kindLabel: TITLE_BY_KIND[kindKey] || kindKey,
+        location: eventDoc?.location || null,
+        status: eventDoc?.status || null,
+        startDate: eventDoc?.startDate || null,
+        endDate: eventDoc?.endDate || null,
+        capacity: typeof eventDoc?.capacity === 'number' ? eventDoc.capacity : null,
+        hasEventRecord: Boolean(eventDoc),
+        deleted: Boolean(eventDoc?.deleted)
+      };
+
+      const avgTicket = reportEntry.transactions > 0
+        ? formatCurrency(reportEntry.totalRevenue / reportEntry.transactions)
+        : null;
+
+      reportEntry.averageRevenuePerTransaction = avgTicket;
+
+      eventsReport.push(reportEntry);
+
+      summaryByKind[kindKey] = summaryByKind[kindKey] || {
+        label: TITLE_BY_KIND[kindKey] || kindKey,
+        events: 0,
+        revenue: 0
+      };
+      summaryByKind[kindKey].events += 1;
+      summaryByKind[kindKey].revenue += reportEntry.totalRevenue;
+
+      totalRevenue += reportEntry.totalRevenue;
+      totalWalletRevenue += reportEntry.walletRevenue;
+      totalCardRevenue += reportEntry.cardRevenue;
+      totalTransactions += reportEntry.transactions;
+    });
+
+    eventsReport.sort((a, b) => b.totalRevenue - a.totalRevenue);
+
+    const response = {
+      generatedAt: new Date().toISOString(),
+      summary: {
+        totalRevenue: formatCurrency(totalRevenue),
+        walletRevenue: formatCurrency(totalWalletRevenue),
+        cardRevenue: formatCurrency(totalCardRevenue),
+        totalTransactions,
+        byType: Object.entries(summaryByKind).reduce((acc, [kindKey, info]) => {
+          acc[kindKey] = {
+            label: info.label,
+            events: info.events,
+            revenue: formatCurrency(info.revenue)
+          };
+          return acc;
+        }, {})
+      },
+      events: eventsReport,
+      missingEvents
+    };
+
+    return res.json(response);
+  } catch (error) {
+    console.error('❌ Error generating sales report:', error);
+    return res.status(500).json({
+      message: 'Failed to generate sales report',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
-  getAttendanceReport
+  getAttendanceReport,
+  getSalesReport
 };
 

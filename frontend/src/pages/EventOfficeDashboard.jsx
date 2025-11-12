@@ -12,6 +12,7 @@ import GymSessionManagement from '../components/GymSessionManagement';
 import EventSearch from '../components/EventSearch';
 import AllEventsView from '../components/AllEventsView';
 import RoleSelectionModal from '../components/RoleSelectionModal';
+import SalesReport from '../components/SalesReport';
 import AttendanceReport from '../components/AttendanceReport';
 
 // Simple Create Bazaar Form Component
@@ -1097,6 +1098,9 @@ const EventOfficeDashboard = () => {
 
       case 'attendance-report':
         return <AttendanceReport role="event_office" />;
+
+      case 'sales-report':
+        return <SalesReport role="event_office" />;
       
       case 'gym-sessions':
         return <GymSessionManagement />;
@@ -1291,6 +1295,12 @@ const EventOfficeDashboard = () => {
           className={activeView === 'attendance-report' ? 'active' : ''}
         >
           📊 Attendance Report
+        </button>
+        <button 
+          onClick={() => setActiveView('sales-report')}
+          className={activeView === 'sales-report' ? 'active' : ''}
+        >
+          💰 Sales Report
         </button>
         <button 
           onClick={() => setActiveView('gym-sessions')}

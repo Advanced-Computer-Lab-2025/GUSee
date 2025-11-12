@@ -146,6 +146,43 @@ filterEvents: async (filters = {}) => {
       throw error;
     }
   },
+  salesReport: async (options = {}) => {
+    console.log('💰 Fetching sales report...', options);
+
+    const sessionId = getSessionId();
+    const params = new URLSearchParams();
+
+    if (options.kind && options.kind !== 'all') {
+      params.append('kind', options.kind);
+    }
+    if (options.search && options.search.trim() !== '') {
+      params.append('search', options.search.trim());
+    }
+    if (options.dateFrom) {
+      params.append('dateFrom', options.dateFrom);
+    }
+    if (options.dateTo) {
+      params.append('dateTo', options.dateTo);
+    }
+
+    const query = params.toString();
+    const url = `${API_BASE}/events/reports/sales${query ? `?${query}` : ''}`;
+
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        }
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching sales report:', error);
+      throw error;
+    }
+  },
   createBazaar: async (bazaarData) => {
     console.log('🔄 Creating bazaar:', bazaarData);
     
@@ -1410,6 +1447,42 @@ export const adminAPI = {
       return handleResponse(response);
     } catch (error) {
       console.error('❌ Network error fetching admin attendance report:', error);
+      throw error;
+    }
+  },
+  salesReport: async (options = {}) => {
+    console.log('💰 Admin fetching sales report...', options);
+
+    const sessionId = getSessionId();
+    const params = new URLSearchParams();
+
+    if (options.kind && options.kind !== 'all') {
+      params.append('kind', options.kind);
+    }
+    if (options.search && options.search.trim() !== '') {
+      params.append('search', options.search.trim());
+    }
+    if (options.dateFrom) {
+      params.append('dateFrom', options.dateFrom);
+    }
+    if (options.dateTo) {
+      params.append('dateTo', options.dateTo);
+    }
+
+    const query = params.toString();
+    try {
+      const response = await fetch(`${API_BASE}/admin/reports/sales${query ? `?${query}` : ''}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session',
+          Authorization: `Session ${sessionId || 'test-session'}`
+        }
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error fetching admin sales report:', error);
       throw error;
     }
   },

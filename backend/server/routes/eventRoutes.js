@@ -12,7 +12,7 @@ const eventController = require('../controllers/eventController');
 const { verifyEventOffice} = require('../controllers/eventController');
 const XLSX = require('xlsx');
 const Registration = require('../models/Registration');
-const { getAttendanceReport } = require('../controllers/reportController');
+const { getAttendanceReport, getSalesReport } = require('../controllers/reportController');
 
 // Apply Event Office middleware to all routes
 router.use(verifyEventOffice);
@@ -40,6 +40,9 @@ router.get('/test', (req, res) => {
 
 // Attendance report for Events Office
 router.get('/reports/attendance', getAttendanceReport);
+
+// Sales report for Events Office
+router.get('/reports/sales', getSalesReport);
 
 // REPLACE the entire getRegistrationCount function with this:
 const getRegistrationCount = (doc) => {
