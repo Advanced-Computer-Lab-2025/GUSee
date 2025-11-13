@@ -432,234 +432,315 @@ filterEvents: async (filters = {}) => {
     }
   },
 
-  // Workshop operations
-  getWorkshops: async () => {
-    console.log('🔄 Fetching workshops...');
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
+  // Workshop operations - COMPLETE SECTION
+getWorkshops: async () => {
+  console.log('🔄 Fetching workshops...');
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
 
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching workshops:', error);
-      throw error;
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error fetching workshops:', error);
+    throw error;
+  }
+},
+
+getAllWorkshops: async () => {
+  console.log('🔄 Fetching all workshops...');
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error fetching all workshops:', error);
+    throw error;
+  }
+},
+
+getPendingWorkshops: async () => {
+  console.log('🔄 Fetching pending workshops...');
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/admin/pending`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error fetching pending workshops:', error);
+    throw error;
+  }
+},
+
+getApprovedWorkshops: async () => {
+  console.log('🔄 Fetching approved workshops...');
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/admin/approved`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error fetching approved workshops:', error);
+    throw error;
+  }
+},
+
+acceptWorkshop: async (workshopId) => {
+  console.log('🔄 Accepting workshop:', workshopId);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error accepting workshop:', error);
+    throw error;
+  }
+},
+
+rejectWorkshop: async (workshopId, rejectionReason) => {
+  console.log('🔄 Rejecting workshop:', workshopId, rejectionReason);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify({ rejectionReason }),
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error rejecting workshop:', error);
+    throw error;
+  }
+},
+
+requestWorkshopEdits: async (workshopId, revisionNotes) => {
+  console.log('🔄 Requesting workshop edits:', workshopId, revisionNotes);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/request-edits`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify({ revisionNotes }),
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error requesting workshop edits:', error);
+    throw error;
+  }
+},
+
+createWorkshop: async (workshopData) => {
+  console.log('🔄 Creating workshop:', workshopData);
+
+  const sessionId = getSessionId();
+
+  try {
+    const response = await fetch(`${API_BASE}/workshops`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify(workshopData),
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error creating workshop:', error);
+    throw error;
+  }
+},
+
+updateWorkshop: async (workshopId, workshopData) => {
+  console.log('🔄 Updating workshop:', workshopId, workshopData);
+
+  const sessionId = getSessionId();
+
+  try {
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify(workshopData),
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error updating workshop:', error);
+    throw error;
+  }
+},
+
+getWorkshopsByProfessor: async (profId) => {
+  console.log('🔄 Fetching workshops by professor:', profId);
+
+  const sessionId = getSessionId();
+
+  try {
+    const response = await fetch(`${API_BASE}/workshops/professor/${profId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error fetching workshops by professor:', error);
+    throw error;
+  }
+},
+
+archiveWorkshop: async (workshopId) => {
+  console.log('🔄 Archiving workshop:', workshopId);
+
+  const sessionId = getSessionId();
+
+  try {
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/archive`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error archiving workshop:', error);
+    throw error;
+  }
+},
+
+deleteWorkshop: async (workshopId) => {
+  console.log('🔄 Deleting workshop:', workshopId);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    console.log('🔧 Workshop deletion response status:', response.status);
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Workshop deletion failed:', errorText);
+      throw new Error(`Failed to delete workshop: ${response.status} ${response.statusText}`);
     }
-  },
 
-  getWorkshopsByStatus: async (status) => {
-    console.log('🔄 Fetching workshops by status:', status);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/status/${status}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
+    const result = await response.json();
+    console.log('✅ Workshop deleted successfully:', result);
+    return result;
+  } catch (error) {
+    console.error('❌ Network error deleting workshop:', error);
+    throw error;
+  }
+},
 
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching workshops by status:', error);
-      throw error;
-    }
-  },
+updateWorkshopRoles: async (workshopId, data) => {
+  console.log('🔄 Updating workshop roles:', workshopId, data);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/roles`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+      body: JSON.stringify(data),
+    });
 
-  // Get pending workshops for approval dashboard
-  getPendingWorkshops: async () => {
-    console.log('🔄 Fetching pending workshops...');
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/pending`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error updating workshop roles:', error);
+    throw error;
+  }
+},
 
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching pending workshops:', error);
-      throw error;
-    }
-  },
+getWorkshopsByStatus: async (status) => {
+  console.log('🔄 Fetching workshops by status:', status);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/workshops/status/${status}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
 
-  acceptWorkshop: async (workshopId) => {
-    console.log('🔄 Accepting workshop:', workshopId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/accept`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error accepting workshop:', error);
-      throw error;
-    }
-  },
-
-  rejectWorkshop: async (workshopId, rejectionReason) => {
-    console.log('🔄 Rejecting workshop:', workshopId, rejectionReason);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/reject`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify({ rejectionReason }),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error rejecting workshop:', error);
-      throw error;
-    }
-  },
-
-  requestWorkshopEdits: async (workshopId, revisionNotes) => {
-    console.log('🔄 Requesting workshop edits:', workshopId, revisionNotes);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/request-edits`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify({ revisionNotes }),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error requesting workshop edits:', error);
-      throw error;
-    }
-  },
-
-  // ➕ Create a new workshop
-  createWorkshop: async (workshopData) => {
-    console.log('🔄 Creating workshop:', workshopData);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/workshops`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(workshopData),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error creating workshop:', error);
-      throw error;
-    }
-  },
-
-  // ✏️ Edit (update) a workshop
-  updateWorkshop: async (workshopId, workshopData) => {
-    console.log('🔄 Updating workshop:', workshopId, workshopData);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(workshopData),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error updating workshop:', error);
-      throw error;
-    }
-  },
-
-  // 📋 Get all workshops created by a professor
-  getWorkshopsByProfessor: async (profId) => {
-    console.log('🔄 Fetching workshops by professor:', profId);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/workshops/${profId}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching workshops by professor:', error);
-      throw error;
-    }
-  },
-
-  deleteWorkshop: async (workshopId) => {
-    console.log('🔄 Deleting workshop:', workshopId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      console.log('🔧 Workshop deletion response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Workshop deletion failed:', errorText);
-        throw new Error(`Failed to delete workshop: ${response.status} ${response.statusText}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Workshop deleted successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error deleting workshop:', error);
-      throw error;
-    }
-  },
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error fetching workshops by status:', error);
+    throw error;
+  }
+},
 
   // Conference operations
   getConferences: async () => {

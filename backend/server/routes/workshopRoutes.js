@@ -152,6 +152,220 @@ router.get("/:workshopId/status", async (req, res) => {
   }
 });
 
+// ===== ADD THESE MISSING ENDPOINTS TO workshopRoutes.js =====
+
+// Get all pending workshops for Event Office
+router.get('/admin/pending', async (req, res) => {
+  try {
+    const workshops = await Workshop.find({ 
+      status: 'pending',
+      deleted: { $ne: true }
+    }).sort({ createdAt: -1 });
+    
+    res.json({ workshops });
+  } catch (error) {
+    console.error('Error fetching pending workshops:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get all approved workshops for Event Office
+router.get('/admin/approved', async (req, res) => {
+  try {
+    const workshops = await Workshop.find({ 
+      status: 'approved',
+      deleted: { $ne: true }
+    }).sort({ createdAt: -1 });
+    
+    res.json({ workshops });
+  } catch (error) {
+    console.error('Error fetching approved workshops:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Approve a workshop
+router.put('/:id/approve', async (req, res) => {
+  try {
+    const workshop = await Workshop.findByIdAndUpdate(
+      req.params.id,
+      { 
+        status: 'approved',
+        approvedBy: req.user?.name || 'Event Office',
+        approvedAt: new Date(),
+        isPublished: true
+      },
+      { new: true }
+    );
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    // Create notification for professor
+    await Notification.create({
+      type: 'workshop_approved',
+      title: 'Workshop Approved',
+      message: `Your workshop "${workshop.name}" has been approved and published.`,
+      recipientRole: 'professor',
+      recipientId: workshop.createdBy,
+      relatedEntity: { type: 'workshop', id: workshop._id },
+      createdBy: 'system'
+    });
+
+    res.json({ message: 'Workshop approved successfully', workshop });
+  } catch (error) {
+    console.error('Error approving workshop:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Reject a workshop
+router.put('/:id/reject', async (req, res) => {
+  try {
+    const { rejectionReason } = req.body;
+    
+    if (!rejectionReason) {
+      return res.status(400).json({ message: 'Rejection reason is required' });
+    }
+
+    const workshop = await Workshop.findByIdAndUpdate(
+      req.params.id,
+      { 
+        status: 'rejected',
+        rejectionReason,
+        approvedBy: null,
+        approvedAt: null,
+        isPublished: false
+      },
+      { new: true }
+    );
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    // Create notification for professor
+    await Notification.create({
+      type: 'workshop_rejected',
+      title: 'Workshop Rejected',
+      message: `Your workshop "${workshop.name}" has been rejected. Reason: ${rejectionReason}`,
+      recipientRole: 'professor',
+      recipientId: workshop.createdBy,
+      relatedEntity: { type: 'workshop', id: workshop._id },
+      createdBy: 'system'
+    });
+
+    res.json({ message: 'Workshop rejected successfully', workshop });
+  } catch (error) {
+    console.error('Error rejecting workshop:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Request edits for a workshop
+router.put('/:id/request-edits', async (req, res) => {
+  try {
+    const { revisionNotes } = req.body;
+    
+    if (!revisionNotes) {
+      return res.status(400).json({ message: 'Revision notes are required' });
+    }
+
+    const workshop = await Workshop.findByIdAndUpdate(
+      req.params.id,
+      { 
+        status: 'needs_revision',
+        revisionNotes,
+        approvedBy: null,
+        approvedAt: null,
+        isPublished: false
+      },
+      { new: true }
+    );
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    // Create notification for professor
+    await Notification.create({
+      type: 'workshop_needs_revision',
+      title: 'Workshop Revision Requested',
+      message: `Your workshop "${workshop.name}" needs revisions. Notes: ${revisionNotes}`,
+      recipientRole: 'professor',
+      recipientId: workshop.createdBy,
+      relatedEntity: { type: 'workshop', id: workshop._id },
+      createdBy: 'system'
+    });
+
+    res.json({ message: 'Edit request sent successfully', workshop });
+  } catch (error) {
+    console.error('Error requesting edits:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Archive a workshop
+router.put('/:id/archive', async (req, res) => {
+  try {
+    const workshop = await Workshop.findByIdAndUpdate(
+      req.params.id,
+      { 
+        status: 'archived',
+        isPublished: false
+      },
+      { new: true }
+    );
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    res.json({ message: 'Workshop archived successfully', workshop });
+  } catch (error) {
+    console.error('Error archiving workshop:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Delete a workshop (soft delete)
+router.delete('/:id', async (req, res) => {
+  try {
+    const workshop = await Workshop.findByIdAndUpdate(
+      req.params.id,
+      { 
+        deleted: true,
+        deletedAt: new Date()
+      },
+      { new: true }
+    );
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    res.json({ message: 'Workshop deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting workshop:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get all workshops (for admin/event office)
+router.get('/', async (req, res) => {
+  try {
+    const workshops = await Workshop.find({ 
+      deleted: { $ne: true }
+    }).sort({ createdAt: -1 });
+    
+    res.json({ workshops });
+  } catch (error) {
+    console.error('Error fetching all workshops:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
 
 
 module.exports = router;

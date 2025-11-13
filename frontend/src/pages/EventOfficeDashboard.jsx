@@ -1085,10 +1085,10 @@ const EventOfficeDashboard = () => {
         );
 
       case 'workshops':
-        return <WorkshopManagement />;
+        return < WorkshopApprovalDashboard />;
 
       case 'workshop-approval':
-        return <WorkshopApprovalDashboard />;
+        return <WorkshopManagement />;
 
       case 'conferences':
         return <ConferenceManagement />;
@@ -1274,7 +1274,7 @@ const EventOfficeDashboard = () => {
         </button>
         <button 
           onClick={() => setActiveView('workshops')}
-          className={activeView === 'workshops' ? 'active' : ''}
+          className={activeView === 'workshop-approval' ? 'active' : ''}
         >
           📋 Workshop Approval
         </button>
