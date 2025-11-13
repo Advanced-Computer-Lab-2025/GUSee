@@ -39,10 +39,15 @@ exports.createPaymentIntent = async (req, res) => {
       return res.status(400).json({ message: 'Registration ID and amount are required' });
     }
 
-    // Verify registration exists and belongs to user
-    const registration = await Registration.findOne({ _id: registrationId, userId });
+    // Verify registration exists and belongs to user - FIXED
+    const registration = await Registration.findById(registrationId);
     if (!registration) {
       return res.status(404).json({ message: 'Registration not found' });
+    }
+
+    // Verify the registration belongs to the user
+    if (!registration.userId.equals(userId)) {
+      return res.status(403).json({ message: 'Not authorized to pay for this registration' });
     }
 
     // Check if already paid
@@ -86,10 +91,15 @@ exports.processPayment = async (req, res) => {
       return res.status(400).json({ message: 'Registration ID is required' });
     }
 
-    // Get registration
-    const registration = await Registration.findOne({ _id: registrationId, userId });
+    // Get registration - FIXED: Use findById instead of findOne
+    const registration = await Registration.findById(registrationId);
     if (!registration) {
       return res.status(404).json({ message: 'Registration not found' });
+    }
+
+    // Verify the registration belongs to the user
+    if (!registration.userId.equals(userId)) {
+      return res.status(403).json({ message: 'Not authorized to pay for this registration' });
     }
 
     // Check if already paid
@@ -214,10 +224,30 @@ exports.getWalletBalance = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    // Handle both wallet structures: number or object
+    let balance, currency, lastUpdated;
+    
+    if (typeof user.wallet === 'number') {
+      // Old structure: wallet is a number
+      balance = user.wallet;
+      currency = 'USD';
+      lastUpdated = new Date();
+    } else if (user.wallet && typeof user.wallet === 'object') {
+      // New structure: wallet is an object
+      balance = user.wallet.balance || 0;
+      currency = user.wallet.currency || 'USD';
+      lastUpdated = user.wallet.lastUpdated || new Date();
+    } else {
+      // No wallet structure
+      balance = 0;
+      currency = 'USD';
+      lastUpdated = new Date();
+    }
+
     res.json({
-      balance: user.wallet?.balance || 0,
-      currency: user.wallet?.currency || 'USD',
-      lastUpdated: user.wallet?.lastUpdated || new Date()
+      balance,
+      currency,
+      lastUpdated
     });
   } catch (error) {
     console.error('Get wallet balance error:', error);

@@ -949,26 +949,40 @@ export default function EventsExplorePage() {
 
   // Registration handlers
   const openRegisterFor = (ev) => {
+    console.log('🔍 Register button clicked for event:', ev);
+    
     const k = (ev?.kind || ev?.type || "").toLowerCase();
-    if (!["workshop", "trip"].includes(k)) return;
+    console.log('📝 Event kind/type:', k);
+    
+    if (!["workshop", "trip"].includes(k)) {
+      console.log('❌ Not a workshop or trip, skipping registration');
+      return;
+    }
 
     const eventId = ev._id || ev.id;
+    console.log('🆔 Event ID:', eventId);
+    
     if (!eventId) {
       alert("Event id missing.");
       return;
     }
 
     // Check if event has a price - if so, show payment modal
-    if (ev.price && ev.price > 0) {
+    const eventPrice = ev.price || 0;
+    console.log('💰 Event price:', eventPrice);
+    
+    if (eventPrice > 0) {
+      console.log('💳 Showing payment modal for paid event');
       setPaymentEvent({
         kind: k,
         eventId,
         eventName: ev.name || ev.title || ev.eventName || "",
-        price: ev.price
+        price: eventPrice
       });
       setPaymentOpen(true);
     } else {
       // Free event - show regular registration modal
+      console.log('🎫 Showing free registration modal');
       setRegEvent({
         kind: k,
         eventId,
@@ -2627,13 +2641,16 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
       {/* Payment Modal */}
       {paymentOpen && paymentEvent && (
         <PaymentModal
-          isOpen={paymentOpen}
+          open={paymentOpen}
           onClose={() => setPaymentOpen(false)}
-          eventType={paymentEvent.kind}
-          eventId={paymentEvent.eventId}
-          eventName={paymentEvent.eventName}
+          registration={{
+            _id: paymentEvent.eventId, // Use eventId as registration ID for now
+            kind: paymentEvent.kind,
+            eventName: paymentEvent.eventName
+          }}
           amount={paymentEvent.price}
-          onSuccess={handlePaymentSuccess}
+          eventName={paymentEvent.eventName}
+          onPaymentSuccess={handlePaymentSuccess}
         />
       )}
 

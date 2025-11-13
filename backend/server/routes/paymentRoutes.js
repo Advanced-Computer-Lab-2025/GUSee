@@ -35,4 +35,6 @@ router.get('/check/:eventType/:eventId', paymentController.checkPaymentRequired)
 router.post('/vendor/create-intent', paymentController.createVendorPaymentIntent);
 router.post('/vendor/process', paymentController.processVendorPayment);
 
+// Get wallet balance via payment routes (alternative endpoint)
+router.get('/wallet', paymentController.getWalletBalance);
 module.exports = router;

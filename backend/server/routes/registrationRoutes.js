@@ -147,19 +147,31 @@ router.delete("/:id", async (req, res, next) => {
 router.post("/cancel/:registrationId", async (req, res) => {
   try {
     const { registrationId } = req.params;
+    const userId = await resolveUserId(req);
+    
+    if (!userId) return res.status(401).json({ message: "Unauthorized" });
 
-    // Find the registration
+    // Find the registration and verify ownership
     const registration = await Registration.findById(registrationId);
-    if (!registration)
+    if (!registration) {
       return res.status(404).json({ message: "Registration not found" });
+    }
+
+    // Check if user owns this registration
+    if (!registration.userId.equals(userId)) {
+      return res.status(403).json({ message: "Not authorized to cancel this registration" });
+    }
 
     // Only allow workshop cancellations
-    if (registration.kind !== "workshop")
+    if (registration.kind !== "workshop") {
       return res.status(400).json({ message: "Only workshop cancellations allowed" });
+    }
 
-    // Check if there are still 2 weeks for the event - USE WORKSHOP MODEL
+    // Check if there are still 2 weeks for the event
     const workshop = await Workshop.findById(registration.eventId);
-    if (!workshop) return res.status(404).json({ message: "Workshop not found" });
+    if (!workshop) {
+      return res.status(404).json({ message: "Workshop not found" });
+    }
 
     const twoWeeksBefore = new Date(workshop.startDate);
     twoWeeksBefore.setDate(twoWeeksBefore.getDate() - 14);
@@ -171,22 +183,40 @@ router.post("/cancel/:registrationId", async (req, res) => {
     }
 
     // Refund process: add amount back to user wallet
-    const user = await User.findById(registration.userId);
+    const user = await User.findById(userId);
     const refundAmount = registration.amount || 0;
-    user.wallet = (user.wallet || 0) + refundAmount;
+    
+    // Handle both wallet structures: number or object
+    if (typeof user.wallet === 'number') {
+      // Old structure: wallet is a number
+      user.wallet = (user.wallet || 0) + refundAmount;
+    } else if (user.wallet && typeof user.wallet === 'object') {
+      // New structure: wallet is an object
+      user.wallet.balance = (user.wallet.balance || 0) + refundAmount;
+      user.wallet.lastUpdated = new Date();
+    } else {
+      // No wallet structure exists
+      user.wallet = {
+        balance: refundAmount,
+        currency: 'USD',
+        lastUpdated: new Date()
+      };
+    }
+    
     await user.save();
 
     // Delete the registration
     await Registration.findByIdAndDelete(registrationId);
 
     res.json({
+      ok: true,
       message: "Registration cancelled and amount refunded",
       wallet: user.wallet,
       refundedAmount: refundAmount
     });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Server error" });
+    console.error("Cancel registration error:", err);
+    res.status(500).json({ message: "Server error during cancellation" });
   }
 });
 
@@ -199,10 +229,24 @@ router.get("/wallet", async (req, res) => {
     const user = await User.findById(userId).select("wallet");
     if (!user) return res.status(404).json({ message: "User not found" });
 
+    // Handle both wallet structures: number or object
+    let balance, currency;
+    
+    if (typeof user.wallet === 'number') {
+      balance = user.wallet;
+      currency = 'USD';
+    } else if (user.wallet && typeof user.wallet === 'object') {
+      balance = user.wallet.balance || 0;
+      currency = user.wallet.currency || 'USD';
+    } else {
+      balance = 0;
+      currency = 'USD';
+    }
+
     res.json({
       message: "Wallet fetched successfully",
-      balance: user.wallet || 0,          // ← CHANGED TO "balance"
-      currency: 'USD'                     // ← ADD THIS LINE
+      balance: balance,
+      currency: currency
     });
   } catch (err) {
     console.error(err);
