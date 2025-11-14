@@ -1,5 +1,5 @@
 const Notification = require('../models/Notification');
-
+const { normalizeRole } = require('../utils/roleUtils');
 // Create notification (for testing)
 exports.createNotification = async (req, res) => {
   try {
@@ -15,31 +15,37 @@ exports.createNotification = async (req, res) => {
   }
 };
 
-// Get notifications for a specific role
+// Get notifications for a specific role  → /api/notifications/:role
 exports.getNotifications = async (req, res) => {
   try {
-    const { role } = req.params;
-    const { limit = 50, unreadOnly = false } = req.query;
+    const rawRole = req.params.role;
+    const role = normalizeRole(rawRole); // "Student" -> "student"
 
-    let filter = { recipientRole: role };
-    if (unreadOnly === 'true') {
-      filter.isRead = false;
+    if (!role) {
+      return res.status(400).json({ message: 'Invalid role' });
     }
 
-    const notifications = await Notification.find(filter)
-      .sort({ createdAt: -1 })
-      .limit(parseInt(limit));
+    const limit = parseInt(req.query.limit || '50', 10);
+    const unreadOnly = req.query.unreadOnly === 'true';
 
-    res.json({
-      message: 'Notifications fetched successfully',
-      notifications
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const filter = { recipientRole: role };
+    if (unreadOnly) filter.isRead = false;
+
+    const notifications = await Notification
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .limit(limit);
+
+    res.json({ message: 'OK', notifications });
+  } catch (err) {
+    console.error('Error in getNotifications:', err);
+    res.status(500).json({ message: err.message });
   }
 };
 
-// Mark notification as read
+
+
+// Mark notification as read  → /api/notifications/:id/read
 exports.markAsRead = async (req, res) => {
   try {
     const notification = await Notification.findByIdAndUpdate(
@@ -61,13 +67,13 @@ exports.markAsRead = async (req, res) => {
   }
 };
 
-// Mark all notifications as read for a role
+// Mark all notifications as read for a role → /api/notifications/:role/read-all
 exports.markAllAsRead = async (req, res) => {
   try {
     const { role } = req.params;
 
     const result = await Notification.updateMany(
-      { recipientRole: role, isRead: false },
+      { recipientRole: role, recipientId: null, isRead: false },
       { isRead: true }
     );
 
@@ -80,25 +86,24 @@ exports.markAllAsRead = async (req, res) => {
   }
 };
 
-// Get unread count for a role
+// Get unread count for a role → /api/notifications/:role/unread-count
 exports.getUnreadCount = async (req, res) => {
   try {
     const { role } = req.params;
 
     const count = await Notification.countDocuments({
       recipientRole: role,
+      recipientId: null,
       isRead: false
     });
 
-    res.json({
-      unreadCount: count
-    });
+    res.json({ unreadCount: count });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
 
-// Delete notification
+// Delete notification  → /api/notifications/:id
 exports.deleteNotification = async (req, res) => {
   try {
     const notification = await Notification.findByIdAndDelete(req.params.id);

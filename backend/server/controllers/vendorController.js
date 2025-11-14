@@ -1,6 +1,29 @@
 const Bazaar = require('../models/Bazaar');
 const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
+// controllers/vendorController.js
+// very rough test snippet
+// backend/server/controllers/vendorController.js
+// server/controllers/vendorController.js
+// backend/server/controllers/vendorController.js
+const Vendor = require('../models/Vendor');
+
+// GET /api/vendor
+exports.getAllVendors = async (req, res) => {
+  try {
+    const vendors = await Vendor.find({})
+      .select('_id companyName email status createdAt');
+
+    res.json({ vendors });
+  } catch (err) {
+    console.error('getAllVendors error:', err);
+    res.status(500).json({ message: 'Failed to load vendors' });
+  }
+};
+
+
+
+
 
 // List upcoming bazaars for vendors
 // Upcoming: startDate >= now and not deleted, ordered by soonest

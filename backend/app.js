@@ -15,7 +15,7 @@ const notificationRoutes = require('./server/routes/notificationRoutes');
 const paymentRoutes = require('./server/routes/paymentRoutes');
 const loyaltyRoutes = require('./server/routes/loyaltyRoutes');
 const vendorPollRoutes = require('./server/routes/vendorPollRoutes');
-
+const adminGymRoutes = require('./server/routes/adminGymRoutes');
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -43,6 +43,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/loyalty', loyaltyRoutes);
 app.use('/api/polls', vendorPollRoutes);
+app.use('/api/admin', adminGymRoutes);
 
 app.get('/', (req, res) => {
   res.send('Backend is running!');

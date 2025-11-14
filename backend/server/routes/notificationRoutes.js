@@ -19,5 +19,8 @@ router.put('/:role/read-all', notificationController.markAllAsRead);
 
 // Delete notification
 router.delete('/:id', notificationController.deleteNotification);
+router.get('/notifications/me',  notificationController.getMyNotifications);
+router.get('/notifications/me/unread-count', notificationController.getMyUnreadCount);
+router.post('/notifications/me/read-all', notificationController.markAllMyAsRead);
 
 module.exports = router;

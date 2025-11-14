@@ -78,7 +78,7 @@ const vendorPollSchema = new mongoose.Schema({
   }
 }, {
   timestamps: true
-});
+},);
 
 // Index for faster queries
 vendorPollSchema.index({ isActive: 1, endDate: -1 });

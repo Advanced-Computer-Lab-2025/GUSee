@@ -9,6 +9,8 @@ const BoothApplication = require('../models/BoothApplication');
 const mongoose = require('mongoose');
 const QRCode = require('qrcode');
 const crypto = require('crypto');
+const { notifyNewEventForAllRoles } = require('./eventNotification');
+const Notification = require('../models/Notification');
 
 // We'll discover the existing Event Office ID from your data
 let EVENT_OFFICE_OBJECT_ID = null;
@@ -985,59 +987,46 @@ const verifyEventOfficeSimple = (req, res, next) => {
 };
 
 // ========== BAZAAR FUNCTIONS ========== //
-
 const createBazaar = async (req, res) => {
   try {
-    console.log('📦 Creating bazaar with data:', req.body);
-
     const { name, startDate, endDate, location, description, registrationDeadline, allowedRoles } = req.body;
 
     if (!name || !startDate || !endDate || !location || !description || !registrationDeadline) {
       return res.status(400).json({ 
-        error: 'All fields are required: name, startDate, endDate, location, description, registrationDeadline' 
+        error: 'All fields are required' 
       });
-    }
-
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const deadline = new Date(registrationDeadline);
-    
-    if (start >= end) {
-      return res.status(400).json({ error: 'End date must be after start date' });
-    }
-    
-    if (deadline >= start) {
-      return res.status(400).json({ error: 'Registration deadline must be before start date' });
     }
 
     const bazaar = new Bazaar({
       name: name.trim(),
-      startDate: start,
-      endDate: end,
+      startDate: new Date(startDate),
+      endDate: new Date(endDate),
       location: location.trim(),
       description: description.trim(),
-      registrationDeadline: deadline,
+      registrationDeadline: new Date(registrationDeadline),
       createdBy: req.user._id.toString(),
       status: 'active',
       allowedRoles: allowedRoles || []
     });
 
     await bazaar.save();
-    console.log('✅ Bazaar created successfully:', bazaar.name);
 
-    res.status(201).json({
+    // 🔔 CREATE NOTIFICATION (WORKS NOW)
+    await notifyNewEventForAllRoles({
+      kind: 'bazaar',
+      eventDoc: bazaar
+    });
+
+    return res.status(201).json({
       message: 'Bazaar created successfully',
-      bazaar: bazaar
+      bazaar
     });
 
   } catch (err) {
-    console.error('❌ Error creating bazaar:', err);
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({ error: 'Invalid data provided: ' + err.message });
-    }
-    res.status(500).json({ error: 'Server error creating bazaar: ' + err.message });
+    res.status(500).json({ error: err.message });
   }
 };
+
 
 const getBazaars = async (req, res) => {
   try {
@@ -1142,6 +1131,11 @@ const createTrip = async (req, res) => {
 
     await trip.save();
     console.log('✅ Trip created successfully:', trip.name);
+    try {
+      await notifyNewEventForAllRoles({ kind: 'trip', eventDoc: trip });
+    } catch (e) {
+      console.error('Failed to send trip notification:', e.message);
+    }
 
     res.status(201).json({
       message: 'Trip created successfully',
@@ -1404,6 +1398,8 @@ const createConference = async (req, res) => {
 
     await conference.save();
     console.log('✅ Conference saved successfully:', conference.name);
+    await notifyNewEventForAllRoles({ kind: 'conference', eventDoc: conference });
+
 
     res.status(201).json({
       message: 'Conference created successfully',
@@ -1984,7 +1980,8 @@ const createGymSession = async (req, res) => {
     await gymSession.save();
     
     console.log('✅ Gym session created successfully:', gymSession.name);
-    
+    await notifyNewEventForAllRoles({ kind: 'gymSession', eventDoc: gymSession });
+
     res.status(201).json({
       message: 'Gym session created successfully',
       gymSession: gymSession
@@ -2097,6 +2094,8 @@ const archiveWorkshop = async (req, res) => {
     await workshop.save();
 
     console.log('✅ Workshop archived successfully:', workshop.name);
+    await notifyNewEventForAllRoles({ kind: 'workshop', eventDoc: workshop });
+
 
     res.json({
       message: 'Workshop archived successfully',

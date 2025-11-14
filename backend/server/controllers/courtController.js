@@ -138,17 +138,22 @@ const makeReservation = async (req, res) => {
     }
 
     // Create reservation
-    const reservation = new CourtReservation({
-      courtId,
-      studentId: student._id,
-      date: new Date(date),
-      timeSlot
-    });
+// Create reservation (now including name + GUC ID)
+const reservation = new CourtReservation({
+  courtId,
+  studentId: student._id,
+  studentName: `${student.firstName} ${student.lastName}`,
+  gucId: student.studentId,   // or student.gucId, whatever field you have
+  date: new Date(date),
+  timeSlot
+});
 
-    await reservation.save();
 
-    // Populate court details in response
-    await reservation.populate('courtId');
+await reservation.save();
+
+// Populate court details in response
+await reservation.populate('courtId');
+
 
     res.status(201).json({
       message: 'Reservation created successfully',

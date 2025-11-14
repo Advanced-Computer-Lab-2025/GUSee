@@ -13,7 +13,9 @@ const notificationSchema = new mongoose.Schema({
       'payment_success',
       'payment_failed',
       'vendor_poll_created',
-      'vendor_poll_closing'
+      'vendor_poll_closing',
+      'event_created',
+      'event_reminder'
     ]
   },
   title: {
@@ -36,7 +38,7 @@ const notificationSchema = new mongoose.Schema({
   relatedEntity: {
     type: {
       type: String,
-      enum: ['workshop', 'bazaar', 'trip', 'conference']
+      enum: ['workshop', 'bazaar', 'trip', 'conference', 'gym_session']
     },
     id: mongoose.Schema.Types.ObjectId
   },

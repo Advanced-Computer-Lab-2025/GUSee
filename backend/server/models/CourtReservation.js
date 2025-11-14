@@ -11,6 +11,14 @@ const courtReservationSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+    // 🔽 NEW FIELDS (snapshot of student data at reservation time)
+    studentName: {
+      type: String // e.g. "Nadine Abdelrahman"
+    },
+    gucId: {
+      type: String // e.g. "20-12345"
+    },
+    
   date: {
     type: Date,
     required: true

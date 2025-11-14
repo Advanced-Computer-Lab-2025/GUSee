@@ -222,6 +222,49 @@ router.put("/sessions/:id", auth, async (req, res) => {
     });
   }
 });
+// PATCH /api/secure/gym/sessions/:id/cancel - Cancel gym session (Event Office)
+router.patch("/sessions/:id/cancel", auth, async (req, res) => {
+  try {
+    const session = await GymSession.findById(req.params.id);
+
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: "Gym session not found",
+      });
+    }
+
+    if (session.status === "cancelled") {
+      return res.status(400).json({
+        success: false,
+        message: "Session is already cancelled",
+      });
+    }
+
+    // Optional: block cancelling completed sessions
+    // if (session.status === "completed") {
+    //   return res.status(400).json({
+    //     success: false,
+    //     message: "Completed sessions cannot be cancelled",
+    //   });
+    // }
+
+    session.status = "cancelled";
+    await session.save();
+
+    res.json({
+      success: true,
+      message: "Gym session cancelled successfully",
+      session,
+    });
+  } catch (error) {
+    console.error("❌ Error cancelling gym session:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error cancelling gym session",
+    });
+  }
+});
 
 // DELETE /api/secure/gym/sessions/:id - Delete gym session
 router.delete("/sessions/:id", auth, async (req, res) => {
@@ -247,5 +290,6 @@ router.delete("/sessions/:id", auth, async (req, res) => {
     });
   }
 });
+
 
 module.exports = router;

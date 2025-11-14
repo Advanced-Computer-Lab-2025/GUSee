@@ -3,7 +3,9 @@ const router = express.Router();
 
 const requireLogin = require('../middleware/requireLogin');
 const { getUpcomingBazaars, applyToBazaar, applyForBooth, getMyAcceptedApplications, getAllMyApplications, cancelBazaarApplication, cancelBoothApplication, applyToLoyaltyProgram, getMyLoyaltyApplication, cancelLoyaltyParticipation } = require('../controllers/vendorController');
+const vendorController = require('../controllers/vendorController');
 
+const requireEventOffice = require('../middleware/requireEventOffice');
 // All vendor routes require a valid session (vendor or user)
 router.use(requireLogin);
 
@@ -36,7 +38,8 @@ router.get('/loyalty/application', getMyLoyaltyApplication);
 
 // DELETE /api/vendor/loyalty/cancel
 router.delete('/loyalty/cancel', cancelLoyaltyParticipation);
-
+// For Event Office to see all vendors (for polls, etc.)
+router.get('/', vendorController.getAllVendors);
 module.exports = router;
 
 
