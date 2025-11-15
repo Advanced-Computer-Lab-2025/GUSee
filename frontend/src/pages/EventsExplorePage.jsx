@@ -67,7 +67,9 @@ async function postRegistration({ kind, eventId, fullName, email, schoolId, even
     credentials: "include",
     body: JSON.stringify({ kind, eventId, fullName, email, schoolId, eventName }),
   });
-  return handleResponse(res);
+  const result = await handleResponse(res);
+  console.log('📄 Registration response:', result);
+  return result;
 }
 
 async function deleteRegistration(id) {
@@ -947,101 +949,92 @@ export default function EventsExplorePage() {
     return () => clearTimeout(id);
   }, [q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder, mode]);
 
-  // Registration handlers
-  const openRegisterFor = (ev) => {
-    console.log('🔍 Register button clicked for event:', ev);
-    
-    const k = (ev?.kind || ev?.type || "").toLowerCase();
-    console.log('📝 Event kind/type:', k);
-    
-    if (!["workshop", "trip"].includes(k)) {
-      console.log('❌ Not a workshop or trip, skipping registration');
-      return;
-    }
+  // Registration handlers - UPDATED
+const openRegisterFor = (ev) => {
+  console.log('🔍 Register button clicked for event:', ev);
+  
+  const k = (ev?.kind || ev?.type || "").toLowerCase();
+  console.log('📝 Event kind/type:', k);
+  
+  if (!["workshop", "trip"].includes(k)) {
+    console.log('❌ Not a workshop or trip, skipping registration');
+    return;
+  }
 
-    const eventId = ev._id || ev.id;
-    console.log('🆔 Event ID:', eventId);
-    
-    if (!eventId) {
-      alert("Event id missing.");
-      return;
-    }
+  const eventId = ev._id || ev.id;
+  console.log('🆔 Event ID:', eventId);
+  
+  if (!eventId) {
+    alert("Event id missing.");
+    return;
+  }
 
-    // Check if event has a price - if so, show payment modal
-    const eventPrice = ev.price || 0;
-    console.log('💰 Event price:', eventPrice);
+  // Store event info for potential payment
+  setPaymentEvent({
+    kind: k,
+    eventId,
+    eventName: ev.name || ev.title || ev.eventName || "",
+    price: ev.price || 0
+  });
+
+  // Always show registration modal first
+  console.log('📝 Showing registration modal');
+  setRegEvent({
+    kind: k,
+    eventId,
+    eventName: ev.name || ev.title || ev.eventName || "",
+    price: ev.price || 0
+  });
+
+  const ud = JSON.parse(localStorage.getItem("userData") || "{}");
+  setForm({
+    fullName: `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
+    email: ud.email || "",
+    schoolId: ud.studentId || ud.staffId || "",
+  });
+
+  setRegErr("");
+  setRegOpen(true);
+};
+
+// Updated registration submission - UPDATED
+const submitRegistration = async (e) => {
+  e?.preventDefault?.();
+  if (!regEvent) return;
+  setRegLoading(true);
+  setRegErr("");
+
+  try {
+    // First, complete the registration
+    const res = await postRegistration({
+      kind: regEvent.kind,
+      eventId: regEvent.eventId,
+      fullName: form.fullName.trim(),
+      email: form.email.trim(),
+      schoolId: form.schoolId.trim(),
+      eventName: regEvent.eventName,
+    });
     
-    if (eventPrice > 0) {
-      console.log('💳 Showing payment modal for paid event');
-      setPaymentEvent({
-        kind: k,
-        eventId,
-        eventName: ev.name || ev.title || ev.eventName || "",
-        price: eventPrice
-      });
+    const registrationId = res?.registration?._id || res?._id;
+    console.log('✅ Registration successful, ID:', registrationId);
+    
+    // Check if payment is required
+    const eventPrice = regEvent.price || 0;
+    
+    if (eventPrice > 0 && registrationId) {
+      // Close registration modal and open payment modal
+      setRegOpen(false);
+      
+      // Update payment event with registration ID
+      setPaymentEvent(prev => ({
+        ...prev,
+        registrationId: registrationId,
+        registrationData: res
+      }));
+      
       setPaymentOpen(true);
     } else {
-      // Free event - show regular registration modal
-      console.log('🎫 Showing free registration modal');
-      setRegEvent({
-        kind: k,
-        eventId,
-        eventName: ev.name || ev.title || ev.eventName || "",
-      });
-
-      const ud = JSON.parse(localStorage.getItem("userData") || "{}");
-      setForm({
-        fullName: `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
-        email: ud.email || "",
-        schoolId: ud.studentId || ud.staffId || "",
-      });
-
-      setRegErr("");
-      setRegOpen(true);
-    }
-  };
-
-  // Payment success handler
-  const handlePaymentSuccess = async (paymentResult) => {
-    console.log('Payment successful:', paymentResult);
-    setPaymentOpen(false);
-    
-    // Now register the user for the event
-    try {
-      const ud = JSON.parse(localStorage.getItem("userData") || "{}");
-      await postRegistration({
-        kind: paymentEvent.kind,
-        eventId: paymentEvent.eventId,
-        fullName: `${ud.firstName || ""} ${ud.lastName || ""}`.trim(),
-        email: ud.email || "",
-        schoolId: ud.studentId || ud.staffId || "",
-        eventName: paymentEvent.eventName,
-      });
-      
-      alert('Payment successful! You are now registered for the event.');
-      setMode("mine");
-      load({ resetPage: true });
-    } catch (error) {
-      alert('Payment successful but registration failed: ' + error.message);
-    }
-  };
-
-  const submitRegistration = async (e) => {
-    e?.preventDefault?.();
-    if (!regEvent) return;
-    setRegLoading(true);
-    setRegErr("");
-
-    try {
-      const res = await postRegistration({
-        kind: regEvent.kind,
-        eventId: regEvent.eventId,
-        fullName: form.fullName.trim(),
-        email: form.email.trim(),
-        schoolId: form.schoolId.trim(),
-        eventName: regEvent.eventName,
-      });
-      
+      // Free event - show success and refresh
       const msg = res?.message || "Registered successfully!";
       alert(msg);
 
@@ -1049,12 +1042,24 @@ export default function EventsExplorePage() {
       setMode("mine");
       setRegWhen("upcoming");
       load({ resetPage: true });
-    } catch (error) {
-      setRegErr(error?.message || "Failed to register");
-    } finally {
-      setRegLoading(false);
     }
-  };
+  } catch (error) {
+    setRegErr(error?.message || "Failed to register");
+  } finally {
+    setRegLoading(false);
+  }
+};
+
+// Updated payment success handler - UPDATED
+const handlePaymentSuccess = async (paymentResult) => {
+  console.log('Payment successful:', paymentResult);
+  setPaymentOpen(false);
+  
+  // Registration was already completed, just show success
+  alert('Payment successful! You are now registered for the event.');
+  setMode("mine");
+  load({ resetPage: true });
+};
 
   const handleUnregister = async (reg) => {
 if (!reg?._id) return alert("Missing registration id");
@@ -2638,21 +2643,22 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
         </div>
       </Modal>
 
-      {/* Payment Modal */}
-      {paymentOpen && paymentEvent && (
-        <PaymentModal
-          open={paymentOpen}
-          onClose={() => setPaymentOpen(false)}
-          registration={{
-            _id: paymentEvent.eventId, // Use eventId as registration ID for now
-            kind: paymentEvent.kind,
-            eventName: paymentEvent.eventName
-          }}
-          amount={paymentEvent.price}
-          eventName={paymentEvent.eventName}
-          onPaymentSuccess={handlePaymentSuccess}
-        />
-      )}
+      {/* Payment Modal - UPDATED */}
+{paymentOpen && paymentEvent && (
+  <PaymentModal
+    open={paymentOpen}
+    onClose={() => setPaymentOpen(false)}
+    registration={{
+      _id: paymentEvent.registrationId, // Use actual registration ID
+      kind: paymentEvent.kind,
+      eventName: paymentEvent.eventName,
+      ...paymentEvent.registrationData // Include any other registration data
+    }}
+    amount={paymentEvent.price}
+    eventName={paymentEvent.eventName}
+    onPaymentSuccess={handlePaymentSuccess}
+  />
+)}
 
       <style>{`
         @keyframes spin {
