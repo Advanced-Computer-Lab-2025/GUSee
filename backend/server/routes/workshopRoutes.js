@@ -65,7 +65,7 @@ router.get("/notifications", async (req, res) => {
 });
 
 // Get all workshops by professor ID
-router.get('/:profId', workshopController.getWorkshopsByProfessor);
+router.get('/professor/:profId', workshopController.getWorkshopsByProfessor);
 
 // Update a workshop
 router.put('/:id', workshopController.updateWorkshop);
@@ -112,43 +112,87 @@ router.patch("/:workshopId", async (req, res) => {
 // GET /api/secure/workshops/:workshopId/participants
 router.get("/:workshopId/participants", async (req, res) => {
   try {
+    console.log("🔍 Participants route called for workshop:", req.params.workshopId);
+    
     const { workshopId } = req.params;
     const userId = await resolveUserId(req);
     if (!userId) return res.status(401).json({ message: "Unauthorized" });
 
     const workshop = await Workshop.findById(workshopId);
     if (!workshop) return res.status(404).json({ message: "Workshop not found" });
-    if (!workshop.createdBy.equals(userId))
-      return res.status(403).json({ message: "Forbidden" });
+    
+    // Check if user is the creator (convert both to string for comparison)
+    if (workshop.createdBy.toString() !== userId.toString()) {
+      return res.status(403).json({ message: "Forbidden - Not the workshop creator" });
+    }
 
-    const participants = await Registration.find({
+    // FIX: Get participants from Registration collection instead of workshop.registeredUsers
+    const registrations = await Registration.find({
       eventId: workshopId,
-      kind: "workshop",
-    }).select("fullName email");
+      kind: "workshop"
+    }).select("fullName email userId");
 
-    const remainingSpots = workshop.capacity - participants.length;
+    const participants = registrations.map(reg => ({
+      fullName: reg.fullName,
+      email: reg.email
+    }));
 
-    res.json({ participants, remainingSpots });
+    const remainingSpots = Math.max(0, workshop.capacity - participants.length);
+
+    console.log("✅ Sending participants response:", { 
+      participantsCount: participants.length, 
+      remainingSpots,
+      capacity: workshop.capacity
+    });
+
+    res.json({ 
+      participants: participants, 
+      remainingSpots 
+    });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Server error" });
+    console.error("Error in participants route:", err);
+    res.status(500).json({ message: "Server error: " + err.message });
   }
 });
 
 // GET /api/secure/workshops/:workshopId/status
 router.get("/:workshopId/status", async (req, res) => {
   try {
+    console.log("🔍 Status route called for workshop:", req.params.workshopId);
+    
     const { workshopId } = req.params;
     const userId = await resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) {
+      console.log("❌ No user ID found");
+      return res.status(401).json({ message: "Unauthorized" });
+    }
 
-    const workshop = await Workshop.findById(workshopId).select("status requestedEdits");
-    if (!workshop) return res.status(404).json({ message: "Workshop not found" });
+    console.log("👤 User ID:", userId);
+    
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      console.log("❌ Workshop not found:", workshopId);
+      return res.status(404).json({ message: "Workshop not found" });
+    }
 
-    res.json({ status: workshop.status, requestedEdits: workshop.requestedEdits || [] });
+    console.log("📊 Workshop found - Status:", workshop.status);
+    console.log("📊 Workshop - revisionNotes:", workshop.revisionNotes);
+    console.log("📊 Workshop - createdBy:", workshop.createdBy);
+
+    // Get requested edits from revisionNotes field
+    const requestedEdits = workshop.revisionNotes ? [workshop.revisionNotes] : [];
+
+    const response = { 
+      status: workshop.status || "unknown", 
+      requestedEdits: requestedEdits 
+    };
+
+    console.log("✅ Sending response:", response);
+    res.json(response);
+    
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Server error" });
+    console.error("❌ Error in status route:", err);
+    res.status(500).json({ message: "Server error: " + err.message });
   }
 });
 

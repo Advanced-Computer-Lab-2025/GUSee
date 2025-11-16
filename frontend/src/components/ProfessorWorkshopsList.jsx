@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { eventAPI } from "../services/api";
 import EditWorkshopForm from "./EditWorkshopForm";
 
-export default function ProfessorWorkshopsList({ onEdit }) {
+export default function ProfessorWorkshopsList({ onEdit, onViewDetails }) {
   const [workshops, setWorkshops] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -215,18 +215,29 @@ export default function ProfessorWorkshopsList({ onEdit }) {
               <div className="event-card-header">
                 <h3 className="event-title">{workshop.name || "Untitled Workshop"}</h3>
                 <div className="event-actions">
-                  {getStatusBadge(workshop.status)}
-                  <button
-                    onClick={() => setEditingId(editingId === workshop._id ? null : workshop._id)}
-                    disabled={!canEditWorkshop(workshop)}
-                    className={`action-btn ${
-                      editingId === workshop._id ? "secondary" : 
-                      !canEditWorkshop(workshop) ? "disabled" : "primary"
-                    }`}
-                  >
-                    {editingId === workshop._id ? "Close" : getEditButtonText(workshop)}
-                  </button>
-                </div>
+  {getStatusBadge(workshop.status)}
+  
+  {/* View Details Button - ALWAYS visible */}
+  <button
+    onClick={() => onViewDetails(workshop)}
+    className="action-btn primary"
+    title="View participants and details"
+  >
+    📊 Insights
+  </button>
+  
+  {/* Edit Button */}
+  <button
+    onClick={() => setEditingId(editingId === workshop._id ? null : workshop._id)}
+    disabled={!canEditWorkshop(workshop)}
+    className={`action-btn ${
+      editingId === workshop._id ? "secondary" : 
+      !canEditWorkshop(workshop) ? "disabled" : "primary"
+    }`}
+  >
+    {editingId === workshop._id ? "Close" : getEditButtonText(workshop)}
+  </button>
+</div>
               </div>
 
               {/* Workshop Details */}

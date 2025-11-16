@@ -1,11 +1,13 @@
 // src/pages/TADashboard.jsx
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import LogoutButton from "../components/LogoutButton";
 import EventsExplorePage from "./EventsExplorePage";
+import MyRegistrations from "../components/MyRegistrations";
 
 const TADashboard = () => {
   const userData = JSON.parse(localStorage.getItem("userData") || "{}");
+  const [activeTab, setActiveTab] = useState("events");
 
   return (
     <div
@@ -35,24 +37,56 @@ const TADashboard = () => {
           </p>
         </div>
 
-        <Link
-          to="/gym"
-          style={{
-            background: "#fff",
-            color: "#111",
-            borderRadius: 8,
-            padding: "8px 14px",
-            textDecoration: "none",
-            fontWeight: 600,
-          }}
-        >
-          Gym Sessions
-        </Link>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <button
+            onClick={() => setActiveTab("events")}
+            style={{
+              background: activeTab === "events" ? "#fff" : "transparent",
+              color: activeTab === "events" ? "#111" : "#fff",
+              border: "1px solid #fff",
+              borderRadius: "8px",
+              padding: "8px 16px",
+              cursor: "pointer",
+              fontWeight: "600",
+            }}
+          >
+            🎪 Events
+          </button>
+          <button
+            onClick={() => setActiveTab("registrations")}
+            style={{
+              background: activeTab === "registrations" ? "#fff" : "transparent",
+              color: activeTab === "registrations" ? "#111" : "#fff",
+              border: "1px solid #fff",
+              borderRadius: "8px",
+              padding: "8px 16px",
+              cursor: "pointer",
+              fontWeight: "600",
+            }}
+          >
+            📋 My Registrations
+          </button>
+          <Link
+            to="/gym"
+            style={{
+              background: "#fff",
+              color: "#111",
+              borderRadius: "8px",
+              padding: "8px 16px",
+              textDecoration: "none",
+              fontWeight: "600",
+              border: "1px solid #fff",
+            }}
+          >
+            💪 Gym
+          </Link>
+        </div>
       </header>
 
-      {/* ===== Main Content (Explore Events) ===== */}
+      {/* ===== Main Content ===== */}
       <main style={{ flex: 1, padding: "24px 30px" }}>
-        <EventsExplorePage />
+        {activeTab === "events" && <EventsExplorePage />}
+        {activeTab === "registrations" && <MyRegistrations />}
       </main>
 
       {/* ===== Logout Button at Bottom ===== */}

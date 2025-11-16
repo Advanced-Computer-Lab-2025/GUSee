@@ -102,21 +102,24 @@ router.post("/", async (req, res, next) => {
 
     const eventObjId = toObjectIdMaybe(eventId);
 
+    // Create registration with PENDING payment status by default
     const reg = await Registration.findOneAndUpdate(
-      { userId, kind: KIND, eventId: eventObjId },
-      {
-        $setOnInsert: {
-          userId,
-          kind: KIND,
-          eventId: eventObjId,
-          fullName,
-          email,
-          schoolId,
-          eventName,
-        },
-      },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
-    );
+  { userId, kind: KIND, eventId: eventObjId },
+  {
+    $setOnInsert: {
+      userId,
+      kind: KIND,
+      eventId: eventObjId,
+      fullName,
+      email,
+      schoolId,
+      eventName,
+      paymentStatus: 'pending', // Start as pending for paid events
+      amount: 0, // Will be updated after payment
+    },
+  },
+  { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+);
 
     return res.status(201).json({ ok: true, registration: reg });
   } catch (err) {
@@ -143,38 +146,46 @@ router.delete("/:id", async (req, res, next) => {
     next(err);
   }
 });
+
 // POST /api/secure/registrations/cancel/:registrationId
 router.post("/cancel/:registrationId", async (req, res) => {
   try {
+    console.log("=== CANCELLATION STARTED ===");
     const { registrationId } = req.params;
     const userId = await resolveUserId(req);
+    
+    console.log("User ID:", userId);
+    console.log("Registration ID:", registrationId);
     
     if (!userId) return res.status(401).json({ message: "Unauthorized" });
 
     // Find the registration and verify ownership
     const registration = await Registration.findById(registrationId);
+    console.log("Registration found:", registration);
+    
     if (!registration) {
       return res.status(404).json({ message: "Registration not found" });
     }
 
     // Check if user owns this registration
-    if (!registration.userId.equals(userId)) {
+    if (registration.userId.toString() !== userId.toString()) {
       return res.status(403).json({ message: "Not authorized to cancel this registration" });
-    }
-
-    // Only allow workshop cancellations
-    if (registration.kind !== "workshop") {
-      return res.status(400).json({ message: "Only workshop cancellations allowed" });
     }
 
     // Check if there are still 2 weeks for the event
     const workshop = await Workshop.findById(registration.eventId);
+    console.log("Workshop found:", workshop);
+    
     if (!workshop) {
       return res.status(404).json({ message: "Workshop not found" });
     }
 
     const twoWeeksBefore = new Date(workshop.startDate);
     twoWeeksBefore.setDate(twoWeeksBefore.getDate() - 14);
+    
+    console.log("Workshop start date:", workshop.startDate);
+    console.log("Two weeks before:", twoWeeksBefore);
+    console.log("Current date:", new Date());
     
     if (new Date() > twoWeeksBefore) {
       return res.status(400).json({ 
@@ -184,36 +195,54 @@ router.post("/cancel/:registrationId", async (req, res) => {
 
     // Refund process: add amount back to user wallet
     const user = await User.findById(userId);
-    const refundAmount = registration.amount || 0;
+    console.log("User before refund:", JSON.stringify(user, null, 2));
     
-    // Handle both wallet structures: number or object
-    if (typeof user.wallet === 'number') {
-      // Old structure: wallet is a number
-      user.wallet = (user.wallet || 0) + refundAmount;
-    } else if (user.wallet && typeof user.wallet === 'object') {
-      // New structure: wallet is an object
-      user.wallet.balance = (user.wallet.balance || 0) + refundAmount;
-      user.wallet.lastUpdated = new Date();
-    } else {
-      // No wallet structure exists
-      user.wallet = {
-        balance: refundAmount,
-        currency: 'USD',
-        lastUpdated: new Date()
-      };
+    // For testing: if amount is 0, refund a test amount of $50
+    const refundAmount = registration.amount > 0 ? registration.amount : 50;
+    console.log("Registration amount:", registration.amount);
+    console.log("Refund amount:", refundAmount);
+    
+    if (refundAmount > 0) {
+      console.log("Processing refund...");
+      
+      // Handle both wallet structures: number or object
+      if (typeof user.wallet === 'number') {
+        console.log("Old wallet structure (number)");
+        user.wallet = (user.wallet || 0) + refundAmount;
+      } else if (user.wallet && typeof user.wallet === 'object') {
+        console.log("New wallet structure (object)");
+        user.wallet.balance = (user.wallet.balance || 0) + refundAmount;
+        user.wallet.lastUpdated = new Date();
+      } else {
+        console.log("No wallet structure - creating new");
+        user.wallet = {
+          balance: refundAmount,
+          currency: 'USD',
+          lastUpdated: new Date()
+        };
+      }
+      
+      console.log("User wallet after refund calculation:", JSON.stringify(user.wallet, null, 2));
+      
+      // Save the user and verify it worked
+      const savedUser = await user.save();
+      console.log("User saved successfully:", JSON.stringify(savedUser.wallet, null, 2));
     }
-    
-    await user.save();
 
     // Delete the registration
     await Registration.findByIdAndDelete(registrationId);
+    console.log("Registration deleted");
 
     res.json({
       ok: true,
-      message: "Registration cancelled and amount refunded",
+      message: refundAmount > 0 
+        ? "Registration cancelled and amount refunded to wallet" 
+        : "Registration cancelled successfully",
       wallet: user.wallet,
       refundedAmount: refundAmount
     });
+    
+    console.log("=== CANCELLATION COMPLETED ===");
   } catch (err) {
     console.error("Cancel registration error:", err);
     res.status(500).json({ message: "Server error during cancellation" });

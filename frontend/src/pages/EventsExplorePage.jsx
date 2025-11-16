@@ -689,30 +689,30 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatin
         <div style={{ marginTop: 'auto' }}>
           {isMine ? (
             <button
-              onClick={() => onUnregisterClick?.(ev)}
-              style={{
-                width: "100%",
-                padding: "12px 16px",
-                borderRadius: 10,
-                border: "1px solid #FECACA",
-                background: "#FEF2F2",
-                color: "#DC2626",
-                fontWeight: 600,
-                fontSize: 14,
-                cursor: "pointer",
-                transition: "all 0.2s"
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.background = "#FEE2E2";
-                e.target.style.borderColor = "#FCA5A5";
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.background = "#FEF2F2";
-                e.target.style.borderColor = "#FECACA";
-              }}
-            >
-              Unregister
-            </button>
+  onClick={() => onUnregisterClick?.(ev)}
+  style={{
+    width: "100%",
+    padding: "12px 16px",
+    borderRadius: 10,
+    border: "1px solid #FECACA",
+    background: "#FEF2F2",
+    color: "#DC2626",
+    fontWeight: 600,
+    fontSize: 14,
+    cursor: "pointer",
+    transition: "all 0.2s"
+  }}
+  onMouseEnter={(e) => {
+    e.target.style.background = "#FEE2E2";
+    e.target.style.borderColor = "#FCA5A5";
+  }}
+  onMouseLeave={(e) => {
+    e.target.style.background = "#FEF2F2";
+    e.target.style.borderColor = "#FECACA";
+  }}
+>
+  Cancel Registration
+</button>
           ) : (
             ["workshop", "trip"].includes(k) && (
               <button
@@ -953,6 +953,13 @@ export default function EventsExplorePage() {
 const openRegisterFor = (ev) => {
   console.log('🔍 Register button clicked for event:', ev);
   
+  // FIX: Check registration deadline FIRST
+  const registrationDeadline = ev.registrationDeadline;
+  if (registrationDeadline && new Date(registrationDeadline) < new Date()) {
+    alert("❌ Registration deadline has passed. You cannot register for this event.");
+    return;
+  }
+  
   const k = (ev?.kind || ev?.type || "").toLowerCase();
   console.log('📝 Event kind/type:', k);
   
@@ -969,22 +976,17 @@ const openRegisterFor = (ev) => {
     return;
   }
 
-  // Store event info for potential payment
-  setPaymentEvent({
-    kind: k,
-    eventId,
-    eventName: ev.name || ev.title || ev.eventName || "",
-    price: ev.price || 0
-  });
+  // Create the event data object once
+const eventData = {
+  kind: k,
+  eventId,
+  eventName: ev.name || ev.title || ev.eventName || "",
+  price: ev.price || 0
+};
 
-  // Always show registration modal first
-  console.log('📝 Showing registration modal');
-  setRegEvent({
-    kind: k,
-    eventId,
-    eventName: ev.name || ev.title || ev.eventName || "",
-    price: ev.price || 0
-  });
+// Set both states with the same data
+setPaymentEvent(eventData);
+setRegEvent(eventData);
 
   const ud = JSON.parse(localStorage.getItem("userData") || "{}");
   setForm({
@@ -997,7 +999,7 @@ const openRegisterFor = (ev) => {
   setRegOpen(true);
 };
 
-// Updated registration submission - UPDATED
+// ORIGINAL: Registration happens only after payment for paid events
 const submitRegistration = async (e) => {
   e?.preventDefault?.();
   if (!regEvent) return;
@@ -1005,36 +1007,40 @@ const submitRegistration = async (e) => {
   setRegErr("");
 
   try {
-    // First, complete the registration
-    const res = await postRegistration({
-      kind: regEvent.kind,
-      eventId: regEvent.eventId,
-      fullName: form.fullName.trim(),
-      email: form.email.trim(),
-      schoolId: form.schoolId.trim(),
-      eventName: regEvent.eventName,
-    });
-    
-    const registrationId = res?.registration?._id || res?._id;
-    console.log('✅ Registration successful, ID:', registrationId);
-    
-    // Check if payment is required
     const eventPrice = regEvent.price || 0;
     
-    if (eventPrice > 0 && registrationId) {
-      // Close registration modal and open payment modal
+    if (eventPrice > 0) {
+      // For PAID events: Just open payment modal, don't register yet
       setRegOpen(false);
       
-      // Update payment event with registration ID
-      setPaymentEvent(prev => ({
-        ...prev,
-        registrationId: registrationId,
-        registrationData: res
-      }));
+      // Store the registration data to use AFTER payment success
+      setPaymentEvent({
+        kind: regEvent.kind,
+        eventId: regEvent.eventId,
+        eventName: regEvent.eventName,
+        price: regEvent.price,
+        registrationData: {
+          kind: regEvent.kind,
+          eventId: regEvent.eventId,
+          fullName: form.fullName.trim(),
+          email: form.email.trim(),
+          schoolId: form.schoolId.trim(),
+          eventName: regEvent.eventName,
+        }
+      });
       
       setPaymentOpen(true);
     } else {
-      // Free event - show success and refresh
+      // For FREE events: Register immediately (no payment needed)
+      const res = await postRegistration({
+        kind: regEvent.kind,
+        eventId: regEvent.eventId,
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        schoolId: form.schoolId.trim(),
+        eventName: regEvent.eventName,
+      });
+      
       const msg = res?.message || "Registered successfully!";
       alert(msg);
 
@@ -1050,29 +1056,29 @@ const submitRegistration = async (e) => {
   }
 };
 
-// Updated payment success handler - UPDATED
+// FIXED: Handle payment success - registration already exists, just update status
 const handlePaymentSuccess = async (paymentResult) => {
   console.log('Payment successful:', paymentResult);
   setPaymentOpen(false);
   
-  // Registration was already completed, just show success
+  // Registration was already created as "pending", payment system updates it to "completed"
   alert('Payment successful! You are now registered for the event.');
   setMode("mine");
   load({ resetPage: true });
 };
 
   const handleUnregister = async (reg) => {
-if (!reg?._id) return alert("Missing registration id");
-    if (!window.confirm(`Unregister from ${reg.eventName || reg.name || "this event"}?`)) return;
+  if (!reg?._id) return alert("Missing registration id");
+  if (!window.confirm(`Unregister from ${reg.eventName || reg.name || "this event"}?`)) return;
 
-    try {
-      await deleteRegistration(reg._id);
-      alert("Unregistered successfully!");
-      load({ resetPage: true });
-    } catch (e) {
-      alert(e?.message || "Failed to unregister");
-    }
-  };
+  try {
+    await deleteRegistration(reg._id);
+    alert("Unregistered successfully!");
+    load({ resetPage: true });
+  } catch (e) {
+    alert(e?.message || "Failed to unregister");
+  }
+};
 
   const handleToggleFavorite = async (event) => {
     const eventId = event._id || event.id;

@@ -3,6 +3,7 @@ import LogoutButton from "../components/LogoutButton";
 import EventsExplorePage from "./EventsExplorePage";
 import CourtReservation from "../components/CourtReservation";
 import GymPage from "./GymPage";
+import MyRegistrations from "../components/MyRegistrations";
 
 export default function StudentDashboard() {
   const userData = JSON.parse(localStorage.getItem("userData") || "{}");
@@ -37,54 +38,69 @@ export default function StudentDashboard() {
         </div>
 
                 <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <button
-            onClick={() => setActiveTab("events")}
-            style={{
-              background: activeTab === "events" ? "#fff" : "transparent",
-              color: activeTab === "events" ? "#111" : "#fff",
-              border: "1px solid #fff",
-              borderRadius: "8px",
-              padding: "8px 16px",
-              cursor: "pointer",
-              fontWeight: "600",
-            }}
-          >
-            🎪 Events
-          </button>
-          <button
-            onClick={() => setActiveTab("courts")}
-            style={{
-              background: activeTab === "courts" ? "#fff" : "transparent",
-              color: activeTab === "courts" ? "#111" : "#fff",
-              border: "1px solid #fff",
-              borderRadius: "8px",
-              padding: "8px 16px",
-              cursor: "pointer",
-              fontWeight: "600",
-            }}
-          >
-            🏟️ Courts
-          </button>
-          <button
-            onClick={() => setActiveTab("gym")}  // ← CHANGED TO BUTTON
-            style={{
-              background: activeTab === "gym" ? "#fff" : "transparent",  // ← ADDED ACTIVE STATE
-              color: activeTab === "gym" ? "#111" : "#fff",  // ← ADDED ACTIVE STATE
-              border: "1px solid #fff",
-              borderRadius: "8px",
-              padding: "8px 16px",
-              cursor: "pointer",
-              fontWeight: "600",
-            }}
-          >
-            💪 Gym
-          </button>
-        </div>
+        <button
+          onClick={() => setActiveTab("events")}
+          style={{
+            background: activeTab === "events" ? "#fff" : "transparent",
+            color: activeTab === "events" ? "#111" : "#fff",
+            border: "1px solid #fff",
+            borderRadius: "8px",
+            padding: "8px 16px",
+            cursor: "pointer",
+            fontWeight: "600",
+          }}
+        >
+          🎪 Events
+        </button>
+        <button
+          onClick={() => setActiveTab("registrations")}
+          style={{
+            background: activeTab === "registrations" ? "#fff" : "transparent",
+            color: activeTab === "registrations" ? "#111" : "#fff",
+            border: "1px solid #fff",
+            borderRadius: "8px",
+            padding: "8px 16px",
+            cursor: "pointer",
+            fontWeight: "600",
+          }}
+        >
+          📋 My Registrations
+        </button>
+        <button
+          onClick={() => setActiveTab("courts")}
+          style={{
+            background: activeTab === "courts" ? "#fff" : "transparent",
+            color: activeTab === "courts" ? "#111" : "#fff",
+            border: "1px solid #fff",
+            borderRadius: "8px",
+            padding: "8px 16px",
+            cursor: "pointer",
+            fontWeight: "600",
+          }}
+        >
+          🏟️ Courts
+        </button>
+        <button
+          onClick={() => setActiveTab("gym")}
+          style={{
+            background: activeTab === "gym" ? "#fff" : "transparent",
+            color: activeTab === "gym" ? "#111" : "#fff",
+            border: "1px solid #fff",
+            borderRadius: "8px",
+            padding: "8px 16px",
+            cursor: "pointer",
+            fontWeight: "600",
+          }}
+        >
+          💪 Gym
+        </button>
+      </div>
       </header>
 
       {/* ===== Main Content ===== */}
       <main style={{ flex: 1, padding: "24px 30px" }}>
         {activeTab === "events" && <EventsExplorePage />}
+        {activeTab === "registrations" && <MyRegistrations />}
         {activeTab === "courts" && <CourtReservation />}
         {activeTab === "gym" && <GymPage />} 
       </main>
