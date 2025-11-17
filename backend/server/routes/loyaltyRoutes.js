@@ -5,9 +5,9 @@ const requireLogin = require('../middleware/requireLogin');
 const requireEventOffice = require('../middleware/requireEventOffice');
 
 // Public routes (require login)
-router.get('/partners', requireLogin, loyaltyController.getAllLoyaltyPartners);
-router.get('/partners/:partnerId', requireLogin, loyaltyController.getLoyaltyPartnerById);
-router.get('/partners/category/all', requireLogin, loyaltyController.getLoyaltyPartnersByCategory);
+router.get('/partners', loyaltyController.getAllLoyaltyPartners);
+router.get('/partners/:partnerId', loyaltyController.getLoyaltyPartnerById);
+router.get('/partners/category/all', loyaltyController.getLoyaltyPartnersByCategory);
 
 // Admin/Event Office routes
 router.post('/partners', requireLogin, requireEventOffice, loyaltyController.createLoyaltyPartner);

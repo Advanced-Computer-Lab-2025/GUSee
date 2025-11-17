@@ -1,13 +1,20 @@
 import React, { useState, useEffect } from 'react';
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
-const sessionId = localStorage.getItem("sessionId") || "";
 
-const authHeaders = {
-  "Content-Type": "application/json",
-  Authorization: `Session ${sessionId}`,
-  "x-session-id": sessionId,
-  "session-id": sessionId,
+const buildAuthHeaders = () => {
+  const sessionId = localStorage.getItem("sessionId") || "";
+  const headers = {
+    "Content-Type": "application/json",
+  };
+
+  if (sessionId) {
+    headers.Authorization = `Session ${sessionId}`;
+    headers["x-session-id"] = sessionId;
+    headers["session-id"] = sessionId;
+  }
+
+  return headers;
 };
 
 const categoryIcons = {
@@ -38,31 +45,53 @@ const LoyaltyPartners = ({ compact = false }) => {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPartner, setSelectedPartner] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchPartners();
   }, [selectedCategory, searchQuery]);
-
   const fetchPartners = async () => {
     try {
       setLoading(true);
+      setError('');  // clear any old error
+  
       const params = new URLSearchParams();
-      if (selectedCategory) params.set('category', selectedCategory);
-      if (searchQuery) params.set('search', searchQuery);
-      
-      const url = `${API_ROOT}/api/loyalty/partners${params.toString() ? '?' + params.toString() : ''}`;
+      if (selectedCategory) params.set("category", selectedCategory);
+      if (searchQuery) params.set("search", searchQuery);
+  
+      const url = `${API_ROOT}/api/loyalty/partners${
+        params.toString() ? "?" + params.toString() : ""
+      }`;
+  
+      console.log('[LoyaltyPartners] Fetching:', url);
+  
       const res = await fetch(url, {
-        headers: authHeaders,
-        credentials: 'include'
+        headers: buildAuthHeaders(),
+        credentials: "include",
       });
+  
       const data = await res.json();
-      setPartners(data.partners || []);
+      console.log('[LoyaltyPartners] Response status:', res.status, 'data:', data);
+  
+      if (!res.ok) {
+        console.error("Failed to fetch loyalty partners:", data);
+        setError(data.message || "Failed to load loyalty partners");
+        setPartners([]);
+        return;
+      }
+  
+      // In case backend returns array directly or { partners: [...] }
+      const partnersArray = Array.isArray(data) ? data : (data.partners || []);
+      setPartners(partnersArray);
     } catch (err) {
-      console.error('Failed to fetch loyalty partners:', err);
+      console.error("Failed to fetch loyalty partners:", err);
+      setError("Failed to load loyalty partners");
+      setPartners([]);
     } finally {
       setLoading(false);
     }
   };
+  
 
   const PartnerCard = ({ partner }) => {
     const categoryStyle = categoryColors[partner.category] || categoryColors.other;
@@ -243,6 +272,35 @@ const LoyaltyPartners = ({ compact = false }) => {
                 {partner.description}
               </p>
             </div>
+            {/* Promo Code */}
+{partner.promoCode && (
+  <div style={{ marginBottom: 20 }}>
+    <h4
+      style={{
+        margin: "0 0 8px 0",
+        fontSize: 14,
+        fontWeight: "700",
+        color: "#111827",
+      }}
+    >
+      🎟️ Promo Code
+    </h4>
+    <div
+      style={{
+        display: "inline-block",
+        padding: "8px 16px",
+        borderRadius: 999,
+        background: "#EEF2FF",
+        color: "#4F46E5",
+        fontWeight: "700",
+        letterSpacing: 2,
+      }}
+    >
+      {partner.promoCode}
+    </div>
+  </div>
+)}
+
 
             {/* Location */}
             <div style={{ marginBottom: 20 }}>
@@ -422,6 +480,22 @@ const LoyaltyPartners = ({ compact = false }) => {
           </div>
         </div>
       </div>
+      {error && (
+  <div
+    style={{
+      marginBottom: 16,
+      padding: 12,
+      borderRadius: 8,
+      background: "#FEF2F2",
+      color: "#B91C1C",
+      fontSize: 14,
+      fontWeight: "500",
+    }}
+  >
+    {error}
+  </div>
+)}
+
 
       {/* Partners Grid */}
       {loading ? (

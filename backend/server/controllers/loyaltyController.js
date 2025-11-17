@@ -12,6 +12,7 @@ exports.createLoyaltyPartner = async (req, res) => {
       category,
       logo,
       discount,
+      promoCode, 
       location,
       contactInfo,
       terms,
@@ -31,6 +32,7 @@ exports.createLoyaltyPartner = async (req, res) => {
       category,
       logo,
       discount,
+      promoCode, 
       location,
       contactInfo: contactInfo || {},
       terms: terms || '',
@@ -317,6 +319,7 @@ exports.approveVendorLoyaltyApplication = async (req, res) => {
       description: `Loyalty partner offering ${application.discountRate}% discount with promo code: ${application.promoCode}`,
       category: 'other', // Default category, can be updated later
       discount: `${application.discountRate}%`,
+      promoCode: application.promoCode, 
       location: 'GUC Campus', // Default, can be updated
       contactInfo: {
         email: application.vendorId.email

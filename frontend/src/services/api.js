@@ -1,5 +1,6 @@
 const API_BASE = 'http://localhost:4000/api';
 
+
 // Enhanced helper function to handle responses
 const handleResponse = async (response) => {
   console.log('🔧 Response status:', response.status);
@@ -1250,6 +1251,114 @@ generateBazaarQRCode: async (bazaarId) => {
       throw error;
     }
   },
+  // ====== GYM SESSIONS ======
+// ====== GYM SESSIONS (ADMIN MANAGEMENT) ======
+getGymSessions: async () => {
+  console.log('🔄 Admin loading gym sessions');
+
+  const sessionId = getSessionId();
+
+  const response = await fetch(`${API_BASE}/admin/gym/sessions`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'session-id': sessionId || 'test-session',
+      'Authorization': `Session ${sessionId || 'test-session'}`,
+    },
+  });
+
+  return handleResponse(response);
+},
+
+updateGymSession: async (sessionIdToUpdate, payload) => {
+  console.log('🔄 Admin updating gym session:', sessionIdToUpdate, payload);
+
+  const sessionId = getSessionId();
+
+  const response = await fetch(
+    `${API_BASE}/admin/gym/sessions/${sessionIdToUpdate}`,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+
+  return handleResponse(response); // { success, message, session }
+},
+
+cancelGymSession: async (sessionIdToCancel) => {
+  console.log('🔄 Admin cancelling gym session:', sessionIdToCancel);
+
+  const sessionId = getSessionId();
+
+  const response = await fetch(
+    `${API_BASE}/admin/gym/sessions/${sessionIdToCancel}/cancel`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`,
+      },
+    }
+  );
+
+  return handleResponse(response); // { success, message, session }
+},
+// ====== COURT RESERVATIONS (STUDENT) ======
+getCourtAvailability: async (date) => {
+  // date format: "YYYY-MM-DD"
+  const response = await fetch(`${API_BASE}/courts/availability?date=${encodeURIComponent(date)}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    }
+  });
+
+  return handleResponse(response);  // expects { courts, date }
+},
+
+reserveCourt: async ({ courtId, date, timeSlot, studentEmail }) => {
+  const response = await fetch(`${API_BASE}/courts/reservations`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ courtId, date, timeSlot, studentEmail }),
+  });
+
+  return handleResponse(response);  // expects { message, reservation }
+},
+
+getMyCourtReservations: async (studentEmail) => {
+  const response = await fetch(`${API_BASE}/courts/reservations?studentEmail=${encodeURIComponent(studentEmail)}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    }
+  });
+
+  return handleResponse(response);  // expects { reservations }
+},
+
+cancelCourtReservation: async (reservationId, studentEmail) => {
+  const response = await fetch(`${API_BASE}/courts/reservations/${reservationId}/cancel`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ studentEmail }),
+  });
+
+  return handleResponse(response);  // expects { message }
+},
+
+  
 };
 
 // Vendor-specific API
@@ -1422,6 +1531,7 @@ export const registrationAPI = {
 };
 
 // Notification API
+// services/api.js (or wherever notificationAPI lives)
 export const notificationAPI = {
   getNotifications: async (role, options = {}) => {
     console.log('🔄 Fetching notifications for role:', role);
@@ -1468,13 +1578,13 @@ export const notificationAPI = {
     }
   },
 
-  markAllAsRead: async () => {
-    console.log('🔄 Marking all notifications as read');
+  markAllAsRead: async (role) => {
+    console.log('🔄 Marking all notifications as read for role:', role);
 
     const sessionId = getSessionId();
 
     try {
-      const response = await fetch(`${API_BASE}/notifications/read-all`, {
+      const response = await fetch(`${API_BASE}/notifications/${role}/read-all`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -1488,7 +1598,50 @@ export const notificationAPI = {
       throw error;
     }
   },
+
+  getUnreadCount: async (role) => {
+    console.log('🔄 Getting unread count for role:', role);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${role}/unread-count`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error getting unread count:', error);
+      throw error;
+    }
+  },
+
+  deleteNotification: async (notificationId) => {
+    console.log('🔄 Deleting notification:', notificationId);
+
+    const sessionId = getSessionId();
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session'
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error deleting notification:', error);
+      throw error;
+    }
+  },
 };
+
 
 // Admin API for comment deletion
 export const adminAPI = {
@@ -1612,4 +1765,5 @@ export const adminAPI = {
       throw error;
     }
   },
+
 };

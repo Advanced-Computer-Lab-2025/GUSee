@@ -24,6 +24,20 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
   const [selectedSession, setSelectedSession] = useState(null);
   const [currentView, setCurrentView] = useState('week'); // Add this state
   const [currentDate, setCurrentDate] = useState(new Date());
+  // Editing a session
+  const [editingSession, setEditingSession] = useState(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    type: '',
+    date: '',
+    startTime: '',
+    endTime: '',
+    duration: '',
+    maxParticipants: '',
+    location: '',
+    instructor: '',
+    description: '',
+  });
 
   const loadSessions = async () => {
     try {
@@ -114,6 +128,104 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
       setCurrentSessionForRoles(null);
     }
   };
+  const handleEditClick = (session) => {
+    setEditingSession(session);
+  
+    const dateForInput = session.date
+      ? new Date(session.date).toISOString().slice(0, 10)
+      : '';
+  
+    setEditForm({
+      name: session.name || '',
+      type: session.type || '',
+      date: dateForInput,
+      startTime: session.startTime || '',
+      endTime: session.endTime || '',
+      duration: session.duration || '',
+      maxParticipants: session.maxParticipants || '',
+      location: session.location || '',
+      instructor: session.instructor || '',
+      description: session.description || '',
+    });
+  };
+  
+  const handleEditFormChange = (e) => {
+    const { name, value } = e.target;
+    setEditForm(prev => ({
+      ...prev,
+      [name]:
+        name === 'duration' || name === 'maxParticipants'
+          ? value === '' ? '' : Number(value)
+          : value,
+    }));
+  };
+  
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+  
+    try {
+      const payload = {
+        date: editForm.date,                // "YYYY-MM-DD"
+        startTime: editForm.startTime,      // "HH:MM"
+        endTime: editForm.endTime,          // "HH:MM"
+        duration: Number(editForm.duration) // minutes
+      };
+  
+      await eventAPI.updateGymSession(editingSession._id, payload);
+  
+      alert('Gym session updated successfully!');
+      setEditingSession(null);
+      await loadSessions();
+    } catch (error) {
+      console.error('Error updating gym session:', error);
+      alert(`Error updating gym session: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  
+  
+  const handleCancelEditForm = () => {
+    setEditingSession(null);
+  };
+  
+  const handleCancelSession = async (sessionId, name) => {
+    if (!window.confirm(`Are you sure you want to cancel the gym session "${name}"?`)) {
+      return;
+    }
+  
+    try {
+      setLoading(true);
+      setError('');
+  
+      console.log('🔄 Cancelling session:', sessionId);
+      const res = await eventAPI.cancelGymSession(sessionId);
+      console.log('✅ Cancel response:', res);
+  
+      const updatedSession = res.session || res;
+  
+      if (!updatedSession || !updatedSession._id) {
+        alert('Cancel succeeded but response did not contain updated session');
+        return;
+      }
+  
+      setSessions(prev =>
+        prev.map(s => (s._id === updatedSession._id ? updatedSession : s))
+      );
+  
+      alert('Gym session cancelled successfully!');
+    } catch (err) {
+      console.error('❌ Error cancelling gym session:', err);
+      setError(err.message || 'Failed to cancel gym session');
+      alert(`Error cancelling gym session: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  
 
 // Convert gym sessions to calendar events
 const calendarEvents = sessions.map(session => {
@@ -405,29 +517,47 @@ const sessionTypes = [
                   </div>
                 )}
               </div>
-
               <div className="session-actions">
-                <button
-                  onClick={() => handleExportRegistrations(session._id, session.name)}
-                  className="btn-secondary"
-                  title="Export registrations for this gym session"
-                >
-                  📊 Export Registrations
-                </button>
-                <button
-                  onClick={() => {
-                    setCurrentSessionForRoles({
-                      sessionId: session._id,
-                      sessionName: session.name
-                    });
-                    setIsRoleModalOpen(true);
-                  }}
-                  className="role-btn"
-                  title="Manage which roles can register for this gym session"
-                >
-                  👥 Manage Roles
-                </button>
-              </div>
+  <button
+    onClick={() => handleEditClick(session)}
+    className="btn-secondary"
+    title="Edit this gym session"
+  >
+    ✏️ Edit
+  </button>
+
+  <button
+    onClick={() => handleCancelSession(session._id, session.name)}
+    className="archive-btn"
+    disabled={session.status === 'cancelled'}
+    title="Cancel this gym session"
+  >
+    {session.status === 'cancelled' ? 'Cancelled' : '❌ Cancel'}
+  </button>
+
+  <button
+    onClick={() => handleExportRegistrations(session._id, session.name)}
+    className="btn-secondary"
+    title="Export registrations for this gym session"
+  >
+    📊 Export Registrations
+  </button>
+
+  <button
+    onClick={() => {
+      setCurrentSessionForRoles({
+        sessionId: session._id,
+        sessionName: session.name
+      });
+      setIsRoleModalOpen(true);
+    }}
+    className="role-btn"
+    title="Manage which roles can register for this gym session"
+  >
+    👥 Manage Roles
+  </button>
+</div>
+
             </div>
             );
           })}
@@ -496,6 +626,156 @@ const sessionTypes = [
           initialSelectedRoles={selectedRoles}
         />
       )}
+         {editingSession && (
+  <div className="modal-overlay">
+    <div className="modal-content">
+      <div className="modal-header">
+        <h3>Edit Gym Session: {editingSession.name}</h3>
+        <button onClick={handleCancelEditForm}>×</button>
+      </div>
+
+      <div className="modal-body">
+        <form onSubmit={handleEditSubmit}>
+          <div className="form-group">
+            <input
+              type="text"
+              name="name"
+              placeholder="Session Name"
+              value={editForm.name}
+              onChange={handleEditFormChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Type</label>
+            <select
+              name="type"
+              value={editForm.type}
+              onChange={handleEditFormChange}
+              required
+              disabled
+            >
+              <option value="">Select type</option>
+              <option value="yoga">Yoga</option>
+              <option value="pilates">Pilates</option>
+              <option value="aerobics">Aerobics</option>
+              <option value="zumba">Zumba</option>
+              <option value="cross_circuit">Cross Circuit</option>
+              <option value="kick_boxing">Kick Boxing</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label>Date</label>
+            <input
+              type="date"
+              name="date"
+              value={editForm.date}
+              onChange={handleEditFormChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Start Time</label>
+            <input
+              type="time"
+              name="startTime"
+              value={editForm.startTime}
+              onChange={handleEditFormChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>End Time</label>
+            <input
+              type="time"
+              name="endTime"
+              value={editForm.endTime}
+              onChange={handleEditFormChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Duration (minutes)</label>
+            <input
+              type="number"
+              name="duration"
+              min="15"
+              value={editForm.duration}
+              onChange={handleEditFormChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Max Participants</label>
+            <input
+              type="number"
+              name="maxParticipants"
+              min="1"
+              value={editForm.maxParticipants}
+              onChange={handleEditFormChange}
+              required
+              disabled
+            />
+          </div>
+
+          <div className="form-group">
+            <input
+              type="text"
+              name="location"
+              placeholder="Location"
+              value={editForm.location}
+              onChange={handleEditFormChange}
+              disabled
+            />
+          </div>
+
+          <div className="form-group">
+            <input
+              type="text"
+              name="instructor"
+              placeholder="Instructor"
+              value={editForm.instructor}
+              onChange={handleEditFormChange}
+              disabled
+            />
+          </div>
+
+          <div className="form-group">
+            <textarea
+              name="description"
+              placeholder="Description"
+              rows="3"
+              value={editForm.description}
+              onChange={handleEditFormChange}
+              disabled
+            />
+          </div>
+
+          <div className="modal-actions">
+            <button type="submit" disabled={loading} className="btn-primary">
+              {loading ? 'Updating...' : 'Update Session'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelEditForm}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+)}
+
+
     </div>
   );
 };

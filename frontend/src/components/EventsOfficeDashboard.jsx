@@ -6,6 +6,8 @@ import GymSessionManagement from './GymSessionManagement';
 import '../styles/EventOffice.css';
 import VendorApplicationsList from './VendorApplicationsList';
 import RoleSelectionModal from './RoleSelectionModal';
+import VendorPollsPage from './VendorPollsPage';
+import LoyaltyPartnersPage from './LoyaltyPartnersPage';
 
 // Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {

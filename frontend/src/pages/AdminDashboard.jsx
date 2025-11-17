@@ -4,7 +4,7 @@ import VendorApplicationsList from '../components/VendorApplicationsList';
 import AllEventsView from '../components/AllEventsView';
 import AttendanceReport from '../components/AttendanceReport';
 import SalesReport from '../components/SalesReport';
-
+import LoyaltyPartners from '../components/LoyaltyPartners'; 
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 
@@ -379,6 +379,18 @@ const AdminDashboard = () => {
         <button onClick={() => changeTab('requests')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='requests'?'#111':'#fff', color: tab==='requests'?'#fff':'#111' }}>Registration Requests ({registrationRequests.length})</button>
         <button onClick={() => changeTab('vendor-applications')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='vendor-applications'?'#111':'#fff', color: tab==='vendor-applications'?'#fff':'#111' }}>Vendor Applications</button>
         <button onClick={() => changeTab('create')} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ddd', background: tab==='create'?'#111':'#fff', color: tab==='create'?'#fff':'#111' }}>Create Accounts</button>
+        <button
+    onClick={() => changeTab('loyalty-partners')}
+    style={{
+      padding: '6px 10px',
+      borderRadius: 8,
+      border: '1px solid #ddd',
+      background: tab === 'loyalty-partners' ? '#111' : '#fff',
+      color: tab === 'loyalty-partners' ? '#fff' : '#111'
+    }}
+  >
+    Loyalty Partners
+  </button>
       </div>
 
       {error && (
@@ -630,6 +642,84 @@ const AdminDashboard = () => {
           <VendorApplicationsList />
         </div>
       )}
+      {tab === 'loyalty-partners' && (
+  <div
+    style={{
+      minHeight: '60vh',
+      padding: '20px 0'
+    }}
+  >
+    <div
+      style={{
+        maxWidth: 1400,
+        margin: '0 auto',
+        padding: '0 20px'
+      }}
+    >
+      {/* Header card – adapted from your LoyaltyPartnersPage */}
+      <div
+        style={{
+          background: 'rgba(255,255,255,0.95)',
+          borderRadius: 20,
+          padding: 32,
+          marginBottom: 24,
+          boxShadow: '0 20px 60px rgba(0,0,0,0.05)',
+          border: '1px solid #e5e7eb'
+        }}
+      >
+        {/* "Back" just goes to Events tab */}
+        <button
+          onClick={() => changeTab('events')}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '12px',
+            border: '1px solid #E5E7EB',
+            background: '#fff',
+            cursor: 'pointer',
+            fontSize: '14px',
+            fontWeight: '600',
+            color: '#374151',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 24,
+            transition: 'all 0.2s'
+          }}
+        >
+          ← Back to Events
+        </button>
+
+        <div style={{ textAlign: 'center' }}>
+          <h2
+            style={{
+              margin: '0 0 12px 0',
+              fontSize: '36px',
+              fontWeight: '800',
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent'
+            }}
+          >
+            🎁 GUC Loyalty Partners
+          </h2>
+          <p
+            style={{
+              margin: 0,
+              fontSize: '18px',
+              color: '#6B7280',
+              fontWeight: '500'
+            }}
+          >
+            Exclusive discounts and offers for GUC community
+          </p>
+        </div>
+      </div>
+
+      {/* Actual list */}
+      <LoyaltyPartners compact={false} />
+    </div>
+  </div>
+)}
 
       {/* Updated Create Accounts tab */}
       {tab === 'create' && (
@@ -688,8 +778,11 @@ const AdminDashboard = () => {
               </button>
             </div>
           </div>
+          
         </div>
+        
       )}
+      
     </div>
   );
 };

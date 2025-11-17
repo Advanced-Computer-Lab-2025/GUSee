@@ -14,6 +14,9 @@ import AllEventsView from '../components/AllEventsView';
 import RoleSelectionModal from '../components/RoleSelectionModal';
 import SalesReport from '../components/SalesReport';
 import AttendanceReport from '../components/AttendanceReport';
+import VendorPollsPage from './VendorPollsPage';
+import VendorPollsAdminPanel from '../components/VendorPollsAdminPanel';
+import LoyaltyPartnersPage from './LoyaltyPartnersPage';
 
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -858,6 +861,10 @@ const EventOfficeDashboard = () => {
 
   const renderContent = () => {
     switch (activeView) {
+      case 'vendor-polls':
+        return <VendorPollsAdminPanel />;
+        case 'loyalty-partners':               
+      return <LoyaltyPartnersPage />;
       case 'create-bazaar':
         return (
           <CreateBazaarForm 
@@ -1107,6 +1114,7 @@ const EventOfficeDashboard = () => {
 
       case 'search':
         return <EventSearch />;
+    
 
       default:
         return (
@@ -1194,6 +1202,7 @@ const EventOfficeDashboard = () => {
                 >
                   Review Vendor Applications
                 </button>
+
                 <button
                   onClick={() => setActiveView('gym-sessions')}
                   className="action-btn primary"
@@ -1260,6 +1269,7 @@ const EventOfficeDashboard = () => {
         >
           Dashboard
         </button>
+
         <button 
           onClick={() => setActiveView('bazaars')}
           className={activeView === 'bazaars' ? 'active' : ''}
@@ -1291,6 +1301,12 @@ const EventOfficeDashboard = () => {
           🏢 Vendor Applications
         </button>
         <button 
+    onClick={() => setActiveView('loyalty-partners')}
+    className={activeView === 'loyalty-partners' ? 'active' : ''}
+  >
+    🎁 Loyalty Partners
+  </button>
+        <button 
           onClick={() => setActiveView('attendance-report')}
           className={activeView === 'attendance-report' ? 'active' : ''}
         >
@@ -1307,6 +1323,12 @@ const EventOfficeDashboard = () => {
           className={activeView === 'gym-sessions' ? 'active' : ''}
         >
           🏋️ Gym Sessions
+        </button>
+        <button 
+          onClick={() => setActiveView('vendor-polls')}
+          className={activeView === 'vendor-polls' ? 'active' : ''}
+        >
+          🗳️ Vendor Polls
         </button>
         <button 
           onClick={() => setActiveView('search')}

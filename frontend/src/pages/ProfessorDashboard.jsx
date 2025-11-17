@@ -310,6 +310,35 @@ const fetchWorkshopDetails = async (workshopId) => {
         <button onClick={() => navigate("/gym")} className="tab-button" title="Open gym page">
           🏋️ Gym
         </button>
+        <button
+              onClick={() => navigate('/loyalty')}
+              style={{
+                padding: "10px 20px",
+                borderRadius: 10,
+                border: "1px solid #E5E7EB",
+                background: "#fff",
+                color: "#374151",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: "pointer",
+                transition: "all 0.2s",
+                display: "flex",
+                alignItems: "center",
+                gap: 8
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.background = "#F9FAFB";
+                e.target.style.borderColor = "#D1D5DB";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.background = "#fff";
+                e.target.style.borderColor = "#E5E7EB";
+              }}
+            >
+              🎁 GUC Loyalty Program
+            </button>
+            
+        
       </nav>
 
       {/* Content Area */}

@@ -22,6 +22,10 @@ const loyaltyPartnerSchema = new mongoose.Schema({
   discount: {
     type: String,
     required: true
+  },promoCode: {                 // 🔹 NEW
+    type: String,
+    trim: true,
+    default: null
   },
   location: {
     type: String,

@@ -5,7 +5,9 @@ const Notification = require('../models/Notification');
 // Create a new vendor poll (Admin/Event Office only)
 exports.createVendorPoll = async (req, res) => {
   try {
-    const userId = req.user._id;
+    // req.user might NOT exist anymore, so make it optional
+    const userId = req.user ? req.user._id : null;
+
     const {
       title,
       description,
@@ -13,7 +15,8 @@ exports.createVendorPoll = async (req, res) => {
       startDate,
       endDate,
       allowMultipleVotes,
-      maxVotesPerUser
+      maxVotesPerUser,
+      durationLabel 
     } = req.body;
 
     if (!title || !description || !vendors || !Array.isArray(vendors) || vendors.length === 0) {
@@ -34,7 +37,6 @@ exports.createVendorPoll = async (req, res) => {
       return res.status(400).json({ message: 'One or more vendors not found' });
     }
 
-    // Format vendors with company names
     const formattedVendors = vendors.map(v => {
       const vendor = existingVendors.find(ev => ev._id.toString() === v.vendorId);
       return {
@@ -54,15 +56,16 @@ exports.createVendorPoll = async (req, res) => {
       endDate: new Date(endDate),
       allowMultipleVotes: allowMultipleVotes || false,
       maxVotesPerUser: maxVotesPerUser || 1,
+      // can be null if no logged-in user
       createdBy: userId,
       isActive: true,
       status: 'active',
-      totalVotes: 0
+      totalVotes: 0,
+      durationLabel: durationLabel || '' 
     });
 
     await poll.save();
 
-    // Create notification for eligible users
     await createPollNotification(poll);
 
     res.status(201).json({
@@ -74,6 +77,7 @@ exports.createVendorPoll = async (req, res) => {
     res.status(500).json({ message: error.message || 'Failed to create vendor poll' });
   }
 };
+
 
 // Helper function to create notifications for new poll
 async function createPollNotification(poll) {
@@ -91,7 +95,8 @@ async function createPollNotification(poll) {
           type: 'vendorPoll',
           id: poll._id
         },
-        createdBy: poll.createdBy.toString(),
+        // SAFE even if poll.createdBy is null
+        createdBy: poll.createdBy ? poll.createdBy.toString() : null,
         isRead: false
       });
 
@@ -101,6 +106,7 @@ async function createPollNotification(poll) {
     console.error('Create poll notification error:', error);
   }
 }
+
 
 // Get all active polls
 exports.getActivePolls = async (req, res) => {

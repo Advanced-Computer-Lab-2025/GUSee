@@ -65,8 +65,10 @@ const vendorPollSchema = new mongoose.Schema({
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: false,     // or just remove this line
+    default: null,
   },
+  
   totalVotes: {
     type: Number,
     default: 0

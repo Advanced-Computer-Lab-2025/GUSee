@@ -52,6 +52,7 @@ const TADashboard = () => {
           >
             🎪 Events
           </button>
+
           <button
             onClick={() => setActiveTab("registrations")}
             style={{
@@ -66,6 +67,7 @@ const TADashboard = () => {
           >
             📋 My Registrations
           </button>
+
           <Link
             to="/gym"
             style={{
@@ -79,6 +81,21 @@ const TADashboard = () => {
             }}
           >
             💪 Gym
+          </Link>
+
+          <Link
+            to="/loyalty"
+            style={{
+              background: "#fff",
+              color: "#111",
+              borderRadius: "8px",
+              padding: "8px 16px",
+              textDecoration: "none",
+              fontWeight: "600",
+              border: "1px solid #fff",
+            }}
+          >
+            🎁 Loyalty Program
           </Link>
         </div>
       </header>
