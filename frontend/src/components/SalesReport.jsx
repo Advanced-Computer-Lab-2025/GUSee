@@ -37,6 +37,7 @@ const SalesReport = ({ role = 'admin' }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [sortByRevenue, setSortByRevenue] = useState('desc'); // 'desc' for greatest to least, 'asc' for least to greatest
 
   const fetchReportFn = useMemo(() => {
     return role === 'event_office' ? eventAPI.salesReport : adminAPI.salesReport;
@@ -50,7 +51,8 @@ const SalesReport = ({ role = 'admin' }) => {
         kind: kindFilter === 'all' ? undefined : kindFilter,
         search: searchTerm,
         dateFrom,
-        dateTo
+        dateTo,
+        sortByRevenue
       });
       setReport(result);
     } catch (err) {
@@ -60,12 +62,17 @@ const SalesReport = ({ role = 'admin' }) => {
     } finally {
       setLoading(false);
     }
+
+    useEffect(() => {
+    loadReport();
+  }, [kindFilter, searchTerm, dateFrom, dateTo, sortByRevenue, fetchReportFn]);
+
   };
 
   useEffect(() => {
     loadReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kindFilter, searchTerm, dateFrom, dateTo, fetchReportFn]);
+  }, [kindFilter, searchTerm, dateFrom, dateTo, sortByRevenue, fetchReportFn]);
 
   const summaryCards = useMemo(() => {
     if (!report?.summary) return [];
@@ -145,6 +152,22 @@ const SalesReport = ({ role = 'admin' }) => {
               onChange={(e) => setDateTo(e.target.value)}
               style={{ padding: 8, borderRadius: 6, border: '1px solid #ccc' }}
             />
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, color: '#555' }}>
+            Sort by revenue
+            <select
+              value={sortByRevenue}
+              onChange={(e) => {
+                console.log('🔄 Sorting changed to:', e.target.value);
+                setSortByRevenue(e.target.value);
+                // The useEffect will automatically trigger loadReport
+              }}
+              style={{ padding: 8, borderRadius: 6, border: '1px solid #ccc', minWidth: 160 }}
+            >
+              <option value="desc">Greatest to least</option>
+              <option value="asc">Least to greatest</option>
+            </select>
           </label>
 
           <button
@@ -326,4 +349,3 @@ SalesReport.propTypes = {
 };
 
 export default SalesReport;
-

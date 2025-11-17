@@ -225,7 +225,13 @@ const getAttendanceReport = async (req, res) => {
       note: 'Event record not found (possibly deleted or archived outside the current filters)'
     }));
 
-    eventsReport.sort((a, b) => b.totalRegistrations - a.totalRegistrations);
+        // Apply sorting based on sortByRevenue parameter
+    if (sortByRevenue === 'asc') {
+      eventsReport.sort((a, b) => a.totalRevenue - b.totalRevenue);
+    } else {
+      // Default to descending (greatest to least)
+      eventsReport.sort((a, b) => b.totalRevenue - a.totalRevenue);
+    }
 
     const response = {
       generatedAt: new Date().toISOString(),
@@ -253,7 +259,7 @@ const getAttendanceReport = async (req, res) => {
  */
 const getSalesReport = async (req, res) => {
   try {
-    const { kind, search, dateFrom, dateTo } = req.query;
+    const { kind, search, dateFrom, dateTo, sortByRevenue } = req.query;
     const allowedKinds = Object.keys(EVENT_MODELS);
 
     if (kind && !allowedKinds.includes(kind)) {
@@ -296,7 +302,7 @@ const getSalesReport = async (req, res) => {
       }
     }
 
-    const salesStats = await Payment.aggregate([
+        const salesStats = await Payment.aggregate([
       { $match: matchStage },
       {
         $group: {
@@ -310,8 +316,7 @@ const getSalesReport = async (req, res) => {
           firstPayment: { $min: '$createdAt' },
           lastPayment: { $max: '$createdAt' }
         }
-      },
-      { $sort: { totalRevenue: -1 } }
+      }
     ]);
 
     const idsByKind = {};
@@ -423,7 +428,13 @@ const getSalesReport = async (req, res) => {
       totalTransactions += reportEntry.transactions;
     });
 
-    eventsReport.sort((a, b) => b.totalRevenue - a.totalRevenue);
+    // Apply sorting based on sortByRevenue parameter
+    if (sortByRevenue === 'asc') {
+      eventsReport.sort((a, b) => a.totalRevenue - b.totalRevenue);
+    } else {
+      // Default to descending (greatest to least)
+      eventsReport.sort((a, b) => b.totalRevenue - a.totalRevenue);
+    }
 
     const response = {
       generatedAt: new Date().toISOString(),
@@ -459,4 +470,3 @@ module.exports = {
   getAttendanceReport,
   getSalesReport
 };
-

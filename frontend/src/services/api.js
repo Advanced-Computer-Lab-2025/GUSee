@@ -148,11 +148,12 @@ filterEvents: async (filters = {}) => {
     }
   },
   salesReport: async (options = {}) => {
-    console.log('💰 Fetching sales report...', options);
+    console.log('💰 [API] Fetching sales report with options:', options);
 
     const sessionId = getSessionId();
     const params = new URLSearchParams();
 
+    // ALWAYS include these parameters if they exist
     if (options.kind && options.kind !== 'all') {
       params.append('kind', options.kind);
     }
@@ -165,9 +166,16 @@ filterEvents: async (filters = {}) => {
     if (options.dateTo) {
       params.append('dateTo', options.dateTo);
     }
+    // CRITICAL FIX: Always include sortByRevenue if provided
+    if (options.sortByRevenue) {
+      params.append('sortByRevenue', options.sortByRevenue);
+    }
 
     const query = params.toString();
-    const url = `${API_BASE}/events/reports/sales${query ? `?${query}` : ''}`;
+    const url = `${API_BASE}/events/reports/sales${query ? `?${query}` : ''}`; // For eventAPI
+    // OR for adminAPI: const url = `${API_BASE}/admin/reports/sales${query ? `?${query}` : ''}`;
+    
+    console.log('🔍 [API] Final URL:', url);
 
     try {
       const response = await fetch(url, {
@@ -175,12 +183,14 @@ filterEvents: async (filters = {}) => {
         headers: {
           'Content-Type': 'application/json',
           'session-id': sessionId || 'test-session'
-        }
+        },
       });
 
-      return handleResponse(response);
+      const result = await handleResponse(response);
+      console.log('✅ [API] Sales report fetched successfully');
+      return result;
     } catch (error) {
-      console.error('❌ Network error fetching sales report:', error);
+      console.error('❌ [API] Network error fetching sales report:', error);
       throw error;
     }
   },
@@ -1685,11 +1695,12 @@ export const adminAPI = {
     }
   },
   salesReport: async (options = {}) => {
-    console.log('💰 Admin fetching sales report...', options);
+    console.log('💰 [API] Fetching sales report with options:', options);
 
     const sessionId = getSessionId();
     const params = new URLSearchParams();
 
+    // ALWAYS include these parameters if they exist
     if (options.kind && options.kind !== 'all') {
       params.append('kind', options.kind);
     }
@@ -1702,21 +1713,31 @@ export const adminAPI = {
     if (options.dateTo) {
       params.append('dateTo', options.dateTo);
     }
+    // CRITICAL FIX: Always include sortByRevenue if provided
+    if (options.sortByRevenue) {
+      params.append('sortByRevenue', options.sortByRevenue);
+    }
 
     const query = params.toString();
+    const url = `${API_BASE}/events/reports/sales${query ? `?${query}` : ''}`; // For eventAPI
+    // OR for adminAPI: const url = `${API_BASE}/admin/reports/sales${query ? `?${query}` : ''}`;
+    
+    console.log('🔍 [API] Final URL:', url);
+
     try {
-      const response = await fetch(`${API_BASE}/admin/reports/sales${query ? `?${query}` : ''}`, {
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session',
-          Authorization: `Session ${sessionId || 'test-session'}`
-        }
+          'session-id': sessionId || 'test-session'
+        },
       });
 
-      return handleResponse(response);
+      const result = await handleResponse(response);
+      console.log('✅ [API] Sales report fetched successfully');
+      return result;
     } catch (error) {
-      console.error('❌ Network error fetching admin sales report:', error);
+      console.error('❌ [API] Network error fetching sales report:', error);
       throw error;
     }
   },
