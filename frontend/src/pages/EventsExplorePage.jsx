@@ -61,14 +61,17 @@ async function handleResponse(res) {
 
 /** ================== API ================== **/
 async function postRegistration({ kind, eventId, fullName, email, schoolId, eventName }) {
+  console.log('📤 Sending registration request:', { kind, eventId, fullName, email, schoolId, eventName });
+  
   const res = await fetch(REG_URL, {
     method: "POST",
     headers: { ...authHeaders, "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ kind, eventId, fullName, email, schoolId, eventName }),
   });
+  
   const result = await handleResponse(res);
-  console.log('📄 Registration response:', result);
+  console.log('📄 Raw registration response:', result);
   return result;
 }
 
@@ -999,7 +1002,7 @@ setRegEvent(eventData);
   setRegOpen(true);
 };
 
-// ORIGINAL: Registration happens only after payment for paid events
+// Updated registration submission - FIXED
 const submitRegistration = async (e) => {
   e?.preventDefault?.();
   if (!regEvent) return;
@@ -1007,40 +1010,56 @@ const submitRegistration = async (e) => {
   setRegErr("");
 
   try {
+    // First, complete the registration
+    const res = await postRegistration({
+      kind: regEvent.kind,
+      eventId: regEvent.eventId,
+      fullName: form.fullName.trim(),
+      email: form.email.trim(),
+      schoolId: form.schoolId.trim(),
+      eventName: regEvent.eventName,
+    });
+    
+    console.log('📄 Full registration response:', res);
+    
+    // Extract registration ID from different possible response structures
+    let registrationId;
+    if (res?.registration?._id) {
+      registrationId = res.registration._id;
+    } else if (res?._id) {
+      registrationId = res._id;
+    } else if (res?.id) {
+      registrationId = res.id;
+    } else if (res?.data?._id) {
+      registrationId = res.data._id;
+    }
+    
+    console.log('✅ Registration successful, ID:', registrationId);
+    
+    if (!registrationId) {
+      throw new Error('Registration ID not found in response');
+    }
+    
+    // Check if payment is required
     const eventPrice = regEvent.price || 0;
     
     if (eventPrice > 0) {
-      // For PAID events: Just open payment modal, don't register yet
+      // Close registration modal and open payment modal
       setRegOpen(false);
       
-      // Store the registration data to use AFTER payment success
+      // Update payment event with registration ID and full registration data
       setPaymentEvent({
         kind: regEvent.kind,
         eventId: regEvent.eventId,
         eventName: regEvent.eventName,
-        price: regEvent.price,
-        registrationData: {
-          kind: regEvent.kind,
-          eventId: regEvent.eventId,
-          fullName: form.fullName.trim(),
-          email: form.email.trim(),
-          schoolId: form.schoolId.trim(),
-          eventName: regEvent.eventName,
-        }
+        price: eventPrice,
+        registrationId: registrationId,
+        registrationData: res
       });
       
       setPaymentOpen(true);
     } else {
-      // For FREE events: Register immediately (no payment needed)
-      const res = await postRegistration({
-        kind: regEvent.kind,
-        eventId: regEvent.eventId,
-        fullName: form.fullName.trim(),
-        email: form.email.trim(),
-        schoolId: form.schoolId.trim(),
-        eventName: regEvent.eventName,
-      });
-      
+      // Free event - show success and refresh
       const msg = res?.message || "Registered successfully!";
       alert(msg);
 
@@ -1050,6 +1069,7 @@ const submitRegistration = async (e) => {
       load({ resetPage: true });
     }
   } catch (error) {
+    console.error('❌ Registration error:', error);
     setRegErr(error?.message || "Failed to register");
   } finally {
     setRegLoading(false);
@@ -2649,16 +2669,17 @@ key={ev._id || ev.id || `${ev.kind || 'ev'}-${(ev.id || ev.name || Math.random()
         </div>
       </Modal>
 
-      {/* Payment Modal - UPDATED */}
+      {/* Payment Modal - FIXED */}
 {paymentOpen && paymentEvent && (
   <PaymentModal
     open={paymentOpen}
     onClose={() => setPaymentOpen(false)}
     registration={{
-      _id: paymentEvent.registrationId, // Use actual registration ID
+      _id: paymentEvent.registrationId, // Use the actual registration ID we captured
       kind: paymentEvent.kind,
+      eventId: paymentEvent.eventId,
       eventName: paymentEvent.eventName,
-      ...paymentEvent.registrationData // Include any other registration data
+      ...paymentEvent.registrationData
     }}
     amount={paymentEvent.price}
     eventName={paymentEvent.eventName}
