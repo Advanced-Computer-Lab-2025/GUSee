@@ -689,64 +689,103 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatin
         )}
 
         {/* Action Buttons */}
-        <div style={{ marginTop: 'auto' }}>
-          {isMine ? (
-            <button
-  onClick={() => onUnregisterClick?.(ev)}
-  style={{
-    width: "100%",
-    padding: "12px 16px",
-    borderRadius: 10,
-    border: "1px solid #FECACA",
-    background: "#FEF2F2",
-    color: "#DC2626",
-    fontWeight: 600,
-    fontSize: 14,
-    cursor: "pointer",
-    transition: "all 0.2s"
-  }}
-  onMouseEnter={(e) => {
-    e.target.style.background = "#FEE2E2";
-    e.target.style.borderColor = "#FCA5A5";
-  }}
-  onMouseLeave={(e) => {
-    e.target.style.background = "#FEF2F2";
-    e.target.style.borderColor = "#FECACA";
-  }}
->
-  Cancel Registration
-</button>
-          ) : (
-            ["workshop", "trip"].includes(k) && (
-              <button
-                onClick={() => onRegisterClick?.(ev)}
-                style={{
-                  width: "100%",
-                  padding: "12px 16px",
-                  borderRadius: 10,
-                  border: "none",
-                  background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-                  color: "#fff",
-                  fontWeight: 600,
-                  fontSize: 14,
-                  cursor: "pointer",
-                  transition: "all 0.3s ease",
-                  boxShadow: "0 4px 12px rgba(102, 126, 234, 0.3)"
-                }}
-                onMouseEnter={(e) => {
-                  e.target.style.transform = "translateY(-2px)";
-                  e.target.style.boxShadow = "0 8px 20px rgba(102, 126, 234, 0.4)";
-                }}
-                onMouseLeave={(e) => {
-                  e.target.style.transform = "translateY(0)";
-                  e.target.style.boxShadow = "0 4px 12px rgba(102, 126, 234, 0.3)";
-                }}
-              >
-                Register Now
-              </button>
-            )
-          )}
+<div style={{ marginTop: 'auto' }}>
+  {isMine ? (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {/* Status and cancellation info */}
+      <div style={{ 
+        display: "flex", 
+        justifyContent: "space-between", 
+        alignItems: "center",
+        fontSize: 12,
+        color: "#6B7280"
+      }}>
+        <span>Status: <strong>{status}</strong></span>
+        {status === 'completed' && ev.cancellationEligible && (
+          <span style={{ color: "#10B981", fontWeight: 600 }}>
+            ✅ Eligible for refund
+          </span>
+        )}
+      </div>
+      
+      <button
+        onClick={() => onUnregisterClick?.(ev)}
+        disabled={!ev.canCancel}
+        style={{
+          width: "100%",
+          padding: "12px 16px",
+          borderRadius: 10,
+          border: "1px solid",
+          background: ev.canCancel ? "#FEF2F2" : "#F3F4F6",
+          color: ev.canCancel ? "#DC2626" : "#9CA3AF",
+          borderColor: ev.canCancel ? "#FECACA" : "#E5E7EB",
+          fontWeight: 600,
+          fontSize: 14,
+          cursor: ev.canCancel ? "pointer" : "not-allowed",
+          transition: "all 0.2s"
+        }}
+        onMouseEnter={(e) => {
+          if (ev.canCancel) {
+            e.target.style.background = "#FEE2E2";
+            e.target.style.borderColor = "#FCA5A5";
+          }
+        }}
+        onMouseLeave={(e) => {
+          if (ev.canCancel) {
+            e.target.style.background = "#FEF2F2";
+            e.target.style.borderColor = "#FECACA";
+          }
+        }}
+      >
+        {ev.canCancel ? "❌ Cancel Registration" : "Cancellation Not Available"}
+      </button>
+      
+      {/* Refund information */}
+      {status === 'cancelled' && ev.refundAmount > 0 && (
+        <div style={{
+          padding: "8px 12px",
+          background: "#DCFCE7",
+          border: "1px solid #BBF7D0",
+          borderRadius: 8,
+          fontSize: 12,
+          color: "#166534",
+          textAlign: "center"
+        }}>
+          💰 Refunded: ${ev.refundAmount} to wallet
         </div>
+      )}
+    </div>
+  ) : (
+    ["workshop", "trip"].includes(k) && (
+      <button
+        onClick={() => onRegisterClick?.(ev)}
+        style={{
+          width: "100%",
+          padding: "12px 16px",
+          borderRadius: 10,
+          border: "none",
+          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+          color: "#fff",
+          fontWeight: 600,
+          fontSize: 14,
+          cursor: "pointer",
+          transition: "all 0.3s ease",
+          boxShadow: "0 4px 12px rgba(102, 126, 234, 0.3)"
+        }}
+        onMouseEnter={(e) => {
+          e.target.style.transform = "translateY(-2px)";
+          e.target.style.boxShadow = "0 8px 20px rgba(102, 126, 234, 0.4)";
+        }}
+        onMouseLeave={(e) => {
+          e.target.style.transform = "translateY(0)";
+          e.target.style.boxShadow = "0 4px 12px rgba(102, 126, 234, 0.3)";
+        }}
+      >
+        Register Now
+      </button>
+    )
+  )}
+</div>
       </div>
     </div>
   );
@@ -839,83 +878,120 @@ export default function EventsExplorePage() {
   );
 
   // Enhanced load function with filtering
-  const load = useCallback(async ({ resetPage = false } = {}) => {
-    if (resetPage) setPage(1);
+const load = useCallback(async ({ resetPage = false } = {}) => {
+  if (resetPage) setPage(1);
 
-    const mySeq = ++reqSeq.current;
-    setLoading(true);
-    setErr("");
+  const mySeq = ++reqSeq.current;
+  setLoading(true);
+  setErr("");
 
-    try {
-      let url, params;
-      
-      if (mode === "mine") {
-        // My registrations
-        url = MY_REGS_MINE;
-      } else if (mode === "favorites") {
-        // My favorites
-        url = FAVORITES_URL;
-      } else {
-        // All events with filters
-        params = {
-          search: q || undefined,
-          type: type || undefined,
-          professor: prof || undefined,
-          location: location || undefined,
-          dateFrom: dateFrom || undefined,
-          dateTo: dateTo || undefined,
-          minRating: minRating || undefined,
-          sortBy: sortBy || undefined,
-          sortOrder: sortOrder || undefined,
-          page: resetPage ? 1 : page,
-          limit: limit
-        };
-        url = makeUrl(FILTER_URL, params);
-      }
-
-      console.log('🔄 Loading events from:', url);
-      const res = await fetch(url, { headers: authHeaders, credentials: "include" });
-      
-      if (mySeq !== reqSeq.current) return;
-      if (res.status === 401) throw new Error("Unauthorized");
-
-      const payload = await handleResponse(res);
-      
-      // Normalize response
-      let normalized;
-      if (mode === "mine") {
-        normalized = {
-          count: payload.registrations?.length || 0,
-          page: 1,
-          limit: limit,
-          results: payload.registrations || []
-        };
-      } else if (mode === "favorites") {
-        normalized = {
-          count: payload.count || 0,
-          page: 1,
-          limit: limit,
-          results: payload.favorites || []
-        };
-      } else {
-        normalized = {
-          count: payload.total || 0,
-          page: payload.page || 1,
-          limit: payload.limit || limit,
-          results: payload.events || payload.results || []
-        };
-      }
-
-      setData(normalized);
-      
-    } catch (e) {
-      if (mySeq !== reqSeq.current) return;
-      setErr(e?.message || "Failed to load events");
-      setData({ count: 0, page: 1, limit, results: [] });
-    } finally {
-      if (mySeq === reqSeq.current) setLoading(false);
+  try {
+    let url, params;
+    
+    if (mode === "mine") {
+      // My registrations
+      url = MY_REGS_MINE;
+    } else if (mode === "favorites") {
+      // My favorites
+      url = FAVORITES_URL;
+    } else {
+      // All events with filters
+      params = {
+        search: q || undefined,
+        type: type || undefined,
+        professor: prof || undefined,
+        location: location || undefined,
+        dateFrom: dateFrom || undefined,
+        dateTo: dateTo || undefined,
+        minRating: minRating || undefined,
+        sortBy: sortBy || undefined,
+        sortOrder: sortOrder || undefined,
+        page: resetPage ? 1 : page,
+        limit: limit
+      };
+      url = makeUrl(FILTER_URL, params);
     }
-  }, [page, limit, type, mode, q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder]);
+
+    console.log('🔄 Loading events from:', url);
+    const res = await fetch(url, { headers: authHeaders, credentials: "include" });
+    
+    if (mySeq !== reqSeq.current) return;
+    if (res.status === 401) throw new Error("Unauthorized");
+
+    const payload = await handleResponse(res);
+    
+    // Normalize response
+    let normalized;
+    if (mode === "mine") {
+      normalized = {
+        count: payload.registrations?.length || 0,
+        page: 1,
+        limit: limit,
+        results: payload.registrations || []
+      };
+      
+      // NEW: Filter out cancelled registrations BEFORE checking eligibility
+      const activeRegistrations = normalized.results.filter(reg => 
+        reg.paymentStatus !== 'cancelled' && reg.paymentStatus !== 'refunded'
+      );
+      
+      // Check cancellation eligibility only for active registrations
+      if (activeRegistrations.length > 0) {
+        const registrationsWithEligibility = await Promise.all(
+          activeRegistrations.map(async (reg) => {
+            try {
+              const eligibility = await checkCancellationEligibility(reg._id);
+              return {
+                ...reg,
+                canCancel: eligibility.canCancel,
+                cancellationEligible: eligibility.eligible,
+                refundAmount: eligibility.refundAmount,
+                cancellationDeadline: eligibility.cancellationDeadline
+              };
+            } catch (error) {
+              console.error('Error checking cancellation eligibility:', error);
+              return {
+                ...reg,
+                canCancel: false,
+                cancellationEligible: false,
+                refundAmount: 0
+              };
+            }
+          })
+        );
+        normalized.results = registrationsWithEligibility;
+      } else {
+        normalized.results = [];
+      }
+      
+      // Update count to reflect filtered results
+      normalized.count = normalized.results.length;
+    } else if (mode === "favorites") {
+      normalized = {
+        count: payload.count || 0,
+        page: 1,
+        limit: limit,
+        results: payload.favorites || []
+      };
+    } else {
+      normalized = {
+        count: payload.total || 0,
+        page: payload.page || 1,
+        limit: payload.limit || limit,
+        results: payload.events || payload.results || []
+      };
+    }
+
+    setData(normalized);
+    
+  } catch (e) {
+    if (mySeq !== reqSeq.current) return;
+    setErr(e?.message || "Failed to load events");
+    setData({ count: 0, page: 1, limit, results: [] });
+  } finally {
+    if (mySeq === reqSeq.current) setLoading(false);
+  }
+}, [page, limit, type, mode, q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder]);
 
   // Initial load and reactive loads
   useEffect(() => { load(); }, [load]);
@@ -1089,14 +1165,38 @@ const handlePaymentSuccess = async (paymentResult) => {
 
   const handleUnregister = async (reg) => {
   if (!reg?._id) return alert("Missing registration id");
-  if (!window.confirm(`Unregister from ${reg.eventName || reg.name || "this event"}?`)) return;
 
   try {
-    await deleteRegistration(reg._id);
-    alert("Unregistered successfully!");
+    // Check cancellation eligibility first
+    const eligibility = await checkCancellationEligibility(reg._id);
+    
+    if (!eligibility.canCancel) {
+      alert(`❌ Cannot cancel registration: ${eligibility.reason}`);
+      return;
+    }
+
+    const confirmMessage = `Cancel registration for ${reg.eventName || reg.name || "this event"}? 
+    
+You will receive a full refund of $${eligibility.refundAmount} to your wallet.
+
+This action cannot be undone.`;
+
+    if (!window.confirm(confirmMessage)) return;
+
+    // Process cancellation
+    const result = await cancelRegistration(reg._id);
+    
+    alert(`✅ Registration cancelled successfully! 
+    
+$${result.refund.amount} has been refunded to your wallet.
+Your new wallet balance: $${result.refund.newWalletBalance}`);
+
+    // Refresh the data
     load({ resetPage: true });
+    
   } catch (e) {
-    alert(e?.message || "Failed to unregister");
+    console.error('Cancellation error:', e);
+    alert(e?.message || "Failed to cancel registration");
   }
 };
 
@@ -1228,6 +1328,26 @@ const handlePaymentSuccess = async (paymentResult) => {
       return false;
     }
   }, []);
+
+ // Cancellation APIs
+async function checkCancellationEligibility(registrationId) {
+  const res = await fetch(`${API_ROOT}/api/payments/cancellation/eligibility/${registrationId}`, {
+    method: "GET",
+    headers: authHeaders,
+    credentials: "include",
+  });
+  return handleResponse(res);
+}
+
+async function cancelRegistration(registrationId) {
+  const res = await fetch(`${API_ROOT}/api/payments/cancel-registration`, {
+    method: "POST",
+    headers: { ...authHeaders, "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ registrationId }),
+  });
+  return handleResponse(res);
+}
 
   // Delete a standalone comment (Admin only)
   const handleDeleteComment = async (commentId) => {

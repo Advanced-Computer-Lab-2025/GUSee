@@ -6,7 +6,7 @@ const RegistrationSchema = new Schema(
   {
     userId:   { type: Schema.Types.ObjectId, ref: "User", required: true },
     kind:     { type: String, enum: ["workshop", "trip", "bazaar", "conference"], required: true },
-    eventId:  { type: Schema.Types.ObjectId, required: true }, // matches your event models' _id type
+    eventId:  { type: Schema.Types.ObjectId, required: true },
 
     fullName: { type: String, required: true },
     email:    { type: String, required: true },
@@ -14,10 +14,10 @@ const RegistrationSchema = new Schema(
 
     eventName:{ type: String },
     
-    // Payment fields
+    // Payment fields - ADD 'cancelled' to enum
     paymentStatus: {
       type: String,
-      enum: ['pending', 'completed', 'failed', 'refunded'],
+      enum: ['pending', 'completed', 'failed', 'refunded', 'cancelled'], // ADD 'cancelled'
       default: 'pending'
     },
     paymentId: {
@@ -33,16 +33,21 @@ const RegistrationSchema = new Schema(
     paidAt: {
       type: Date,
       default: null
+    },
+    // ADD cancellation fields
+    cancelledAt: {
+      type: Date,
+      default: null
+    },
+    refundAmount: {
+      type: Number,
+      default: 0,
+      min: 0
     }
   },
   { timestamps: true }
 );
 
-// Primary uniqueness: one registration per (user,event)
 RegistrationSchema.index({ userId: 1, kind: 1, eventId: 1 }, { unique: true });
-
-// Optional policy: also stop duplicate same-email for same event across accounts.
-// Uncomment IFF you want that rule.
-// RegistrationSchema.index({ email: 1, kind: 1, eventId: 1 }, { unique: true });
 
 module.exports = mongoose.model("Registration", RegistrationSchema);

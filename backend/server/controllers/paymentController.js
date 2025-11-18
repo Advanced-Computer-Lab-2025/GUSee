@@ -640,3 +640,229 @@ exports.topUpWallet = async (req, res) => {
     res.status(500).json({ message: error.message || 'Failed to top up wallet' });
   }
 };
+
+// Cancel registration and process refund
+exports.cancelRegistration = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { registrationId } = req.body;
+
+    if (!registrationId) {
+      return res.status(400).json({ message: 'Registration ID is required' });
+    }
+
+    // Get registration
+    const registration = await Registration.findById(registrationId);
+    if (!registration) {
+      return res.status(404).json({ message: 'Registration not found' });
+    }
+
+    // Verify the registration belongs to the user
+    if (!registration.userId.equals(userId)) {
+      return res.status(403).json({ message: 'Not authorized to cancel this registration' });
+    }
+
+    // Check if registration is already cancelled
+    if (registration.paymentStatus === 'cancelled') {
+      return res.status(400).json({ message: 'Registration already cancelled' });
+    }
+
+    // Check if payment was completed
+    if (registration.paymentStatus !== 'completed') {
+      return res.status(400).json({ message: 'Only paid registrations can be cancelled' });
+    }
+
+    // Get event details to check cancellation deadline
+    const Model = EVENT_MODELS[registration.kind];
+    if (!Model) {
+      return res.status(400).json({ message: 'Invalid event type' });
+    }
+
+    const event = await Model.findById(registration.eventId);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Check if there are still 2 weeks until the event
+    const eventStart = event.startDate || event.eventStartDate;
+    if (!eventStart) {
+      return res.status(400).json({ message: 'Event start date not found' });
+    }
+
+    const twoWeeksBeforeEvent = new Date(eventStart);
+    twoWeeksBeforeEvent.setDate(twoWeeksBeforeEvent.getDate() - 14);
+    
+    const now = new Date();
+    if (now > twoWeeksBeforeEvent) {
+      return res.status(400).json({ 
+        message: 'Cancellation not allowed. Must cancel at least 2 weeks before the event' 
+      });
+    }
+
+    // Get payment record
+    const payment = await Payment.findOne({ registrationId });
+    if (!payment) {
+      return res.status(404).json({ message: 'Payment record not found' });
+    }
+
+    // Get user for wallet refund
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    let refundAmount = 0;
+    let refundDetails = {};
+
+    // Calculate refund amount (full refund for cancellations 2 weeks before)
+    if (payment.walletAmount > 0) {
+      refundAmount += payment.walletAmount;
+      refundDetails.walletRefund = payment.walletAmount;
+    }
+
+    // For card payments, we'll refund to wallet as credit
+    if (payment.cardAmount > 0) {
+      refundAmount += payment.cardAmount;
+      refundDetails.cardRefund = payment.cardAmount;
+      refundDetails.refundMethod = 'wallet_credit';
+    }
+
+    // Update user's wallet
+    if (!user.wallet) {
+      user.wallet = { balance: 0, currency: 'USD', lastUpdated: new Date() };
+    }
+
+    user.wallet.balance += refundAmount;
+    user.wallet.lastUpdated = new Date();
+
+    // Update registration status
+    registration.paymentStatus = 'cancelled';
+    registration.cancelledAt = new Date();
+    registration.refundAmount = refundAmount;
+
+    // Update payment status
+    payment.status = 'refunded';
+    payment.refundAmount = refundAmount;
+    payment.refundedAt = new Date();
+    payment.refundDetails = refundDetails;
+
+    // Save all changes in a transaction
+    await Promise.all([
+      user.save(),
+      registration.save(),
+      payment.save()
+    ]);
+
+    res.json({
+      message: 'Registration cancelled successfully',
+      refund: {
+        amount: refundAmount,
+        currency: 'USD',
+        walletAmount: refundDetails.walletRefund || 0,
+        cardAmount: refundDetails.cardRefund || 0,
+        refundMethod: refundDetails.refundMethod,
+        newWalletBalance: user.wallet.balance
+      },
+      registration: {
+        id: registration._id,
+        status: registration.paymentStatus,
+        eventName: registration.eventName,
+        cancelledAt: registration.cancelledAt
+      }
+    });
+
+  } catch (error) {
+    console.error('Cancel registration error:', error);
+    res.status(500).json({ message: error.message || 'Failed to cancel registration' });
+  }
+};
+
+// Get cancellation eligibility
+exports.getCancellationEligibility = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { registrationId } = req.params;
+
+    const registration = await Registration.findById(registrationId);
+    if (!registration) {
+      return res.status(404).json({ message: 'Registration not found' });
+    }
+
+    if (!registration.userId.equals(userId)) {
+      return res.status(403).json({ message: 'Not authorized' });
+    }
+
+    // Check if already cancelled
+    if (registration.paymentStatus === 'cancelled') {
+      return res.json({
+        eligible: false,
+        reason: 'Registration already cancelled',
+        canCancel: false
+      });
+    }
+
+    // Check if payment was completed
+    if (registration.paymentStatus !== 'completed') {
+      return res.json({
+        eligible: false,
+        reason: 'Only paid registrations can be cancelled',
+        canCancel: false
+      });
+    }
+
+    // Get event details
+    const Model = EVENT_MODELS[registration.kind];
+    if (!Model) {
+      return res.json({
+        eligible: false,
+        reason: 'Invalid event type',
+        canCancel: false
+      });
+    }
+
+    const event = await Model.findById(registration.eventId);
+    if (!event) {
+      return res.json({
+        eligible: false,
+        reason: 'Event not found',
+        canCancel: false
+      });
+    }
+
+    const eventStart = event.startDate || event.eventStartDate;
+    if (!eventStart) {
+      return res.json({
+        eligible: false,
+        reason: 'Event start date not found',
+        canCancel: false
+      });
+    }
+
+    // Calculate 2 weeks before event
+    const twoWeeksBeforeEvent = new Date(eventStart);
+    twoWeeksBeforeEvent.setDate(twoWeeksBeforeEvent.getDate() - 14);
+    
+    const now = new Date();
+    const isEligible = now <= twoWeeksBeforeEvent;
+
+    // Get payment for refund amount calculation
+    const payment = await Payment.findOne({ registrationId });
+    const refundAmount = payment ? (payment.walletAmount + payment.cardAmount) : 0;
+
+    return res.json({
+      eligible: isEligible,
+      canCancel: isEligible,
+      eventStart: eventStart,
+      cancellationDeadline: twoWeeksBeforeEvent,
+      timeRemaining: isEligible ? (twoWeeksBeforeEvent - now) : 0,
+      refundAmount: refundAmount,
+      reason: isEligible ? 
+        'Eligible for cancellation with full refund' : 
+        'Cancellation not allowed. Must cancel at least 2 weeks before the event'
+    });
+
+  } catch (error) {
+    console.error('Get cancellation eligibility error:', error);
+    res.status(500).json({ message: error.message || 'Failed to check cancellation eligibility' });
+  }
+};

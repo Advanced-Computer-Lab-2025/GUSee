@@ -37,4 +37,9 @@ router.post('/vendor/process', paymentController.processVendorPayment);
 
 // Get wallet balance via payment routes (alternative endpoint)
 router.get('/wallet', paymentController.getWalletBalance);
+
+// NEW CANCELLATION AND REFUND ROUTES
+router.get('/cancellation/eligibility/:registrationId', paymentController.getCancellationEligibility);
+router.post('/cancel-registration', paymentController.cancelRegistration);
+
 module.exports = router;
