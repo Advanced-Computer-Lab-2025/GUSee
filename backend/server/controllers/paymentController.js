@@ -294,7 +294,7 @@ exports.getPaymentHistory = async (req, res) => {
     const userId = req.user._id;
     const { page = 1, limit = 10 } = req.query;
 
-    const payments = await Payment.find({ userId })
+    const payments = await Payment.find({ userId }) // NO status filter here
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit)

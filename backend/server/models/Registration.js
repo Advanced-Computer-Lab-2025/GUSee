@@ -14,10 +14,10 @@ const RegistrationSchema = new Schema(
 
     eventName:{ type: String },
     
-    // Payment fields - ADD 'cancelled' to enum
+    // Payment fields
     paymentStatus: {
       type: String,
-      enum: ['pending', 'completed', 'failed', 'refunded', 'cancelled'], // ADD 'cancelled'
+      enum: ['pending', 'completed', 'failed', 'refunded', 'cancelled'],
       default: 'pending'
     },
     paymentId: {
@@ -34,7 +34,7 @@ const RegistrationSchema = new Schema(
       type: Date,
       default: null
     },
-    // ADD cancellation fields
+    // Cancellation fields
     cancelledAt: {
       type: Date,
       default: null

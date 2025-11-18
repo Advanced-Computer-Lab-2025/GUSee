@@ -877,7 +877,7 @@ export default function EventsExplorePage() {
     [data, limit]
   );
 
-  // Enhanced load function with filtering
+ // Enhanced load function with filtering
 const load = useCallback(async ({ resetPage = false } = {}) => {
   if (resetPage) setPage(1);
 
@@ -1154,10 +1154,14 @@ const submitRegistration = async (e) => {
 
 // FIXED: Handle payment success - registration already exists, just update status
 const handlePaymentSuccess = async (paymentResult) => {
-  console.log('Payment successful:', paymentResult);
-  setPaymentOpen(false);
+  console.log('💰 Payment success - refund details:', paymentResult);
   
-  // Registration was already created as "pending", payment system updates it to "completed"
+  // Refresh wallet balance
+  if (window.fetchWalletBalance) {
+    window.fetchWalletBalance();
+  }
+  
+  setPaymentOpen(false);
   alert('Payment successful! You are now registered for the event.');
   setMode("mine");
   load({ resetPage: true });

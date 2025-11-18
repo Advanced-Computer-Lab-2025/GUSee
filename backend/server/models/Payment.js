@@ -74,6 +74,15 @@ const paymentSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  refundAmount: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  refundDetails: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {}
+  },
   refundReason: {
     type: String,
     default: null
