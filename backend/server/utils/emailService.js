@@ -137,7 +137,43 @@ Events Office`;
   }
 };
 
+// Send warning email for deleted inappropriate comments
+const sendCommentWarningEmail = async (email, username, commentContent, eventName) => {
+  const subject = 'Warning: Inappropriate Comment Removed';
+  
+  const text = `Dear ${username},
+
+Your comment on the event "${eventName}" has been removed by an administrator for violating our community guidelines.
+
+Removed Comment: "${commentContent}"
+
+Please ensure your future comments adhere to our community standards. Repeated violations may result in account restrictions.
+
+If you believe this was a mistake, please contact the events office.
+
+Best regards,
+Events Team`;
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: subject,
+    text: text
+  };
+
+  try {
+    console.log('🔧 Sending comment warning email to:', email);
+    const result = await transporter.sendMail(mailOptions);
+    console.log('✅ Comment warning email sent successfully to:', email);
+    return true;
+  } catch (error) {
+    console.error('❌ Error sending comment warning email:', error);
+    return false;
+  }
+};
+
 module.exports = {
   sendVerificationEmail,
-  sendVendorAcceptanceEmail
+  sendVendorAcceptanceEmail,
+  sendCommentWarningEmail
 };

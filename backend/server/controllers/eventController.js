@@ -11,6 +11,7 @@ const QRCode = require('qrcode');
 const crypto = require('crypto');
 const { notifyNewEventForAllRoles } = require('./eventNotification');
 const Notification = require('../models/Notification');
+const { sendCommentWarningEmail } = require('../utils/emailService');
 
 // We'll discover the existing Event Office ID from your data
 let EVENT_OFFICE_OBJECT_ID = null;
@@ -2347,8 +2348,22 @@ const deleteComment = async (req, res) => {
       });
     }
 
-    // Store comment info for response
+        // Store comment info for response
     const deletedComment = event.comments[commentIndex];
+
+    // Get user info for the warning email
+    const commentUser = await User.findById(deletedComment.userId);
+    
+    if (commentUser) {
+      // Send warning email to the user
+      await sendCommentWarningEmail(
+        commentUser.email,
+        `${commentUser.firstName} ${commentUser.lastName}`,
+        deletedComment.comment,
+        event.name
+      );
+      console.log(`📧 Warning email sent to: ${commentUser.email}`);
+    }
 
     // Remove the comment
     event.comments.splice(commentIndex, 1);
