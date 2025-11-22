@@ -129,7 +129,7 @@ exports.getAllEventsWithFilters = async (req, res) => {
         tripQuery.startDate = dateConditions;
         workshopQuery.startDate = dateConditions;
         conferenceQuery.startDate = dateConditions;
-        gymSessionQuery.startDate = dateConditions;
+        gymSessionQuery.date = dateConditions; // Corrected for gym sessions date field
       }
     }
 

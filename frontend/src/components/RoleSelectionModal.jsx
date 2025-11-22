@@ -7,6 +7,7 @@ const RoleSelectionModal = ({ isOpen, onClose, onSave, initialSelectedRoles = []
     { value: 'student', label: 'Student' },
     { value: 'professor', label: 'Professor' },
     { value: 'staff', label: 'Staff' },
+    { value: 'ta', label: 'TA' },
     { value: 'admin', label: 'Admin' }
   ];
 

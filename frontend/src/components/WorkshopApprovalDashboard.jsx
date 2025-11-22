@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
 import RoleSelectionModal from './RoleSelectionModal';
+import NotificationBell from './NotificationBell';
 import '../styles/WorkshopApproval.css';
 
 const WorkshopApprovalDashboard = () => {
@@ -155,6 +156,7 @@ const WorkshopApprovalDashboard = () => {
     <div className="workshop-approval-dashboard">
       <div className="dashboard-header">
         <h2>📋 Workshop Approval Dashboard</h2>
+        <NotificationBell />
         <p>Manage workshop submissions from professors</p>
       </div>
       

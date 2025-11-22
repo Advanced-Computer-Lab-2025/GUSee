@@ -12,6 +12,7 @@ import GymSessionManagement from '../components/GymSessionManagement';
 import EventSearch from '../components/EventSearch';
 import AllEventsView from '../components/AllEventsView';
 import RoleSelectionModal from '../components/RoleSelectionModal';
+import RatingsCommentsModal from '../components/RatingsCommentsModal';
 import SalesReport from '../components/SalesReport';
 import AttendanceReport from '../components/AttendanceReport';
 import VendorPollsPage from './VendorPollsPage';
@@ -141,8 +142,12 @@ const CreateBazaarForm = ({ onSuccess, onCancel }) => {
           </div>
         )}
       </form>
-    </div>
-  );
+        </div>
+      );
+
+      /* For workshops, conferences, add similar button in their respective management components or views.
+         If those are complex separate components, integration can be done there likewise,
+         or we can add a new quick action in EventOfficeDashboard's nav. */
 };
 
 // Simple Create Trip Form Component
@@ -642,6 +647,13 @@ const EventOfficeDashboard = () => {
   const [currentEventForRoles, setCurrentEventForRoles] = useState(null);
   const [qrCodeModal, setQrCodeModal] = useState({ isOpen: false, qrCode: null, eventName: '' });
 
+  // State to manage Ratings & Comments modal
+  const [ratingsCommentsModal, setRatingsCommentsModal] = useState({
+    isOpen: false,
+    eventType: '',
+    eventId: ''
+  });
+
   useEffect(() => {
     if (activeView === 'bazaars' || activeView === 'dashboard') {
       loadBazaars();
@@ -989,13 +1001,23 @@ const EventOfficeDashboard = () => {
                       >
                         📱 Generate QR Code
                       </button>
-                      <button
-                        onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
-                        disabled={new Date(bazaar.startDate) <= new Date()}
-                        className="delete-btn"
-                      >
-                        Delete
-                      </button>
+          <button
+            onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
+            disabled={new Date(bazaar.startDate) <= new Date()}
+            className="delete-btn"
+          >
+            Delete
+          </button>
+          <button
+            onClick={() => setRatingsCommentsModal({
+              isOpen: true,
+              eventType: 'bazaar',
+              eventId: bazaar._id
+            })}
+            className="ratings-btn"
+          >
+            ⭐ View Ratings & Comments
+          </button>
                     </div>
                       );
                 })}
@@ -1076,13 +1098,23 @@ const EventOfficeDashboard = () => {
                       >
                         👥 Manage Roles
                       </button>
-                      <button
-                        onClick={() => handleDeleteTrip(trip._id, trip.name)}
-                        disabled={new Date(trip.startDate) <= new Date()}
-                        className="delete-btn"
-                      >
-                        Delete
-                      </button>
+          <button
+            onClick={() => handleDeleteTrip(trip._id, trip.name)}
+            disabled={new Date(trip.startDate) <= new Date()}
+            className="delete-btn"
+          >
+            Delete
+          </button>
+          <button
+            onClick={() => setRatingsCommentsModal({
+              isOpen: true,
+              eventType: 'trip',
+              eventId: trip._id
+            })}
+            className="ratings-btn"
+          >
+            ⭐ View Ratings & Comments
+          </button>
                       </div>
                   );
                 })}
@@ -1242,9 +1274,18 @@ const EventOfficeDashboard = () => {
     }
   };
 
+
   return (
     <div className="dashboard event-office-dashboard">
       <header className="dashboard-header">
+      ...
+
+      <RatingsCommentsModal
+        eventType={ratingsCommentsModal.eventType}
+        eventId={ratingsCommentsModal.eventId}
+        isOpen={ratingsCommentsModal.isOpen}
+        onClose={() => setRatingsCommentsModal({...ratingsCommentsModal, isOpen: false})}
+      />
         <div className="header-info">
           <h1>Event Office Dashboard</h1>
           <p>Welcome, {userData.firstName} {userData.lastName}!</p>
