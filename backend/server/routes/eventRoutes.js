@@ -902,4 +902,24 @@ router.get('/export-registrations', async (req, res) => {
   }
 });
 
+/// ==================== EVENT REVIEWS ROUTES ====================
+
+// Get event reviews (ratings and comments) for Events Office
+router.get('/:eventType/:eventId/reviews', async (req, res) => {
+  try {
+    const { eventType, eventId } = req.params;
+    console.log('📊 Events Office fetching reviews for:', eventType, eventId);
+
+    // Call the existing controller function
+    await eventController.getEventReviews(req, res);
+  } catch (error) {
+    console.error('❌ Error in event reviews route:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch event reviews',
+      error: error.message
+    });
+  }
+});
+
 module.exports = router;

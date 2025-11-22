@@ -12,12 +12,275 @@ import GymSessionManagement from '../components/GymSessionManagement';
 import EventSearch from '../components/EventSearch';
 import AllEventsView from '../components/AllEventsView';
 import RoleSelectionModal from '../components/RoleSelectionModal';
-import RatingsCommentsModal from '../components/RatingsCommentsModal';
 import SalesReport from '../components/SalesReport';
 import AttendanceReport from '../components/AttendanceReport';
 import VendorPollsPage from './VendorPollsPage';
 import VendorPollsAdminPanel from '../components/VendorPollsAdminPanel';
 import LoyaltyPartnersPage from './LoyaltyPartnersPage';
+
+// Enhanced Ratings Modal for Events Office (Same as Admin's)
+const EnhancedRatingsModal = ({ eventType, eventId, isOpen, onClose }) => {
+  const [reviews, setReviews] = useState({ ratings: [], comments: [], event: null });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchReviews();
+    }
+  }, [isOpen]);
+
+  const fetchReviews = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await eventAPI.getEventReviews(eventType, eventId);
+      if (response.success) {
+        setReviews({
+          ratings: response.ratings || [],
+          comments: response.comments || [],
+          event: response.event || null
+        });
+      } else {
+        setError(response.message || 'Failed to load reviews');
+      }
+    } catch (error) {
+      console.error('Error fetching reviews:', error);
+      setError(error.message || 'Failed to load reviews');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const RatingStars = ({ rating, size = 20 }) => {
+    return (
+      <div style={{ display: 'flex', gap: 2 }}>
+        {[1, 2, 3, 4, 5].map((star) => (
+          <span
+            key={star}
+            style={{
+              fontSize: `${size}px`,
+              color: star <= rating ? '#FFD700' : '#E5E7EB',
+            }}
+          >
+            ★
+          </span>
+        ))}
+      </div>
+    );
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-overlay" style={{
+      position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      display: "flex", justifyContent: "center", alignItems: "center",
+      zIndex: 1000,
+      overflowY: "auto",
+      padding: "20px"
+    }}>
+      <div className="modal-content" style={{
+        backgroundColor: "white",
+        maxWidth: "800px",
+        width: "100%",
+        borderRadius: "12px",
+        padding: "24px",
+        maxHeight: "90vh",
+        overflowY: "auto",
+        boxShadow: "0 20px 60px rgba(0,0,0,0.2)"
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+          <h2 style={{ margin: 0, fontSize: '24px', fontWeight: '700' }}>
+            {reviews.event ? `${reviews.event.name} - Ratings & Comments` : "Event Ratings & Comments"}
+          </h2>
+          <button 
+            onClick={onClose}
+            style={{ 
+              background: 'none', 
+              border: 'none', 
+              fontSize: '24px', 
+              cursor: 'pointer',
+              padding: '4px',
+              borderRadius: '4px'
+            }}
+          >
+            ×
+          </button>
+        </div>
+
+        {error && (
+          <div style={{
+            color: '#b00020',
+            padding: '12px',
+            borderRadius: '8px',
+            background: '#fff0f0',
+            border: '1px solid #b00020',
+            marginBottom: '16px'
+          }}>
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '40px' }}>
+            <div style={{ 
+              width: '32px', 
+              height: '32px', 
+              border: '3px solid #f3f4f6', 
+              borderTop: '3px solid #3b82f6', 
+              borderRadius: '50%', 
+              animation: 'spin 1s linear infinite',
+              margin: '0 auto 16px auto'
+            }}></div>
+            <p>Loading reviews...</p>
+          </div>
+        ) : (
+          <>
+            {/* Overall Rating Summary */}
+            {reviews.event?.averageRating > 0 && (
+              <div style={{
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                padding: '24px',
+                borderRadius: '12px',
+                marginBottom: '24px',
+                textAlign: 'center',
+                color: 'white'
+              }}>
+                <div style={{ fontSize: '48px', fontWeight: '800', marginBottom: '8px' }}>
+                  {reviews.event.averageRating.toFixed(1)}
+                </div>
+                <div style={{ marginBottom: '8px' }}>
+                  <RatingStars rating={reviews.event.averageRating} size={24} />
+                </div>
+                <div style={{ fontSize: '14px', opacity: 0.9 }}>
+                  Based on {reviews.event.totalRatings} {reviews.event.totalRatings === 1 ? 'rating' : 'ratings'}
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gap: '24px' }}>
+              {/* Ratings Section */}
+              <section>
+                <h3 style={{ 
+                  margin: '0 0 16px 0', 
+                  fontSize: '18px', 
+                  fontWeight: '600',
+                  color: '#374151'
+                }}>
+                  Ratings ({reviews.ratings.length})
+                </h3>
+                {reviews.ratings.length === 0 ? (
+                  <div style={{ 
+                    textAlign: 'center', 
+                    padding: '40px', 
+                    color: '#9ca3af',
+                    background: '#f9fafb',
+                    borderRadius: '8px'
+                  }}>
+                    <div style={{ fontSize: '40px', marginBottom: '12px' }}>⭐</div>
+                    <p>No ratings yet.</p>
+                  </div>
+                ) : (
+                  <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                    {reviews.ratings.map(rating => (
+                      <div key={rating._id} style={{ 
+                        padding: '16px', 
+                        border: '1px solid #e5e7eb', 
+                        borderRadius: '8px',
+                        marginBottom: '12px',
+                        background: '#f9fafb'
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                          <div>
+                            <strong style={{ display: 'block', marginBottom: '4px' }}>{rating.userName}</strong>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <RatingStars rating={rating.rating} size={16} />
+                              <span style={{ fontSize: '14px', color: '#6b7280' }}>
+                                {rating.rating}/5
+                              </span>
+                            </div>
+                          </div>
+                          <small style={{ color: '#9ca3af' }}>
+                            {new Date(rating.createdAt).toLocaleString()}
+                          </small>
+                        </div>
+                        {rating.comment && (
+                          <div style={{ 
+                            marginTop: '8px', 
+                            padding: '12px',
+                            background: 'white',
+                            borderRadius: '6px',
+                            border: '1px solid #e5e7eb'
+                          }}>
+                            <em>"{rating.comment}"</em>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Comments Section */}
+              <section>
+                <h3 style={{ 
+                  margin: '0 0 16px 0', 
+                  fontSize: '18px', 
+                  fontWeight: '600',
+                  color: '#374151'
+                }}>
+                  Comments ({reviews.comments.length})
+                </h3>
+                {reviews.comments.length === 0 ? (
+                  <div style={{ 
+                    textAlign: 'center', 
+                    padding: '40px', 
+                    color: '#9ca3af',
+                    background: '#f9fafb',
+                    borderRadius: '8px'
+                  }}>
+                    <div style={{ fontSize: '40px', marginBottom: '12px' }}>💬</div>
+                    <p>No comments yet.</p>
+                  </div>
+                ) : (
+                  <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                    {reviews.comments.map(comment => (
+                      <div key={comment._id} style={{ 
+                        padding: '16px', 
+                        border: '1px solid #dbeafe', 
+                        borderRadius: '8px',
+                        marginBottom: '12px',
+                        background: '#eff6ff'
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                          <strong style={{ color: '#1e40af' }}>{comment.userName}</strong>
+                          <small style={{ color: '#60a5fa' }}>
+                            {new Date(comment.createdAt).toLocaleString()}
+                          </small>
+                        </div>
+                        <div style={{ 
+                          padding: '12px',
+                          background: 'white',
+                          borderRadius: '6px',
+                          border: '1px solid #dbeafe',
+                          color: '#1e3a8a'
+                        }}>
+                          "{comment.comment}"
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
 
 // Simple Create Bazaar Form Component
 const CreateBazaarForm = ({ onSuccess, onCancel }) => {
@@ -142,12 +405,8 @@ const CreateBazaarForm = ({ onSuccess, onCancel }) => {
           </div>
         )}
       </form>
-        </div>
-      );
-
-      /* For workshops, conferences, add similar button in their respective management components or views.
-         If those are complex separate components, integration can be done there likewise,
-         or we can add a new quick action in EventOfficeDashboard's nav. */
+    </div>
+  );
 };
 
 // Simple Create Trip Form Component
@@ -875,8 +1134,8 @@ const EventOfficeDashboard = () => {
     switch (activeView) {
       case 'vendor-polls':
         return <VendorPollsAdminPanel />;
-        case 'loyalty-partners':               
-      return <LoyaltyPartnersPage />;
+      case 'loyalty-partners':               
+        return <LoyaltyPartnersPage />;
       case 'create-bazaar':
         return (
           <CreateBazaarForm 
@@ -1001,25 +1260,45 @@ const EventOfficeDashboard = () => {
                       >
                         📱 Generate QR Code
                       </button>
-          <button
-            onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
-            disabled={new Date(bazaar.startDate) <= new Date()}
-            className="delete-btn"
-          >
-            Delete
-          </button>
-          <button
-            onClick={() => setRatingsCommentsModal({
-              isOpen: true,
-              eventType: 'bazaar',
-              eventId: bazaar._id
-            })}
-            className="ratings-btn"
-          >
-            ⭐ View Ratings & Comments
-          </button>
+                      <button
+                        onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
+                        disabled={new Date(bazaar.startDate) <= new Date()}
+                        className="delete-btn"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        onClick={() => setRatingsCommentsModal({
+                          isOpen: true,
+                          eventType: 'bazaar',
+                          eventId: bazaar._id
+                        })}
+                        className="ratings-btn"
+                        style={{
+                          padding: '8px 12px',
+                          borderRadius: '6px',
+                          border: '1px solid #667eea',
+                          background: '#EFF6FF',
+                          color: '#667eea',
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          marginTop: '8px'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.target.style.background = '#DBEAFE';
+                          e.target.style.borderColor = '#3B82F6';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.target.style.background = '#EFF6FF';
+                          e.target.style.borderColor = '#667eea';
+                        }}
+                      >
+                        ⭐ View Ratings & Comments
+                      </button>
                     </div>
-                      );
+                  );
                 })}
               </div>
             )}
@@ -1098,24 +1377,44 @@ const EventOfficeDashboard = () => {
                       >
                         👥 Manage Roles
                       </button>
-          <button
-            onClick={() => handleDeleteTrip(trip._id, trip.name)}
-            disabled={new Date(trip.startDate) <= new Date()}
-            className="delete-btn"
-          >
-            Delete
-          </button>
-          <button
-            onClick={() => setRatingsCommentsModal({
-              isOpen: true,
-              eventType: 'trip',
-              eventId: trip._id
-            })}
-            className="ratings-btn"
-          >
-            ⭐ View Ratings & Comments
-          </button>
-                      </div>
+                      <button
+                        onClick={() => handleDeleteTrip(trip._id, trip.name)}
+                        disabled={new Date(trip.startDate) <= new Date()}
+                        className="delete-btn"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        onClick={() => setRatingsCommentsModal({
+                          isOpen: true,
+                          eventType: 'trip',
+                          eventId: trip._id
+                        })}
+                        className="ratings-btn"
+                        style={{
+                          padding: '8px 12px',
+                          borderRadius: '6px',
+                          border: '1px solid #667eea',
+                          background: '#EFF6FF',
+                          color: '#667eea',
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          marginTop: '8px'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.target.style.background = '#DBEAFE';
+                          e.target.style.borderColor = '#3B82F6';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.target.style.background = '#EFF6FF';
+                          e.target.style.borderColor = '#667eea';
+                        }}
+                      >
+                        ⭐ View Ratings & Comments
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -1124,7 +1423,7 @@ const EventOfficeDashboard = () => {
         );
 
       case 'workshops':
-        return < WorkshopApprovalDashboard />;
+        return <WorkshopApprovalDashboard />;
 
       case 'workshop-approval':
         return <WorkshopManagement />;
@@ -1274,18 +1573,9 @@ const EventOfficeDashboard = () => {
     }
   };
 
-
   return (
     <div className="dashboard event-office-dashboard">
       <header className="dashboard-header">
-      ...
-
-      <RatingsCommentsModal
-        eventType={ratingsCommentsModal.eventType}
-        eventId={ratingsCommentsModal.eventId}
-        isOpen={ratingsCommentsModal.isOpen}
-        onClose={() => setRatingsCommentsModal({...ratingsCommentsModal, isOpen: false})}
-      />
         <div className="header-info">
           <h1>Event Office Dashboard</h1>
           <p>Welcome, {userData.firstName} {userData.lastName}!</p>
@@ -1342,11 +1632,11 @@ const EventOfficeDashboard = () => {
           🏢 Vendor Applications
         </button>
         <button 
-    onClick={() => setActiveView('loyalty-partners')}
-    className={activeView === 'loyalty-partners' ? 'active' : ''}
-  >
-    🎁 Loyalty Partners
-  </button>
+          onClick={() => setActiveView('loyalty-partners')}
+          className={activeView === 'loyalty-partners' ? 'active' : ''}
+        >
+          🎁 Loyalty Partners
+        </button>
         <button 
           onClick={() => setActiveView('attendance-report')}
           className={activeView === 'attendance-report' ? 'active' : ''}
@@ -1457,6 +1747,14 @@ const EventOfficeDashboard = () => {
           </div>
         </div>
       )}
+
+      {/* Enhanced Ratings Modal */}
+      <EnhancedRatingsModal
+        eventType={ratingsCommentsModal.eventType}
+        eventId={ratingsCommentsModal.eventId}
+        isOpen={ratingsCommentsModal.isOpen}
+        onClose={() => setRatingsCommentsModal({...ratingsCommentsModal, isOpen: false})}
+      />
     </div>
   );
 };

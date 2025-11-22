@@ -107,6 +107,28 @@ filterEvents: async (filters = {}) => {
     throw error;
   }
 },
+
+// In your eventAPI object, add this function:
+getEventReviews: async (eventType, eventId) => {
+  console.log('🔄 Events Office fetching event reviews:', eventType, eventId);
+  
+  const sessionId = getSessionId();
+  
+  try {
+    const response = await fetch(`${API_BASE}/events/${eventType}/${eventId}/reviews`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session'
+      },
+    });
+
+    return handleResponse(response);
+  } catch (error) {
+    console.error('❌ Network error fetching event reviews:', error);
+    throw error;
+  }
+},
   attendanceReport: async (options = {}) => {
     console.log('🔄 Fetching attendance report...', options);
 
