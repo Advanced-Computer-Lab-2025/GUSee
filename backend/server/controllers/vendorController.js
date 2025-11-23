@@ -449,16 +449,61 @@ exports.applyToLoyaltyProgram = async (req, res) => {
       });
     }
 
-    // Create new application
+    // Create new application - automatically approved
     const application = new VendorLoyaltyApplication({
       vendorId: vendorId,
       discountRate: Number(discountRate),
       promoCode: promoCode.trim().toUpperCase(),
       termsAndConditions: termsAndConditions.trim(),
-      status: 'pending'
+      status: 'approved' // Auto-approve vendor applications
     });
 
     await application.save();
+
+    // Automatically create LoyaltyPartner entry so it appears immediately
+    const LoyaltyPartner = require('../models/LoyaltyPartner');
+    const Vendor = require('../models/Vendor');
+    
+    const vendor = await Vendor.findById(vendorId);
+    
+    if (vendor) {
+      // Check if partner already exists for this vendor
+      const existingPartner = await LoyaltyPartner.findOne({
+        vendorId: vendorId,
+        isActive: true
+      });
+
+      if (!existingPartner) {
+        // Create new partner
+        const partner = new LoyaltyPartner({
+          name: vendor.companyName,
+          description: `Loyalty partner offering ${application.discountRate}% discount with promo code: ${application.promoCode}`,
+          category: 'other',
+          discount: `${application.discountRate}%`,
+          promoCode: application.promoCode,
+          location: 'GUC Campus',
+          contactInfo: {
+            email: vendor.email
+          },
+          terms: application.termsAndConditions,
+          addedBy: vendorId, // Vendor themselves
+          isActive: true,
+          vendorId: vendorId,
+          vendorLoyaltyApplicationId: application._id
+        });
+
+        await partner.save();
+      } else {
+        // Update existing partner with new application details
+        existingPartner.discount = `${application.discountRate}%`;
+        existingPartner.promoCode = application.promoCode;
+        existingPartner.terms = application.termsAndConditions;
+        existingPartner.description = `Loyalty partner offering ${application.discountRate}% discount with promo code: ${application.promoCode}`;
+        existingPartner.vendorLoyaltyApplicationId = application._id;
+        existingPartner.isActive = true;
+        await existingPartner.save();
+      }
+    }
 
     return res.status(201).json({ 
       message: 'Loyalty program application submitted successfully', 
@@ -504,6 +549,7 @@ exports.cancelLoyaltyParticipation = async (req, res) => {
   try {
     const vendorId = req.user._id;
     const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+    const LoyaltyPartner = require('../models/LoyaltyPartner');
     
     const application = await VendorLoyaltyApplication.findOne({
       vendorId: vendorId,
@@ -528,6 +574,19 @@ exports.cancelLoyaltyParticipation = async (req, res) => {
     application.cancelled = true;
     application.cancelledAt = new Date();
     await application.save();
+
+    // Deactivate corresponding LoyaltyPartner if it exists
+    const partner = await LoyaltyPartner.findOne({
+      $or: [
+        { vendorLoyaltyApplicationId: application._id },
+        { vendorId: vendorId, isActive: true }
+      ]
+    });
+
+    if (partner) {
+      partner.isActive = false;
+      await partner.save();
+    }
 
     return res.status(200).json({ 
       message: 'Loyalty program application cancelled successfully' 

@@ -460,7 +460,8 @@ const LoyaltyApplicationCard = ({
   setRejectionReasons,
   processing
 }) => {
-  const getStatusBadgeClass = (status) => {
+  const getStatusBadgeClass = (status, cancelled) => {
+    if (cancelled) return 'status-rejected';
     switch (status) {
       case 'pending': return 'status-pending';
       case 'approved': return 'status-approved';
@@ -470,13 +471,14 @@ const LoyaltyApplicationCard = ({
   };
 
   const isProcessing = processing[application._id];
+  const isCancelled = application.cancelled;
 
   return (
-    <div className="application-card">
+    <div className="application-card" style={{ opacity: isCancelled ? 0.7 : 1 }}>
       <div className="card-header">
         <h4>Loyalty Program Application</h4>
-        <span className={`status-badge ${getStatusBadgeClass(application.status)}`}>
-          {application.status.charAt(0).toUpperCase() + application.status.slice(1)}
+        <span className={`status-badge ${getStatusBadgeClass(application.status, isCancelled)}`}>
+          {isCancelled ? 'Cancelled' : application.status.charAt(0).toUpperCase() + application.status.slice(1)}
         </span>
       </div>
       
@@ -514,10 +516,28 @@ const LoyaltyApplicationCard = ({
             <strong>Reviewed:</strong> {formatDate(application.reviewedAt)} by {application.reviewedBy?.firstName || 'Admin'}
           </p>
         )}
+
+        {/* Show cancellation info */}
+        {isCancelled && application.cancelledAt && (
+          <div style={{ 
+            marginTop: '12px', 
+            padding: '12px', 
+            background: '#f8d7da', 
+            borderRadius: '6px',
+            border: '1px solid #f5c6cb'
+          }}>
+            <p style={{ margin: 0, color: '#721c24', fontWeight: '600' }}>
+              ⚠️ Cancelled by Vendor
+            </p>
+            <p style={{ margin: '4px 0 0 0', color: '#721c24', fontSize: '13px' }}>
+              Cancelled on: {formatDate(application.cancelledAt)}
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Approval/Rejection Actions - Only show for pending applications */}
-      {application.status === 'pending' && (
+      {/* Approval/Rejection Actions - Only show for pending applications that are not cancelled */}
+      {application.status === 'pending' && !isCancelled && (
         <div className="card-actions">
           <button 
             onClick={() => onApprove(application._id)}
