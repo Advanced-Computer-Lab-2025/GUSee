@@ -172,8 +172,49 @@ Events Team`;
   }
 };
 
+// Send payment receipt email
+const sendPaymentReceiptEmail = async (email, username, amount, transactionId, eventName, paymentDate) => {
+  const subject = 'Payment Receipt - Event Registration';
+  
+  const text = `Dear ${username},
+
+Thank you for your payment! Here is your payment receipt:
+
+Payment Details:
+- Amount: $${amount.toFixed(2)}
+- Transaction ID: ${transactionId}
+- Event: ${eventName}
+- Payment Date: ${paymentDate.toLocaleDateString()}
+- Payment Status: Completed
+
+This receipt confirms your successful payment for the event registration.
+
+If you have any questions, please contact the events office.
+
+Best regards,
+Events Team`;
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: subject,
+    text: text
+  };
+
+  try {
+    console.log('🔧 Sending payment receipt email to:', email);
+    const result = await transporter.sendMail(mailOptions);
+    console.log('✅ Payment receipt email sent successfully to:', email);
+    return true;
+  } catch (error) {
+    console.error('❌ Error sending payment receipt email:', error);
+    return false;
+  }
+};
+
 module.exports = {
   sendVerificationEmail,
   sendVendorAcceptanceEmail,
-  sendCommentWarningEmail
+  sendCommentWarningEmail,
+  sendPaymentReceiptEmail
 };

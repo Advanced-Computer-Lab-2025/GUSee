@@ -7,8 +7,28 @@ import {
   useElements
 } from '@stripe/react-stripe-js';
 
-// Initialize Stripe
-const stripePromise = loadStripe(import.meta?.env?.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_your_publishable_key');
+// Initialize Stripe with proper error handling
+const stripePromise = (() => {
+  // Debug: Check what environment variables are available
+  console.log('🔧 All Vite env variables:', import.meta.env);
+  console.log('🔧 VITE_STRIPE_PUBLISHABLE_KEY:', import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
+  
+  const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+  
+  if (!publishableKey) {
+    console.error('❌ Stripe publishable key is EMPTY or UNDEFINED');
+    console.error('🔧 Check if .env file is in frontend root and has VITE_ prefix');
+    return null;
+  }
+  
+  if (publishableKey === 'pk_test_your_publishable_key') {
+    console.error('❌ Please replace pk_test_your_publishable_key with your actual Stripe key');
+    return null;
+  }
+  
+  console.log('✅ Stripe initialized with key:', publishableKey.substring(0, 12) + '...');
+  return loadStripe(publishableKey);
+})();
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 const sessionId = localStorage.getItem("sessionId") || "";
@@ -26,63 +46,66 @@ const StripePaymentForm = ({
   onPaymentSuccess, 
   onError,
   loading,
-  setLoading 
+  setLoading,
+  registration,
+  isVendorPayment = false,
+  applicationId = null,
+  applicationType = null
 }) => {
   const stripe = useStripe();
   const elements = useElements();
   const [clientSecret, setClientSecret] = useState('');
 
   useEffect(() => {
-    // Create payment intent when component mounts
-    createPaymentIntent();
-  }, []);
-
-  // In your PaymentModal component, fix the createPaymentIntent function:
-
-const createPaymentIntent = async () => {
-  try {
-    setLoading(true);
-    
-    const intentEndpoint = isVendorPayment 
-      ? `${API_ROOT}/api/payments/vendor/create-intent`
-      : `${API_ROOT}/api/payments/create-intent`;
-    
-    // FIX: Make sure we're sending the correct data
-    const intentBody = isVendorPayment
-      ? {
-          applicationId: applicationId || registration._id,
-          applicationType: applicationType || registration.kind,
-          amount: cardAmount
-        }
-      : {
-          registrationId: registration._id,  // Make sure this exists
-          amount: cardAmount                 // Make sure this is the card amount
-        };
-    
-    console.log('Creating payment intent with:', intentBody); // Debug log
-    
-    const intentRes = await fetch(intentEndpoint, {
-      method: 'POST',
-      headers: authHeaders,
-      credentials: 'include',
-      body: JSON.stringify(intentBody)
-    });
-
-    if (!intentRes.ok) {
-      const errorData = await intentRes.json();
-      throw new Error(errorData.message || 'Failed to create payment intent');
+    // Only create payment intent if we have all required data
+    if (cardAmount > 0 && registration?._id) {
+      createPaymentIntent();
     }
+  }, [cardAmount, registration?._id]);
 
-    const intentData = await intentRes.json();
-    setClientSecret(intentData.clientSecret);
-    
-  } catch (err) {
-    setError(err.message);
-    console.error('Payment intent creation error:', err);
-  } finally {
-    setLoading(false);
-  }
-};
+  const createPaymentIntent = async () => {
+    try {
+      setLoading(true);
+      
+      const intentEndpoint = isVendorPayment 
+        ? `${API_ROOT}/api/payments/vendor/create-intent`
+        : `${API_ROOT}/api/payments/create-intent`;
+      
+      const intentBody = isVendorPayment
+        ? {
+            applicationId: applicationId,
+            applicationType: applicationType,
+            amount: cardAmount
+          }
+        : {
+            registrationId: registration?._id,
+            amount: cardAmount
+          };
+      
+      console.log('Creating payment intent with:', intentBody);
+      
+      const intentRes = await fetch(intentEndpoint, {
+        method: 'POST',
+        headers: authHeaders,
+        credentials: 'include',
+        body: JSON.stringify(intentBody)
+      });
+
+      if (!intentRes.ok) {
+        const errorData = await intentRes.json();
+        throw new Error(errorData.message || 'Failed to create payment intent');
+      }
+
+      const intentData = await intentRes.json();
+      setClientSecret(intentData.clientSecret);
+      
+    } catch (err) {
+      onError(err.message);
+      console.error('Payment intent creation error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -757,16 +780,48 @@ const PaymentModal = ({
 
                 {/* Payment Forms */}
                 {paymentMethod === 'stripe' ? (
-                  <Elements stripe={stripePromise}>
-                    <StripePaymentForm
-                      cardAmount={cardAmount}
-                      onPaymentSuccess={handlePaymentSuccess}
-                      onError={setError}
-                      loading={loading}
-                      setLoading={setLoading}
-                    />
-                  </Elements>
-                ) : (
+                  stripePromise ? (
+                    <Elements stripe={stripePromise}>
+                      <StripePaymentForm
+                         cardAmount={cardAmount}
+                         onPaymentSuccess={handlePaymentSuccess}
+                         onError={setError}
+                         loading={loading}
+                         setLoading={setLoading}
+                         registration={registration}
+                         isVendorPayment={isVendorPayment}
+                         applicationId={applicationId}
+                         applicationType={applicationType}
+                       />
+                    </Elements>
+                  ) : (
+                    <div style={{
+                      background: "#FEF2F2",
+                      border: "1px solid #FECACA",
+                      borderRadius: 8,
+                      padding: 16,
+                      textAlign: "center",
+                      color: "#DC2626"
+                    }}>
+                      ⚠️ Stripe not configured. Please check your environment variables.
+                       <br />
+                       <button
+                         onClick={() => setPaymentMethod('manual')}
+                         style={{
+                           marginTop: 8,
+                           padding: "8px 16px",
+                           background: "#DC2626",
+                           color: "white",
+                           border: "none",
+                           borderRadius: 6,
+                           cursor: "pointer"
+                         }}
+                       >
+                         Use Manual Payment Instead
+                       </button>
+                     </div>
+                   )
+                 ) : (
                   <ManualCardForm
                     cardAmount={cardAmount}
                     onPaymentSuccess={handlePaymentSuccess}

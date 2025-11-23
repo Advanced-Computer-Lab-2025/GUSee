@@ -1055,7 +1055,7 @@ const openRegisterFor = (ev) => {
     return;
   }
 
-  // Create the event data object once
+ // Create the event data object once
 const eventData = {
   kind: k,
   eventId,
@@ -1063,9 +1063,11 @@ const eventData = {
   price: ev.price || 0
 };
 
-// Set both states with the same data
-setPaymentEvent(eventData);
+// Set regEvent for the registration form
 setRegEvent(eventData);
+
+// Set paymentEvent as null initially (will be set after registration)
+setPaymentEvent(null);
 
   const ud = JSON.parse(localStorage.getItem("userData") || "{}");
   setForm({

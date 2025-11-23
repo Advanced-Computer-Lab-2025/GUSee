@@ -7,12 +7,19 @@ const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
 const { v4: uuidv4 } = require('uuid');
 
-// Initialize Stripe (will be configured with environment variables)
+// Initialize Stripe
 let stripe;
-try {
-  stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-} catch (error) {
-  console.warn('Stripe not configured. Payment features will be limited.');
+if (process.env.STRIPE_SECRET_KEY) {
+  try {
+    stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    console.log('✅ Stripe initialized successfully');
+  } catch (error) {
+    console.error('❌ Stripe initialization failed:', error.message);
+    stripe = null;
+  }
+} else {
+  console.warn('⚠️ STRIPE_SECRET_KEY not found. Payment features will be limited.');
+  stripe = null;
 }
 
 const EVENT_MODELS = {
@@ -262,6 +269,19 @@ exports.processPayment = async (req, res) => {
     });
 
     await payment.save();
+
+    // === ADD PAYMENT RECEIPT EMAIL HERE ===
+    // Send payment receipt email (ONLY for Student/Staff/TA/Professor event payments)
+    const { sendPaymentReceiptEmail } = require('../utils/emailService');
+    await sendPaymentReceiptEmail(
+      user.email,
+      `${user.firstName} ${user.lastName}`,
+      payment.amount,
+      payment.transactionId,
+      registration.eventName,
+      new Date()
+    );
+    // === END EMAIL CODE ===
 
     // Deduct from wallet if used
     if (walletAmount > 0) {
