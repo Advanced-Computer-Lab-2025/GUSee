@@ -6,6 +6,7 @@ const Trip = require('../models/Trip');
 const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
 const { v4: uuidv4 } = require('uuid');
+const { sendPaymentReceiptEmail } = require('../utils/emailService');
 
 // Initialize Stripe
 let stripe;
@@ -272,7 +273,6 @@ exports.processPayment = async (req, res) => {
 
     // === ADD PAYMENT RECEIPT EMAIL HERE ===
     // Send payment receipt email (ONLY for Student/Staff/TA/Professor event payments)
-    const { sendPaymentReceiptEmail } = require('../utils/emailService');
     await sendPaymentReceiptEmail(
       user.email,
       `${user.firstName} ${user.lastName}`,
@@ -588,6 +588,16 @@ exports.processVendorPayment = async (req, res) => {
     });
 
     await payment.save();
+
+    // Send payment receipt email to vendor
+     await sendPaymentReceiptEmail(
+       vendor.email,
+       vendor.companyName,
+       payment.amount,
+       payment.transactionId,
+       eventName,
+       new Date()
+     );
 
     // Deduct from wallet if used
     if (walletAmount > 0 && user) {

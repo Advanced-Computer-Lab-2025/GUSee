@@ -11,7 +11,7 @@ const QRCode = require('qrcode');
 const crypto = require('crypto');
 const { notifyNewEventForAllRoles } = require('./eventNotification');
 const Notification = require('../models/Notification');
-const { sendCommentWarningEmail } = require('../utils/emailService');
+const { sendCommentWarningEmail,sendVendorApplicationAcceptedEmail, sendVendorApplicationRejectedEmail } = require('../utils/emailService');
 
 // We'll discover the existing Event Office ID from your data
 let EVENT_OFFICE_OBJECT_ID = null;
@@ -1807,6 +1807,18 @@ const approveBazaarApplication = async (req, res) => {
     application.paymentStatus = 'pending';
     
     await application.save();
+
+        // Send acceptance email
+    if (application.vendorId?.email) {
+      await sendVendorApplicationAcceptedEmail(
+        application.vendorId.email,
+        application.vendorId.companyName,
+        'bazaar',
+        application.bazaarId?.name || 'Bazaar Event',
+        finalFee,
+        paymentDeadline
+      );
+    }
     
     res.json({ message: 'Bazaar application approved successfully', application });
   } catch (error) {
@@ -1829,6 +1841,20 @@ const rejectBazaarApplication = async (req, res) => {
     application.reviewedAt = new Date();
     
     await application.save();
+
+    // Send rejection email
+     if (application.vendorId?.email) {
+       const vendor = await User.findById(application.vendorId).select('email companyName');
+       if (vendor?.email) {
+         await sendVendorApplicationRejectedEmail(
+           vendor.email,
+           vendor.companyName,
+           'bazaar',
+           'Bazaar Event', // You might want to populate bazaar name here
+           rejectionReason
+         );
+       }
+     }
     
     res.json({ message: 'Bazaar application rejected successfully', application });
   } catch (error) {
@@ -1867,6 +1893,18 @@ const approveBoothApplication = async (req, res) => {
     application.paymentStatus = 'pending';
     
     await application.save();
+
+        // Send acceptance email
+    if (application.vendorId?.email) {
+      await sendVendorApplicationAcceptedEmail(
+        application.vendorId.email,
+        application.vendorId.companyName,
+        'booth',
+        'Booth Setup', // Or get specific event name if available
+        finalFee,
+        paymentDeadline
+      );
+    }
     
     res.json({ message: 'Booth application approved successfully', application });
   } catch (error) {
@@ -1889,6 +1927,20 @@ const rejectBoothApplication = async (req, res) => {
     application.reviewedAt = new Date();
     
     await application.save();
+
+    // Send rejection email
+    if (application.vendorId?.email) {
+      const vendor = await User.findById(application.vendorId).select('email companyName');
+      if (vendor?.email) {
+        await sendVendorApplicationRejectedEmail(
+          vendor.email,
+          vendor.companyName,
+          'booth',
+          'Booth Setup',
+          rejectionReason
+        );
+      }
+    }
     
     res.json({ message: 'Booth application rejected successfully', application });
   } catch (error) {

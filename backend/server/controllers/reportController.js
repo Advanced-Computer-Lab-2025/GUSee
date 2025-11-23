@@ -225,14 +225,6 @@ const getAttendanceReport = async (req, res) => {
       note: 'Event record not found (possibly deleted or archived outside the current filters)'
     }));
 
-        // Apply sorting based on sortByRevenue parameter
-    if (sortByRevenue === 'asc') {
-      eventsReport.sort((a, b) => a.totalRevenue - b.totalRevenue);
-    } else {
-      // Default to descending (greatest to least)
-      eventsReport.sort((a, b) => b.totalRevenue - a.totalRevenue);
-    }
-
     const response = {
       generatedAt: new Date().toISOString(),
       summary: {
