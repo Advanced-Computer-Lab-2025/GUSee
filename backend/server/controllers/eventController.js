@@ -44,15 +44,12 @@ exports.getAllEventsWithFilters = async (req, res) => {
     const conferenceQuery = { deleted: { $ne: true } };
     const gymSessionQuery = { deleted: { $ne: true } };
 
-    // Apply search filter
+    // Apply search filter (only search by name, remove description)
     if (search && search.trim() !== '') {
       const searchRegex = new RegExp(search.trim(), 'i');
       
       const searchQuery = { 
-        $or: [
-          { name: searchRegex },
-          { description: searchRegex }
-        ]
+        name: searchRegex
       };
 
       Object.assign(bazaarQuery, searchQuery);
@@ -144,10 +141,24 @@ exports.getAllEventsWithFilters = async (req, res) => {
     }
 
     // Apply type filter
-    let eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
-    if (type && type !== 'all') {
-      eventTypesToFetch = [type];
-    }
+    // Apply type filter - FIXED VERSION
+let eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
+if (type && type !== 'all') {
+  console.log(`🎯 TYPE FILTER APPLIED: Filtering to only "${type}" events`);
+  eventTypesToFetch = [type];
+} else if (type === '') {
+  // When type is empty string (cleared filter), fetch all types
+  console.log('🌐 TYPE FILTER CLEARED: Fetching all event types');
+  eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
+} else {
+  // When type is undefined or 'all', fetch all types
+  console.log('🌐 NO TYPE FILTER: Fetching all event types');
+  eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
+}
+
+console.log('📋 Event types to fetch:', eventTypesToFetch);
+    
+    console.log('📋 Event types to fetch:', eventTypesToFetch);
 
     console.log('📊 Final queries for debugging:', {
       bazaarQuery,
@@ -246,6 +257,7 @@ exports.getAllEventsWithFilters = async (req, res) => {
           endDate: event.endDate,
           status: event.status,
           capacity: event.capacity,
+          price: event.price || 0,
           registrationDeadline: event.registrationDeadline,
           professors: event.professors,
           faculty: event.faculty,

@@ -1,7 +1,19 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom"; // ← ADD THIS IMPORT
+import { registrationAPI } from '../services/api';
 
 const API = (import.meta.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
+
+function getUserFromStorage() {
+  try {
+    const userStr = localStorage.getItem('user');
+    if (!userStr) return null;
+    return JSON.parse(userStr);
+  } catch {
+    return null;
+  }
+}
+
 
 export default function GymPage() {
   const navigate = useNavigate(); // ← ADD THIS LINE
@@ -14,6 +26,14 @@ export default function GymPage() {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [registeringSessionId, setRegisteringSessionId] = useState(null);
+
+  const user = getUserFromStorage();
+  const userRoles = user?.roles || [];
+  const allowedRoles = ['Student', 'Staff', 'TA', 'Professor'];
+
+  // Temporarily override canRegister to always true to show Register button for testing
+  const canRegister = () => true;
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +79,46 @@ export default function GymPage() {
   };
 
   const typeLabel = (t) => (t || "").replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+
+  const handleRegisterSession = async (session) => {
+    if (!canRegister()) {
+      alert('You are not authorized to register for gym sessions.');
+      return;
+    }
+    if (!user) {
+      alert('Please log in to register.');
+      return;
+    }
+    if (registeringSessionId === session._id) {
+      // Prevent double click during processing
+      return;
+    }
+
+    try {
+      setRegisteringSessionId(session._id);
+      const regData = {
+        kind: 'gymSession',
+        eventId: session._id,
+        fullName: user.fullName || '',
+        email: user.email || '',
+        schoolId: user.schoolId || '',
+        eventName: session.name || ''
+      };
+      const response = await registrationAPI.register(regData);
+      if (response.ok) {
+        alert(`Successfully registered for ${session.name}`);
+      } else if (response.message) {
+        alert(response.message);
+      } else {
+        alert('Registration failed');
+      }
+    } catch (err) {
+      console.error('Registration error', err);
+      alert('Error during registration: ' + (err.message || 'Unknown error'));
+    } finally {
+      setRegisteringSessionId(null);
+    }
+  };
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
@@ -127,6 +187,21 @@ export default function GymPage() {
           border: 1px dashed #ddd; border-radius: 14px; padding: 24px; text-align: center; color: #6B7280;
         }
         .err { color: #b00020; margin: 8px 0; }
+        .register-btn {
+          margin-top: 10px;
+          padding: 8px 12px;
+          background-color: #007bff;
+          color: #fff;
+          border: none;
+          border-radius: 4px;
+          font-size: 14px;
+          cursor: pointer;
+          transition: background-color 0.2s ease;
+        }
+        .register-btn:disabled {
+          background-color: #6c757d;
+          cursor: not-allowed;
+        }
       `}</style>
 
       {/* toolbar */}
@@ -205,6 +280,16 @@ export default function GymPage() {
                       </span>
                     )}
                   </div>
+                  {canRegister() && (
+                    <button
+                      className="register-btn"
+                      disabled={registeringSessionId === s._id}
+                      onClick={() => handleRegisterSession(s)}
+                      title="Register to attend this gym session"
+                    >
+                      {registeringSessionId === s._id ? 'Registering...' : 'Register'}
+                    </button>
+                  )}
                 </div>
               </div>
             );

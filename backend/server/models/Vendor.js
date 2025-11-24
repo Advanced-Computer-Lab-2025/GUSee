@@ -20,6 +20,8 @@ const vendorSchema = new mongoose.Schema({
   },
   approvedAt: Date,
   sessionId: { type: String, default: null },
+  taxCard: { type: String, default: '' }, // base64 string or file path for tax card image
+  logo: { type: String, default: '' }, // base64 string or file path for company logo
   createdAt: { type: Date, default: Date.now }
 });
 

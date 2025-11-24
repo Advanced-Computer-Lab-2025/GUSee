@@ -94,8 +94,8 @@ router.post("/", async (req, res, next) => {
     ]);
 
     const KIND = String(kind).toLowerCase();
-    if (!["workshop", "trip"].includes(KIND)) {
-      const e = new Error("kind must be 'workshop' or 'trip'");
+    if (!["workshop", "trip", "gymsession"].includes(KIND)) {
+      const e = new Error("kind must be 'workshop', 'trip', or 'gymSession'");
       e.status = 400;
       throw e;
     }

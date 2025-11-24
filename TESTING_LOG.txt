@@ -1,0 +1,9 @@
+Manual Testing Step: Navigate to login (AuthPage). Perform login with different user roles from stored credentials or mock data. Confirm redirect to correct dashboard (StudentDashboard, StaffDashboard, etc.) based on userRole in localStorage. Check routing and UI elements load properly.
+Manual Testing Step: Test Events Explore page - list events, search, and register. Validate registration persists and shows in user data.
+Manual Testing Step: Test Gym page - list gym sessions, register for sessions, confirm session registration is saved and shown in dashboard.
+Manual Testing Step: Test Loyalty Partners page - browse loyalty partners, link/unlink accounts, confirm rewards reflect accurately.
+Manual Testing Step: Test Vendor Polls page - create, vote, and view poll results. Validate poll creation and vote counts are accurate.
+Manual Testing Step: Test Wallet page - view wallet balance and transactions, test adding funds and payment processing, verify updates reflect in backend.
+API Testing Step: Test Auth API endpoints - POST /api/auth/login, POST /api/auth/register, POST /api/auth/logout, GET/POST /api/verify (email verification). Validate success and error responses for each.
+API Testing Step: Test Events API endpoints - GET /api/events, GET /api/secure/events, POST/PUT/DELETE event CRUD operations. Test event registration flow and edge cases.
+API Testing Step: Test Workshop, Vendor, Gym Scheduling, Payment, Notification, Verification, Loyalty, and Poll APIs. Include CRUD, business logic, role-based access, and error handling tests.

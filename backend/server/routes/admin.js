@@ -491,10 +491,10 @@ router.get('/events', requireAdmin, async (req, res) => {
     console.log('🔧 Base filter:', JSON.stringify(baseFilter, null, 2));
 
     // If professor filter is applied, only fetch workshops and conferences
-    const shouldFetchBazaars = !professor && (!type || type === 'bazaar');
-    const shouldFetchTrips = !professor && (!type || type === 'trip');
-    const shouldFetchConferences = !type || type === 'conference';
-    const shouldFetchWorkshops = !type || type === 'workshop';
+    const shouldFetchBazaars = !type || type === 'bazaar';
+const shouldFetchTrips = !type || type === 'trip';
+const shouldFetchConferences = !type || type === 'conference';
+const shouldFetchWorkshops = !type || type === 'workshop';
     
     console.log('📋 Fetch flags:', { shouldFetchBazaars, shouldFetchTrips, shouldFetchConferences, shouldFetchWorkshops });
 

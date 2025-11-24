@@ -14,6 +14,52 @@ exports.getAllVendors = async (req, res) => {
     const vendors = await Vendor.find({})
       .select('_id companyName email status createdAt');
 
+
+// Upload or update vendor tax card
+exports.uploadTaxCard = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+    const { taxCard } = req.body;
+    if (!taxCard || typeof taxCard !== 'string') {
+      return res.status(400).json({ message: 'Tax card image (base64 string) is required' });
+    }
+
+    const vendor = await Vendor.findById(vendorId);
+    if (!vendor) return res.status(404).json({ message: 'Vendor not found' });
+
+    vendor.taxCard = taxCard;
+    await vendor.save();
+
+    res.status(200).json({ message: 'Tax card uploaded successfully' });
+  } catch (error) {
+    console.error('Error uploading tax card:', error);
+    res.status(500).json({ message: 'Server error uploading tax card' });
+  }
+};
+
+// Upload or update vendor logo
+exports.uploadLogo = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+    const { logo } = req.body;
+    if (!logo || typeof logo !== 'string') {
+      return res.status(400).json({ message: 'Logo image (base64 string) is required' });
+    }
+
+    const vendor = await Vendor.findById(vendorId);
+    if (!vendor) return res.status(404).json({ message: 'Vendor not found' });
+
+    vendor.logo = logo;
+    await vendor.save();
+
+    res.status(200).json({ message: 'Logo uploaded successfully' });
+  } catch (error) {
+    console.error('Error uploading logo:', error);
+    res.status(500).json({ message: 'Server error uploading logo' });
+  }
+};
+
+
     res.json({ vendors });
   } catch (err) {
     console.error('getAllVendors error:', err);

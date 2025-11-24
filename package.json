@@ -1,4 +1,15 @@
 {
+  "scripts": {
+    "dev:frontend": "cd frontend && npm install && npm run dev",
+    "dev:backend": "cd backend && npm install && nodemon index.js",
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "start:frontend": "cd frontend && npm run build && npm start",
+    "start:backend": "cd backend && node index.js"
+  },
+  "devDependencies": {
+    "concurrently": "^7.0.0",
+    "nodemon": "^2.0.22"
+  },
   "dependencies": {
     "@stripe/react-stripe-js": "^5.4.0",
     "react-icons": "^5.5.0"

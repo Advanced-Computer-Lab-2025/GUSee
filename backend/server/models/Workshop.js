@@ -61,6 +61,11 @@ const workshopSchema = new mongoose.Schema({
     type: Date, 
     required: true 
   },
+  price: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
   
   createdBy: {
     type: String,

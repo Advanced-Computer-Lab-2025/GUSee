@@ -303,7 +303,27 @@ const EventTypeBadge = ({ type }) => {
 };
 
 const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatings, onRateEvent, onAddComment, onToggleFavorite, isFavorited }) => {
-  const k = (isMine ? ev.kind : (ev.kind || ev.type) || "").toLowerCase();
+  // 🔍 ADDED: DEBUG EVENT DATA
+  console.log('🎯 EventCard received:', {
+    name: ev.name,
+    rawKind: ev.kind,
+    rawType: ev.type,
+    isMine: isMine,
+    allKeys: Object.keys(ev)
+  });
+  
+  // 🔍 MODIFIED: Better kind detection
+  const k = (isMine ? (ev.kind || ev.type) : (ev.kind || ev.type || 'unknown')).toLowerCase();
+  
+  console.log('🔍 Computed event type:', {
+    name: ev.name,
+    finalType: k,
+    source: {
+      kind: ev.kind,
+      type: ev.type
+    }
+  });
+
   const name = isMine ? (ev.eventName || "Untitled") : (ev.name || ev.eventName || "Untitled");
   
   const { start, end } = getEventDates(ev);
@@ -689,103 +709,103 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatin
         )}
 
         {/* Action Buttons */}
-<div style={{ marginTop: 'auto' }}>
-  {isMine ? (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {/* Status and cancellation info */}
-      <div style={{ 
-        display: "flex", 
-        justifyContent: "space-between", 
-        alignItems: "center",
-        fontSize: 12,
-        color: "#6B7280"
-      }}>
-        <span>Status: <strong>{status}</strong></span>
-        {status === 'completed' && ev.cancellationEligible && (
-          <span style={{ color: "#10B981", fontWeight: 600 }}>
-            ✅ Eligible for refund
-          </span>
-        )}
-      </div>
-      
-      <button
-        onClick={() => onUnregisterClick?.(ev)}
-        disabled={!ev.canCancel}
-        style={{
-          width: "100%",
-          padding: "12px 16px",
-          borderRadius: 10,
-          border: "1px solid",
-          background: ev.canCancel ? "#FEF2F2" : "#F3F4F6",
-          color: ev.canCancel ? "#DC2626" : "#9CA3AF",
-          borderColor: ev.canCancel ? "#FECACA" : "#E5E7EB",
-          fontWeight: 600,
-          fontSize: 14,
-          cursor: ev.canCancel ? "pointer" : "not-allowed",
-          transition: "all 0.2s"
-        }}
-        onMouseEnter={(e) => {
-          if (ev.canCancel) {
-            e.target.style.background = "#FEE2E2";
-            e.target.style.borderColor = "#FCA5A5";
-          }
-        }}
-        onMouseLeave={(e) => {
-          if (ev.canCancel) {
-            e.target.style.background = "#FEF2F2";
-            e.target.style.borderColor = "#FECACA";
-          }
-        }}
-      >
-        {ev.canCancel ? "❌ Cancel Registration" : "Cancellation Not Available"}
-      </button>
-      
-      {/* Refund information */}
-      {status === 'cancelled' && ev.refundAmount > 0 && (
-        <div style={{
-          padding: "8px 12px",
-          background: "#DCFCE7",
-          border: "1px solid #BBF7D0",
-          borderRadius: 8,
-          fontSize: 12,
-          color: "#166534",
-          textAlign: "center"
-        }}>
-          💰 Refunded: ${ev.refundAmount} to wallet
+        <div style={{ marginTop: 'auto' }}>
+          {isMine ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {/* Status and cancellation info */}
+              <div style={{ 
+                display: "flex", 
+                justifyContent: "space-between", 
+                alignItems: "center",
+                fontSize: 12,
+                color: "#6B7280"
+              }}>
+                <span>Status: <strong>{status}</strong></span>
+                {status === 'completed' && ev.cancellationEligible && (
+                  <span style={{ color: "#10B981", fontWeight: 600 }}>
+                    ✅ Eligible for refund
+                  </span>
+                )}
+              </div>
+              
+              <button
+                onClick={() => onUnregisterClick?.(ev)}
+                disabled={!ev.canCancel}
+                style={{
+                  width: "100%",
+                  padding: "12px 16px",
+                  borderRadius: 10,
+                  border: "1px solid",
+                  background: ev.canCancel ? "#FEF2F2" : "#F3F4F6",
+                  color: ev.canCancel ? "#DC2626" : "#9CA3AF",
+                  borderColor: ev.canCancel ? "#FECACA" : "#E5E7EB",
+                  fontWeight: 600,
+                  fontSize: 14,
+                  cursor: ev.canCancel ? "pointer" : "not-allowed",
+                  transition: "all 0.2s"
+                }}
+                onMouseEnter={(e) => {
+                  if (ev.canCancel) {
+                    e.target.style.background = "#FEE2E2";
+                    e.target.style.borderColor = "#FCA5A5";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (ev.canCancel) {
+                    e.target.style.background = "#FEF2F2";
+                    e.target.style.borderColor = "#FECACA";
+                  }
+                }}
+              >
+                {ev.canCancel ? "❌ Cancel Registration" : "Cancellation Not Available"}
+              </button>
+              
+              {/* Refund information */}
+              {status === 'cancelled' && ev.refundAmount > 0 && (
+                <div style={{
+                  padding: "8px 12px",
+                  background: "#DCFCE7",
+                  border: "1px solid #BBF7D0",
+                  borderRadius: 8,
+                  fontSize: 12,
+                  color: "#166534",
+                  textAlign: "center"
+                }}>
+                  💰 Refunded: ${ev.refundAmount} to wallet
+                </div>
+              )}
+            </div>
+          ) : (
+            ["workshop", "trip"].includes(k) && (
+              <button
+                onClick={() => onRegisterClick?.(ev)}
+                style={{
+                  width: "100%",
+                  padding: "12px 16px",
+                  borderRadius: 10,
+                  border: "none",
+                  background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                  color: "#fff",
+                  fontWeight: 600,
+                  fontSize: 14,
+                  cursor: "pointer",
+                  transition: "all 0.3s ease",
+                  boxShadow: "0 4px 12px rgba(102, 126, 234, 0.3)"
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.transform = "translateY(-2px)";
+                  e.target.style.boxShadow = "0 8px 20px rgba(102, 126, 234, 0.4)";
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.transform = "translateY(0)";
+                  e.target.style.boxShadow = "0 4px 12px rgba(102, 126, 234, 0.3)";
+                }}
+              >
+                Register Now
+              </button>
+            )
+          )}
         </div>
-      )}
-    </div>
-  ) : (
-    ["workshop", "trip"].includes(k) && (
-      <button
-        onClick={() => onRegisterClick?.(ev)}
-        style={{
-          width: "100%",
-          padding: "12px 16px",
-          borderRadius: 10,
-          border: "none",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          color: "#fff",
-          fontWeight: 600,
-          fontSize: 14,
-          cursor: "pointer",
-          transition: "all 0.3s ease",
-          boxShadow: "0 4px 12px rgba(102, 126, 234, 0.3)"
-        }}
-        onMouseEnter={(e) => {
-          e.target.style.transform = "translateY(-2px)";
-          e.target.style.boxShadow = "0 8px 20px rgba(102, 126, 234, 0.4)";
-        }}
-        onMouseLeave={(e) => {
-          e.target.style.transform = "translateY(0)";
-          e.target.style.boxShadow = "0 4px 12px rgba(102, 126, 234, 0.3)";
-        }}
-      >
-        Register Now
-      </button>
-    )
-  )}
-</div>
       </div>
     </div>
   );
@@ -877,7 +897,6 @@ export default function EventsExplorePage() {
     [data, limit]
   );
 
- // Enhanced load function with filtering
 const load = useCallback(async ({ resetPage = false } = {}) => {
   if (resetPage) setPage(1);
 
@@ -898,7 +917,7 @@ const load = useCallback(async ({ resetPage = false } = {}) => {
       // All events with filters
       params = {
         search: q || undefined,
-        type: type || undefined,
+        type: type && type !== "all" ? type : undefined,
         professor: prof || undefined,
         location: location || undefined,
         dateFrom: dateFrom || undefined,
@@ -910,6 +929,15 @@ const load = useCallback(async ({ resetPage = false } = {}) => {
         limit: limit
       };
       url = makeUrl(FILTER_URL, params);
+      
+      // Enhanced debugging for type filter
+      console.log('🔍 FILTER DEBUG:', {
+        typeFilterValue: type,
+        typeIsEmpty: !type,
+        typeInParams: params.type,
+        allParams: params,
+        finalURL: url
+      });
     }
 
     console.log('🔄 Loading events from:', url);
@@ -919,6 +947,22 @@ const load = useCallback(async ({ resetPage = false } = {}) => {
     if (res.status === 401) throw new Error("Unauthorized");
 
     const payload = await handleResponse(res);
+    
+    // 🔍 ADDED: DEBUG RAW API RESPONSE
+    console.log('🔍 RAW API RESPONSE:', payload);
+    if (payload.events || payload.results) {
+      const events = payload.events || payload.results;
+      console.log('📊 EVENT TYPE BREAKDOWN:');
+      events.forEach((event, index) => {
+        console.log(`Event ${index + 1}:`, {
+          name: event.name,
+          kind: event.kind, 
+          type: event.type,
+          _id: event._id,
+          isMine: mode === 'mine'
+        });
+      });
+    }
     
     // Normalize response
     let normalized;
@@ -982,6 +1026,29 @@ const load = useCallback(async ({ resetPage = false } = {}) => {
       };
     }
 
+    // 🔍 ADDED: DEBUG NORMALIZED DATA
+    console.log('📦 NORMALIZED DATA:', normalized);
+    if (normalized.results && normalized.results.length > 0) {
+      console.log('🎯 FIRST EVENT DETAILS:', normalized.results[0]);
+    }
+
+    // 🔍 ADDED: TEMPORARY FIX - Ensure correct event types
+    if (normalized.results && normalized.results.length > 0) {
+      normalized.results = normalized.results.map(event => {
+        // Force correct type detection
+        const eventType = event.kind || event.type || 'unknown';
+        console.log(`🔄 Fixing event type: ${event.name}`, {
+          before: { kind: event.kind, type: event.type },
+          after: eventType
+        });
+        return {
+          ...event,
+          kind: eventType,
+          type: eventType
+        };
+      });
+    }
+
     setData(normalized);
     
   } catch (e) {
@@ -992,7 +1059,6 @@ const load = useCallback(async ({ resetPage = false } = {}) => {
     if (mySeq === reqSeq.current) setLoading(false);
   }
 }, [page, limit, type, mode, q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder]);
-
   // Initial load and reactive loads
   useEffect(() => { load(); }, [load]);
 
@@ -1026,7 +1092,7 @@ const load = useCallback(async ({ resetPage = false } = {}) => {
   useEffect(() => {
     const id = setTimeout(() => load({ resetPage: true }), 500);
     return () => clearTimeout(id);
-  }, [q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder, mode]);
+  }, [q, prof, location, dateFrom, dateTo, minRating, sortBy, sortOrder, mode, type]);
 
   // Registration handlers - UPDATED
 const openRegisterFor = (ev) => {
@@ -1727,7 +1793,7 @@ async function cancelRegistration(registrationId) {
                       cursor: "pointer"
                     }}
                   >
-                    <option value="">All types</option>
+                    <option value="all">All types</option>
                     <option value="bazaar">Bazaar</option>
                     <option value="trip">Trip</option>
                     <option value="conference">Conference</option>

@@ -5,7 +5,7 @@ const { Schema } = mongoose;
 const RegistrationSchema = new Schema(
   {
     userId:   { type: Schema.Types.ObjectId, ref: "User", required: true },
-    kind:     { type: String, enum: ["workshop", "trip", "bazaar", "conference"], required: true },
+    kind:     { type: String, enum: ["workshop", "trip", "bazaar", "conference", "gymSession"], required: true },
     eventId:  { type: Schema.Types.ObjectId, required: true },
 
     fullName: { type: String, required: true },

@@ -165,8 +165,20 @@ exports.processPayment = async (req, res) => {
       return res.status(400).json({ message: 'Registration already paid' });
     }
 
-    // Get event price
-    const eventPrice = await getEventPrice(registration.kind, registration.eventId);
+    // Get event details and price
+    const Model = EVENT_MODELS[registration.kind];
+    if (!Model) {
+      return res.status(400).json({ message: 'Invalid event type' });
+    }
+    
+    const event = await Model.findById(registration.eventId);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+    
+    const eventPrice = event.price || 0;
+    const eventName = registration.eventName || event.name || 'Event';
+    
     if (eventPrice === 0) {
       // Free event, mark as completed
       registration.paymentStatus = 'completed';
@@ -252,7 +264,7 @@ exports.processPayment = async (req, res) => {
       registrationId,
       eventType: registration.kind,
       eventId: registration.eventId,
-      eventName: registration.eventName,
+      eventName: eventName, // Use the eventName we fetched from the event
       amount: eventPrice,
       paymentMethod: finalPaymentMethod,
       walletAmount,
@@ -278,7 +290,7 @@ exports.processPayment = async (req, res) => {
       `${user.firstName} ${user.lastName}`,
       payment.amount,
       payment.transactionId,
-      registration.eventName,
+      eventName, // Use the eventName we fetched
       new Date()
     );
     // === END EMAIL CODE ===
