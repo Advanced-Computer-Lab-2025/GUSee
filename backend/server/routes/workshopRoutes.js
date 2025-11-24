@@ -1,8 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const workshopController = require('../controllers/workshopController');
-const Notification = require("../models/Notification");
-// === ADD THESE 2 LINES ===
 const Workshop = require("../models/Workshop");
 const Registration = require("../models/Registration");
 // =========================
@@ -46,24 +44,6 @@ router.get('/test', workshopController.testWorkshop);
 // Create a new workshop
 router.post('/', workshopController.createWorkshop);
 
-// GET /api/secure/workshops/notifications
-router.get("/notifications", async (req, res) => {
-  try {
-    const userId = await resolveUserId(req); // get logged-in user's ID
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
-
-    const notifications = await Notification.find({
-      recipientRole: "professor",
-      $or: [{ recipientId: userId }, { recipientId: null }] // either for this professor or all professors
-    }).sort({ createdAt: -1 }).limit(20); // latest 20
-
-    res.json({ notifications });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to fetch notifications" });
-  }
-});
-
 // Get all workshops by professor ID
 router.get('/professor/:profId', workshopController.getWorkshopsByProfessor);
 
@@ -90,16 +70,6 @@ router.patch("/:workshopId", async (req, res) => {
 
     // After await workshop.save();
     if (["accepted", "rejected"].includes(workshop.status)) {
-    const Notification = require("../models/Notification");
-    await Notification.create({
-    type: workshop.status === "accepted" ? "workshop_approved" : "workshop_rejected",
-    title: `Workshop ${workshop.status}`,
-    message: `Your workshop "${workshop.title}" has been ${workshop.status}`,
-    recipientRole: "professor",
-    recipientId: workshop.createdBy, // this professor only
-    relatedEntity: { type: "workshop", id: workshop._id },
-    createdBy: "system"
-  });
     }
 
     res.json({ message: "Workshop updated successfully", workshop });
@@ -246,17 +216,6 @@ router.put('/:id/approve', async (req, res) => {
       return res.status(404).json({ message: 'Workshop not found' });
     }
 
-    // Create notification for professor
-    await Notification.create({
-      type: 'workshop_approved',
-      title: 'Workshop Approved',
-      message: `Your workshop "${workshop.name}" has been approved and published.`,
-      recipientRole: 'professor',
-      recipientId: workshop.createdBy,
-      relatedEntity: { type: 'workshop', id: workshop._id },
-      createdBy: 'system'
-    });
-
     res.json({ message: 'Workshop approved successfully', workshop });
   } catch (error) {
     console.error('Error approving workshop:', error);
@@ -289,17 +248,6 @@ router.put('/:id/reject', async (req, res) => {
       return res.status(404).json({ message: 'Workshop not found' });
     }
 
-    // Create notification for professor
-    await Notification.create({
-      type: 'workshop_rejected',
-      title: 'Workshop Rejected',
-      message: `Your workshop "${workshop.name}" has been rejected. Reason: ${rejectionReason}`,
-      recipientRole: 'professor',
-      recipientId: workshop.createdBy,
-      relatedEntity: { type: 'workshop', id: workshop._id },
-      createdBy: 'system'
-    });
-
     res.json({ message: 'Workshop rejected successfully', workshop });
   } catch (error) {
     console.error('Error rejecting workshop:', error);
@@ -331,17 +279,6 @@ router.put('/:id/request-edits', async (req, res) => {
     if (!workshop) {
       return res.status(404).json({ message: 'Workshop not found' });
     }
-
-    // Create notification for professor
-    await Notification.create({
-      type: 'workshop_needs_revision',
-      title: 'Workshop Revision Requested',
-      message: `Your workshop "${workshop.name}" needs revisions. Notes: ${revisionNotes}`,
-      recipientRole: 'professor',
-      recipientId: workshop.createdBy,
-      relatedEntity: { type: 'workshop', id: workshop._id },
-      createdBy: 'system'
-    });
 
     res.json({ message: 'Edit request sent successfully', workshop });
   } catch (error) {

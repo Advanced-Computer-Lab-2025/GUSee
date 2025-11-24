@@ -1,6 +1,5 @@
 const VendorPoll = require('../models/VendorPoll');
 const Vendor = require('../models/Vendor');
-const Notification = require('../models/Notification');
 
 // Create a new vendor poll (Admin/Event Office only)
 exports.createVendorPoll = async (req, res) => {
@@ -66,8 +65,6 @@ exports.createVendorPoll = async (req, res) => {
 
     await poll.save();
 
-    await createPollNotification(poll);
-
     res.status(201).json({
       message: 'Vendor poll created successfully',
       poll
@@ -77,36 +74,6 @@ exports.createVendorPoll = async (req, res) => {
     res.status(500).json({ message: error.message || 'Failed to create vendor poll' });
   }
 };
-
-
-// Helper function to create notifications for new poll
-async function createPollNotification(poll) {
-  try {
-    const eligibleRoles = ['student', 'staff', 'ta', 'professor'];
-    
-    for (const role of eligibleRoles) {
-      const notification = new Notification({
-        type: 'vendor_poll_created',
-        title: `New Vendor Poll: ${poll.title}`,
-        message: `Vote for your favorite vendors! ${poll.description}`,
-        recipientRole: role,
-        recipientId: null,
-        relatedEntity: {
-          type: 'vendorPoll',
-          id: poll._id
-        },
-        // SAFE even if poll.createdBy is null
-        createdBy: poll.createdBy ? poll.createdBy.toString() : null,
-        isRead: false
-      });
-
-      await notification.save();
-    }
-  } catch (error) {
-    console.error('Create poll notification error:', error);
-  }
-}
-
 
 // Get all active polls
 exports.getActivePolls = async (req, res) => {

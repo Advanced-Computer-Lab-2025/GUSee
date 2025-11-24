@@ -6,7 +6,6 @@ import VendorApplicationsList from './VendorApplicationsList';
 import RoleSelectionModal from './RoleSelectionModal';
 import VendorPollsPage from './VendorPollsPage';
 import LoyaltyPartnersPage from './LoyaltyPartnersPage';
-import NotificationBell from './NotificationBell';
 import RatingsCommentsModal from './RatingsCommentsModal';
 import BazaarManagement from './BazaarManagement';
 import TripManagement from './TripManagement';
@@ -57,7 +56,6 @@ const EventsOfficeDashboard = () => {
         <h1>🎯 Events Office Dashboard</h1>
         <p>Manage all university events and approvals</p>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <NotificationBell />
           <button onClick={handleRefresh} className="refresh-btn">
             🔄 Refresh All Data
           </button>

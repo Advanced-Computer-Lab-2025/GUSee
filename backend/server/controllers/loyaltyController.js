@@ -1,5 +1,4 @@
 const LoyaltyPartner = require('../models/LoyaltyPartner');
-const Notification = require('../models/Notification');
 const User = require('../models/User');
 
 // Create a new loyalty partner (Admin/Event Office only)
@@ -44,9 +43,6 @@ exports.createLoyaltyPartner = async (req, res) => {
 
     await partner.save();
 
-    // Create notification for all eligible users
-    await createPartnerNotification(partner);
-
     res.status(201).json({
       message: 'Loyalty partner created successfully',
       partner
@@ -56,38 +52,6 @@ exports.createLoyaltyPartner = async (req, res) => {
     res.status(500).json({ message: error.message || 'Failed to create loyalty partner' });
   }
 };
-
-// Helper function to create notifications for new partner
-async function createPartnerNotification(partner) {
-  try {
-    const eligibleRoles = ['student', 'staff', 'ta', 'professor'];
-    
-    for (const role of eligibleRoles) {
-      const notification = new Notification({
-        type: 'new_loyalty_partner',
-        title: `New Loyalty Partner: ${partner.name}`,
-        message: `${partner.name} has joined the GUC Loyalty Program! Enjoy ${partner.discount} at ${partner.location}. Check it out now!`,
-        recipientRole: role,
-        recipientId: null, // null means all users with this role
-        relatedEntity: {
-          type: 'loyaltyPartner',
-          id: partner._id
-        },
-        createdBy: partner.addedBy.toString(),
-        isRead: false
-      });
-
-      await notification.save();
-    }
-
-    // Mark notification as sent
-    partner.notificationSent = true;
-    partner.notificationSentAt = new Date();
-    await partner.save();
-  } catch (error) {
-    console.error('Create partner notification error:', error);
-  }
-}
 
 // Get all active loyalty partners
 exports.getAllLoyaltyPartners = async (req, res) => {
@@ -330,9 +294,6 @@ exports.approveVendorLoyaltyApplication = async (req, res) => {
     });
 
     await partner.save();
-
-    // Create notification for all eligible users
-    await createPartnerNotification(partner);
 
     res.json({
       message: 'Vendor loyalty application approved successfully',

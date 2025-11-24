@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
 import RoleSelectionModal from './RoleSelectionModal';
-import NotificationBell from './NotificationBell';
 
 const ConferenceManagement = () => {
   const [conferences, setConferences] = useState([]);
@@ -188,7 +187,6 @@ const handleExportRegistrations = async (eventId, eventName) => {
   return (
     <div className="conference-management">
       <h2>🎪 Conference Management</h2>
-      <NotificationBell />
       <p>Create and manage university conferences</p>
       
       {message && (

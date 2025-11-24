@@ -9,8 +9,6 @@ const BoothApplication = require('../models/BoothApplication');
 const mongoose = require('mongoose');
 const QRCode = require('qrcode');
 const crypto = require('crypto');
-const { notifyNewEventForAllRoles } = require('./eventNotification');
-const Notification = require('../models/Notification');
 const { sendCommentWarningEmail,sendVendorApplicationAcceptedEmail, sendVendorApplicationRejectedEmail } = require('../utils/emailService');
 
 // We'll discover the existing Event Office ID from your data
@@ -1024,12 +1022,6 @@ const createBazaar = async (req, res) => {
 
     await bazaar.save();
 
-    // 🔔 CREATE NOTIFICATION (WORKS NOW)
-    await notifyNewEventForAllRoles({
-      kind: 'bazaar',
-      eventDoc: bazaar
-    });
-
     return res.status(201).json({
       message: 'Bazaar created successfully',
       bazaar
@@ -1144,11 +1136,6 @@ const createTrip = async (req, res) => {
 
     await trip.save();
     console.log('✅ Trip created successfully:', trip.name);
-    try {
-      await notifyNewEventForAllRoles({ kind: 'trip', eventDoc: trip });
-    } catch (e) {
-      console.error('Failed to send trip notification:', e.message);
-    }
 
     res.status(201).json({
       message: 'Trip created successfully',
@@ -1411,8 +1398,6 @@ const createConference = async (req, res) => {
 
     await conference.save();
     console.log('✅ Conference saved successfully:', conference.name);
-    await notifyNewEventForAllRoles({ kind: 'conference', eventDoc: conference });
-
 
     res.status(201).json({
       message: 'Conference created successfully',
@@ -2045,7 +2030,6 @@ const createGymSession = async (req, res) => {
     await gymSession.save();
     
     console.log('✅ Gym session created successfully:', gymSession.name);
-    await notifyNewEventForAllRoles({ kind: 'gymSession', eventDoc: gymSession });
 
     res.status(201).json({
       message: 'Gym session created successfully',
@@ -2159,8 +2143,6 @@ const archiveWorkshop = async (req, res) => {
     await workshop.save();
 
     console.log('✅ Workshop archived successfully:', workshop.name);
-    await notifyNewEventForAllRoles({ kind: 'workshop', eventDoc: workshop });
-
 
     res.json({
       message: 'Workshop archived successfully',

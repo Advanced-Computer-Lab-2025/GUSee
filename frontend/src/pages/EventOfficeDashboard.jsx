@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import LogoutButton from '../components/LogoutButton';
-import NotificationBell from '../components/NotificationBell';
 import { eventAPI } from '../services/api';
 import WorkshopApprovalDashboard from '../components/WorkshopApprovalDashboard';
 import WorkshopManagement from '../components/WorkshopManagement';
@@ -1581,7 +1580,6 @@ const EventOfficeDashboard = () => {
           <p>Welcome, {userData.firstName} {userData.lastName}!</p>
         </div>
         <div className="header-actions">
-          <NotificationBell role="events_office" />
           <button
             onClick={handleExportRegistrations}
             className="action-btn primary"

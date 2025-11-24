@@ -3,7 +3,6 @@ const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
 const GymSession = require('../models/GymSession');
-const { notifyEventReminder } = require('../controllers/eventNotification');
 
 function addMinutes(date, minutes) {
   return new Date(date.getTime() + minutes * 60000);
@@ -36,15 +35,6 @@ async function sendRemindersForWindow(kind, Model, dateField, minutesBefore) {
       case 'gymSession':
         userIds = ev.registeredUsers || [];
         break;
-    }
-
-    for (const uid of userIds) {
-      await notifyEventReminder({
-        kind,
-        eventDoc: ev,
-        userId: uid,
-        minutesBefore
-      }).catch(err => console.error('Reminder error:', err.message));
     }
   }
 }

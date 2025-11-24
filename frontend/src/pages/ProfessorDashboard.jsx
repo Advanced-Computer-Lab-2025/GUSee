@@ -14,12 +14,7 @@ const ProfessorDashboard = () => {
   const userData = JSON.parse(localStorage.getItem("userData") || "{}");
   const [view, setView] = useState("list");
   const [selectedWorkshop, setSelectedWorkshop] = useState(null);
-  const [showNotifications, setShowNotifications] = useState(false);
-
-  // --- NEW STATE for workshop details and notifications ---
   const [workshopDetails, setWorkshopDetails] = useState(null);
-  const [notifications, setNotifications] = useState([]);
-
   const handleEditClick = (workshop) => {
     setSelectedWorkshop(workshop);
     setView("edit");
@@ -35,30 +30,6 @@ const ProfessorDashboard = () => {
     setView("list");
   };
 
-  // --- NEW: fetch notifications ---
-const fetchNotifications = async () => {
-  try {
-    const sessionId = localStorage.getItem('sessionId');
-    const res = await fetch("http://localhost:4000/api/workshops/notifications", {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-    });
-    
-    if (res.ok) {
-      const data = await res.json();
-      setNotifications(data.notifications || []);
-    } else {
-      console.error("Failed to fetch notifications:", res.status);
-    }
-  } catch (err) {
-    console.error("Failed to fetch notifications:", err);
-  }
-};
-
-  // --- NEW: fetch workshop participants, remaining spots, status, and requested edits ---
   // --- NEW: fetch workshop participants, remaining spots, status, and requested edits ---
 const fetchWorkshopDetails = async (workshopId) => {
   try {
@@ -176,11 +147,6 @@ const fetchWorkshopDetails = async (workshopId) => {
   }
 };
 
-  // --- fetch notifications on mount ---
-  useEffect(() => {
-    fetchNotifications();
-  }, []);
-
   return (
     <div className="professor-dashboard">
       {/* Header */}
@@ -190,77 +156,6 @@ const fetchWorkshopDetails = async (workshopId) => {
           <p>Welcome, {userData.firstName} {userData.lastName}!</p>
         </div>
         <LogoutButton />
-        {/* --- NEW: Notification Bell Dropdown --- */}
-        <div style={{ position: "relative", marginTop: 8 }}>
-          <button
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              fontSize: 24,
-              position: "relative"
-            }}
-            onClick={() => setShowNotifications(!showNotifications)}
-            title="Notifications"
-          >
-            <FaBell />
-            {notifications.length > 0 && (
-              <span
-                style={{
-                  position: "absolute",
-                  top: -4,
-                  right: -4,
-                  background: "red",
-                  color: "white",
-                  borderRadius: "50%",
-                  padding: "2px 6px",
-                  fontSize: 12
-                }}
-              >
-                {notifications.length}
-              </span>
-            )}
-          </button>
-
-          {showNotifications && (
-            <div
-              style={{
-                position: "absolute",
-                top: 30,
-                right: 0,
-                background: "white",
-                border: "1px solid #ccc",
-                borderRadius: 4,
-                boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
-                width: 300,
-                maxHeight: 200,
-                overflowY: "auto",
-                zIndex: 10,
-                padding: 8
-              }}
-            >
-              {notifications.length === 0 ? (
-                <p style={{ textAlign: "center", margin: 0 }}>No notifications</p>
-              ) : (
-                <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                  {notifications.map((n, i) => (
-                    <li
-                      key={i}
-                      style={{
-                        borderBottom: "1px solid #eee",
-                        padding: "4px 0",
-                        fontSize: 14
-                      }}
-                    >
-                      {n.message}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-
       </header>
 
       {/* Navigation Tabs + Quick Links */}
