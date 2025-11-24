@@ -1022,6 +1022,22 @@ const createBazaar = async (req, res) => {
 
     await bazaar.save();
 
+    // Requirement 57: Notify all users about new event
+    try {
+      const notificationController = require('./notificationController');
+      await notificationController.createNotificationsForAllUsers(
+        'new_event',
+        'New Event: Bazaar',
+        `A new bazaar "${bazaar.name}" has been created. Check it out!`,
+        'bazaar',
+        bazaar._id.toString(),
+        { eventName: bazaar.name, eventType: 'bazaar' }
+      );
+    } catch (notifError) {
+      console.error('Error sending new event notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
     return res.status(201).json({
       message: 'Bazaar created successfully',
       bazaar
@@ -1136,6 +1152,22 @@ const createTrip = async (req, res) => {
 
     await trip.save();
     console.log('✅ Trip created successfully:', trip.name);
+
+    // Requirement 57: Notify all users about new event
+    try {
+      const notificationController = require('./notificationController');
+      await notificationController.createNotificationsForAllUsers(
+        'new_event',
+        'New Event: Trip',
+        `A new trip "${trip.name}" has been created. Check it out!`,
+        'trip',
+        trip._id.toString(),
+        { eventName: trip.name, eventType: 'trip' }
+      );
+    } catch (notifError) {
+      console.error('Error sending new event notification:', notifError);
+      // Don't fail the request if notification fails
+    }
 
     res.status(201).json({
       message: 'Trip created successfully',
@@ -1273,6 +1305,29 @@ const approveWorkshop = async (req, res) => {
     await workshop.save();
     console.log('✅ Workshop accepted, published, and LOCKED:', workshop.name);
 
+    // Requirement 44: Notify professor when workshop is approved
+    try {
+      const notificationController = require('./notificationController');
+      const mongoose = require('mongoose');
+      // Convert string ID to ObjectId if needed
+      const professorId = mongoose.Types.ObjectId.isValid(workshop.createdBy) 
+        ? workshop.createdBy 
+        : new mongoose.Types.ObjectId(workshop.createdBy);
+      
+      await notificationController.createNotification(
+        professorId,
+        'workshop_approved',
+        'Workshop Approved',
+        `Your workshop "${workshop.name}" has been approved and published.`,
+        'workshop',
+        workshop._id.toString(),
+        { workshopName: workshop.name }
+      );
+    } catch (notifError) {
+      console.error('Error sending workshop approval notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
     res.json({
       message: 'Workshop accepted and published successfully. Professor can no longer edit.',
       workshop: workshop
@@ -1307,6 +1362,29 @@ const rejectWorkshop = async (req, res) => {
     
     await workshop.save();
     console.log('✅ Workshop rejected:', workshop.name);
+
+    // Requirement 44: Notify professor when workshop is rejected
+    try {
+      const notificationController = require('./notificationController');
+      const mongoose = require('mongoose');
+      // Convert string ID to ObjectId if needed
+      const professorId = mongoose.Types.ObjectId.isValid(workshop.createdBy) 
+        ? workshop.createdBy 
+        : new mongoose.Types.ObjectId(workshop.createdBy);
+      
+      await notificationController.createNotification(
+        professorId,
+        'workshop_rejected',
+        'Workshop Rejected',
+        `Your workshop "${workshop.name}" has been rejected. Reason: ${rejectionReason.trim()}`,
+        'workshop',
+        workshop._id.toString(),
+        { workshopName: workshop.name, rejectionReason: rejectionReason.trim() }
+      );
+    } catch (notifError) {
+      console.error('Error sending workshop rejection notification:', notifError);
+      // Don't fail the request if notification fails
+    }
 
     res.json({
       message: 'Workshop rejected successfully',
@@ -1398,6 +1476,22 @@ const createConference = async (req, res) => {
 
     await conference.save();
     console.log('✅ Conference saved successfully:', conference.name);
+
+    // Requirement 57: Notify all users about new event
+    try {
+      const notificationController = require('./notificationController');
+      await notificationController.createNotificationsForAllUsers(
+        'new_event',
+        'New Event: Conference',
+        `A new conference "${conference.name}" has been created. Check it out!`,
+        'conference',
+        conference._id.toString(),
+        { eventName: conference.name, eventType: 'conference' }
+      );
+    } catch (notifError) {
+      console.error('Error sending new event notification:', notifError);
+      // Don't fail the request if notification fails
+    }
 
     res.status(201).json({
       message: 'Conference created successfully',
@@ -2028,8 +2122,41 @@ const createGymSession = async (req, res) => {
     });
 
     await gymSession.save();
+    console.log('✅ Gym session created successfully:', gymSession.name);
+
+    // Requirement 57: Notify all users about new event
+    try {
+      const notificationController = require('./notificationController');
+      await notificationController.createNotificationsForAllUsers(
+        'new_event',
+        'New Event: Gym Session',
+        `A new gym session "${gymSession.name}" has been created. Check it out!`,
+        'gymSession',
+        gymSession._id.toString(),
+        { eventName: gymSession.name, eventType: 'gymSession' }
+      );
+    } catch (notifError) {
+      console.error('Error sending new event notification:', notifError);
+      // Don't fail the request if notification fails
+    }
     
     console.log('✅ Gym session created successfully:', gymSession.name);
+
+    // Requirement 57: Notify all users about new event
+    try {
+      const notificationController = require('./notificationController');
+      await notificationController.createNotificationsForAllUsers(
+        'new_event',
+        'New Event: Gym Session',
+        `A new gym session "${gymSession.name}" has been created. Check it out!`,
+        'gymSession',
+        gymSession._id.toString(),
+        { eventName: gymSession.name, eventType: 'gymSession' }
+      );
+    } catch (notifError) {
+      console.error('Error sending new event notification:', notifError);
+      // Don't fail the request if notification fails
+    }
 
     res.status(201).json({
       message: 'Gym session created successfully',

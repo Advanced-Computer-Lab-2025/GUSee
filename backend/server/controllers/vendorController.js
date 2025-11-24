@@ -149,6 +149,35 @@ exports.applyToBazaar = async (req, res) => {
     });
     await app.save();
 
+    // Requirement 74: Notify Events Office/Admin about pending vendor request
+    try {
+      const notificationController = require('./notificationController');
+      const User = require('../models/User');
+      const Vendor = require('../models/Vendor');
+      
+      const vendor = await Vendor.findById(req.user._id);
+      const eventOfficeAndAdmin = await User.find({
+        role: { $in: ['event_office', 'admin'] },
+        status: 'active'
+      }).select('_id');
+      
+      if (eventOfficeAndAdmin.length > 0) {
+        const userIds = eventOfficeAndAdmin.map(user => user._id);
+        await notificationController.createNotificationsForUsers(
+          userIds,
+          'vendor_application_pending',
+          'New Vendor Application',
+          `Vendor "${vendor?.companyName || 'Unknown'}" has submitted a bazaar application for "${bazaar.name}"`,
+          'vendorApplication',
+          app._id.toString(),
+          { vendorName: vendor?.companyName, bazaarName: bazaar.name, applicationType: 'bazaar' }
+        );
+      }
+    } catch (notifError) {
+      console.error('Error sending vendor application notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
     return res.status(201).json({ message: 'Application submitted', applicationId: app._id });
   } catch (err) {
     console.error('Vendor applyToBazaar error:', err);
@@ -205,6 +234,36 @@ exports.applyForBooth = async (req, res) => {
       attendees: cleanedAttendees
     });
     await app.save();
+
+    // Requirement 74: Notify Events Office/Admin about pending vendor request
+    try {
+      const notificationController = require('./notificationController');
+      const User = require('../models/User');
+      const Vendor = require('../models/Vendor');
+      
+      const vendor = await Vendor.findById(req.user._id);
+      const eventOfficeAndAdmin = await User.find({
+        role: { $in: ['event_office', 'admin'] },
+        status: 'active'
+      }).select('_id');
+      
+      if (eventOfficeAndAdmin.length > 0) {
+        const userIds = eventOfficeAndAdmin.map(user => user._id);
+        await notificationController.createNotificationsForUsers(
+          userIds,
+          'vendor_application_pending',
+          'New Vendor Booth Application',
+          `Vendor "${vendor?.companyName || 'Unknown'}" has submitted a booth application`,
+          'vendorApplication',
+          app._id.toString(),
+          { vendorName: vendor?.companyName, applicationType: 'booth' }
+        );
+      }
+    } catch (notifError) {
+      console.error('Error sending vendor application notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
     return res.status(201).json({ message: 'Booth application submitted', applicationId: app._id });
   } catch (err) {
     console.error('Vendor applyForBooth error:', err);

@@ -1697,3 +1697,92 @@ export const adminAPI = {
   },
 
 };
+
+// Notification API
+export const notificationAPI = {
+  // Get user notifications
+  getNotifications: async (options = {}) => {
+    const sessionId = getSessionId();
+    const { limit = 50, skip = 0, unreadOnly = false } = options;
+    
+    const params = new URLSearchParams();
+    if (limit) params.append('limit', limit);
+    if (skip) params.append('skip', skip);
+    if (unreadOnly) params.append('unreadOnly', 'true');
+    
+    const response = await fetch(`${API_BASE}/notifications?${params.toString()}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || ''
+      },
+      credentials: 'include'
+    });
+    
+    return handleResponse(response);
+  },
+
+  // Get unread notification count
+  getUnreadCount: async () => {
+    const sessionId = getSessionId();
+    
+    const response = await fetch(`${API_BASE}/notifications/unread-count`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || ''
+      },
+      credentials: 'include'
+    });
+    
+    return handleResponse(response);
+  },
+
+  // Mark notification as read
+  markAsRead: async (notificationId) => {
+    const sessionId = getSessionId();
+    
+    const response = await fetch(`${API_BASE}/notifications/${notificationId}/read`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || ''
+      },
+      credentials: 'include'
+    });
+    
+    return handleResponse(response);
+  },
+
+  // Mark all notifications as read
+  markAllAsRead: async () => {
+    const sessionId = getSessionId();
+    
+    const response = await fetch(`${API_BASE}/notifications/read-all`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || ''
+      },
+      credentials: 'include'
+    });
+    
+    return handleResponse(response);
+  },
+
+  // Delete notification
+  deleteNotification: async (notificationId) => {
+    const sessionId = getSessionId();
+    
+    const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || ''
+      },
+      credentials: 'include'
+    });
+    
+    return handleResponse(response);
+  }
+};

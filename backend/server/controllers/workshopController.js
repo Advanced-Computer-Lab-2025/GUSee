@@ -1,10 +1,38 @@
 const Workshop = require('../models/Workshop');
+const notificationController = require('./notificationController');
+const User = require('../models/User');
 
 // Create a new workshop
 exports.createWorkshop = async (req, res) => {
   try {
     const newWorkshop = new Workshop(req.body);
     await newWorkshop.save();
+
+    // Requirement 39: Notify Events Office when professor submits workshop request
+    if (newWorkshop.status === 'pending') {
+      try {
+        const eventOfficeUsers = await User.find({ 
+          role: 'event_office',
+          status: 'active'
+        }).select('_id');
+        
+        if (eventOfficeUsers.length > 0) {
+          const eventOfficeIds = eventOfficeUsers.map(user => user._id);
+          await notificationController.createNotificationsForUsers(
+            eventOfficeIds,
+            'workshop_submitted',
+            'New Workshop Request',
+            `Professor has submitted a new workshop request: "${newWorkshop.name}"`,
+            'workshop',
+            newWorkshop._id.toString(),
+            { workshopName: newWorkshop.name, professorId: newWorkshop.createdBy }
+          );
+        }
+      } catch (notifError) {
+        console.error('Error sending workshop submission notification:', notifError);
+        // Don't fail the request if notification fails
+      }
+    }
 
     res.status(201).json(newWorkshop);
   } catch (error) {

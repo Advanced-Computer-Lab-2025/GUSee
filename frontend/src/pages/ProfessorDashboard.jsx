@@ -7,6 +7,7 @@ import EditWorkshopForm from "../components/EditWorkshopForm";
 import { eventAPI } from "../services/api"; // <-- use the proper API functions
 import { FaBell } from "react-icons/fa";
 import MyRegistrations from "../components/MyRegistrations";
+import NotificationBell from "../components/NotificationBell";
 
 
 const ProfessorDashboard = () => {
@@ -149,14 +150,17 @@ const fetchWorkshopDetails = async (workshopId) => {
 
   return (
     <div className="professor-dashboard">
-      {/* Header */}
-      <header className="dashboard-header">
-        <div className="header-info">
-          <h1>🎓 Professor Dashboard</h1>
-          <p>Welcome, {userData.firstName} {userData.lastName}!</p>
-        </div>
+    {/* Header */}
+    <header className="dashboard-header">
+      <div className="header-info">
+        <h1>🎓 Professor Dashboard</h1>
+        <p>Welcome, {userData.firstName} {userData.lastName}!</p>
+      </div>
+      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <NotificationBell />
         <LogoutButton />
-      </header>
+      </div>
+    </header>
 
       {/* Navigation Tabs + Quick Links */}
       <nav className="dashboard-tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import LogoutButton from "../components/LogoutButton";
 import EventsExplorePage from "./EventsExplorePage";
 import MyRegistrations from "../components/MyRegistrations";
+import NotificationBell from "../components/NotificationBell";
 
 const TADashboard = () => {
   const userData = JSON.parse(localStorage.getItem("userData") || "{}");
@@ -38,6 +39,7 @@ const TADashboard = () => {
         </div>
 
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <NotificationBell />
           <button
             onClick={() => setActiveTab("events")}
             style={{

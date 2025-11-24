@@ -43,6 +43,22 @@ exports.createLoyaltyPartner = async (req, res) => {
 
     await partner.save();
 
+    // Requirement 73: Notify all users about new loyalty program partner
+    try {
+      const notificationController = require('./notificationController');
+      await notificationController.createNotificationsForAllUsers(
+        'new_loyalty_partner',
+        'New Loyalty Program Partner',
+        `A new loyalty program partner "${partner.name}" has been added. Check out their ${partner.discount} discount!`,
+        'loyaltyPartner',
+        partner._id.toString(),
+        { partnerName: partner.name, discount: partner.discount }
+      );
+    } catch (notifError) {
+      console.error('Error sending new loyalty partner notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
     res.status(201).json({
       message: 'Loyalty partner created successfully',
       partner
@@ -294,6 +310,22 @@ exports.approveVendorLoyaltyApplication = async (req, res) => {
     });
 
     await partner.save();
+
+    // Requirement 73: Notify all users about new loyalty program partner
+    try {
+      const notificationController = require('./notificationController');
+      await notificationController.createNotificationsForAllUsers(
+        'new_loyalty_partner',
+        'New Loyalty Program Partner',
+        `A new loyalty program partner "${partner.name}" has been added. Check out their ${partner.discount} discount!`,
+        'loyaltyPartner',
+        partner._id.toString(),
+        { partnerName: partner.name, discount: partner.discount }
+      );
+    } catch (notifError) {
+      console.error('Error sending new loyalty partner notification:', notifError);
+      // Don't fail the request if notification fails
+    }
 
     res.json({
       message: 'Vendor loyalty application approved successfully',

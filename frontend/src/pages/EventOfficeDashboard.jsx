@@ -16,6 +16,7 @@ import AttendanceReport from '../components/AttendanceReport';
 import VendorPollsPage from './VendorPollsPage';
 import VendorPollsAdminPanel from '../components/VendorPollsAdminPanel';
 import LoyaltyPartnersPage from './LoyaltyPartnersPage';
+import NotificationBell from '../components/NotificationBell';
 
 // Enhanced Ratings Modal for Events Office (Same as Admin's)
 const EnhancedRatingsModal = ({ eventType, eventId, isOpen, onClose }) => {
@@ -1579,14 +1580,8 @@ const EventOfficeDashboard = () => {
           <h1>Event Office Dashboard</h1>
           <p>Welcome, {userData.firstName} {userData.lastName}!</p>
         </div>
-        <div className="header-actions">
-          <button
-            onClick={handleExportRegistrations}
-            className="action-btn primary"
-            disabled={loading}
-          >
-            📊 Export Registrations
-          </button>
+        <div className="header-actions" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <NotificationBell />
           <LogoutButton />
         </div>
       </header>

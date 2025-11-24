@@ -179,6 +179,33 @@ const registrationRequest = new RegistrationRequest({
 
 await registrationRequest.save();
 
+// Requirement 74: Notify Events Office/Admin about pending vendor registration request
+if (role === 'vendor') {
+  try {
+    const notificationController = require('./notificationController');
+    const eventOfficeAndAdmin = await User.find({
+      role: { $in: ['event_office', 'admin'] },
+      status: 'active'
+    }).select('_id');
+    
+    if (eventOfficeAndAdmin.length > 0) {
+      const userIds = eventOfficeAndAdmin.map(user => user._id);
+      await notificationController.createNotificationsForUsers(
+        userIds,
+        'vendor_request_pending',
+        'New Vendor Registration Request',
+        `A new vendor registration request has been submitted by "${req.body.companyName || req.body.email}"`,
+        'vendorRequest',
+        registrationRequest._id.toString(),
+        { companyName: req.body.companyName, email: req.body.email }
+      );
+    }
+  } catch (notifError) {
+    console.error('Error sending vendor registration notification:', notifError);
+    // Don't fail the request if notification fails
+  }
+}
+
 return res.status(201).json({ 
   message: 'Registration request submitted. Please wait for admin approval.',
   requestId: registrationRequest._id

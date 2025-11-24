@@ -5,6 +5,7 @@ import CourtReservation from "../components/CourtReservation";
 import GymPage from "./GymPage";
 import MyRegistrations from "../components/MyRegistrations";
 import LoyaltyPartnersPage from "./LoyaltyPartnersPage";
+import NotificationBell from "../components/NotificationBell";
 
 export default function StudentDashboard() {
   const userData = JSON.parse(localStorage.getItem("userData") || "{}");
@@ -39,6 +40,7 @@ export default function StudentDashboard() {
         </div>
 
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <NotificationBell />
           <button
             onClick={() => setActiveTab("events")}
             style={{
