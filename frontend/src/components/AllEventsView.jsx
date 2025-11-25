@@ -93,7 +93,7 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
     setFilters(prev => ({ ...prev, page: newPage }));
   };
 
-  const handleDeleteEvent = async (eventId, eventType, eventName) => {
+const handleDeleteEvent = async (eventId, eventType, eventName) => {
   if (!window.confirm(`Are you sure you want to delete the ${eventType} "${eventName}"? This action cannot be undone.`)) {
     return;
   }
@@ -102,10 +102,15 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
     setLoading(true);
     setError('');
 
-    // Map event types to endpoints
+    console.log('🚀 DELETE - Starting deletion:', {
+      eventId,
+      eventType, 
+      eventName
+    });
+
     const endpointMap = {
       bazaar: 'bazaars',
-      trip: 'trips',
+      trip: 'trips', 
       conference: 'conferences',
       workshop: 'workshops'
     };
@@ -115,53 +120,67 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
       throw new Error('Invalid event type');
     }
 
-    console.log(`Deleting ${eventType} with ID:`, eventId);
-
     const res = await fetch(`${API_ROOT}/api/admin/events/${endpoint}/${eventId}`, {
       method: 'DELETE',
       headers,
       credentials: 'include'
     });
 
-    console.log('Delete response status:', res.status);
+    console.log('📡 DELETE RESPONSE STATUS:', res.status);
 
     if (!res.ok) {
       const errorText = await res.text();
-      console.log('Delete error response:', errorText);
+      console.log('❌ DELETE ERROR:', errorText);
       let errorData;
       try {
         errorData = JSON.parse(errorText);
       } catch {
-        errorData = { message: errorText };
+        errorData = { message: errorText || `HTTP ${res.status}` };
       }
       throw new Error(errorData.message || `Failed to delete ${eventType}`);
     }
 
     const result = await res.json();
-    console.log('Delete success response:', result);
+    console.log('✅ DELETE SUCCESS:', result);
     
-    // Show success message
-    setError(`${eventType.charAt(0).toUpperCase() + eventType.slice(1)} deleted successfully!`);
-    setTimeout(() => setError(''), 5000);
-
-    // Remove the event from local state immediately
+    // ✅ FIX: Filter by both _id and id to be safe
     setEvents(prevEvents => {
-      const updatedEvents = prevEvents.filter(event => event._id !== eventId);
-      console.log(`Removed event from local state. Before: ${prevEvents.length}, After: ${updatedEvents.length}`);
-      return updatedEvents;
+      console.log('🔍 Before filter - Total events:', prevEvents.length);
+      console.log('🔍 Looking for eventId:', eventId);
+      console.log('🔍 Sample event IDs:', prevEvents.slice(0, 3).map(e => ({ 
+        _id: e._id, 
+        id: e.id,
+        name: e.name 
+      })));
+      
+      const filtered = prevEvents.filter(event => {
+        const eventIdMatch = event._id !== eventId && event.id !== eventId;
+        if (!eventIdMatch) {
+          console.log('🎯 Found matching event to remove:', event.name);
+        }
+        return eventIdMatch;
+      });
+      
+      console.log('✅ After filter - Total events:', filtered.length);
+      return filtered;
     });
 
-    // Also reload from server to ensure consistency
+    setPagination(prev => ({
+      ...prev,
+      total: Math.max(0, prev.total - 1)
+    }));
+
+    setError(`${eventType.charAt(0).toUpperCase() + eventType.slice(1)} "${eventName}" deleted successfully!`);
+    setTimeout(() => setError(''), 5000);
+
+    // Reload from server after delay
     setTimeout(() => {
-      console.log('Refreshing events from server...');
       loadEvents();
-    }, 100);
+    }, 1500);
 
   } catch (err) {
-    console.error(`Error deleting ${eventType}:`, err);
+    console.error('💥 DELETE ERROR:', err);
     setError(err?.message || `Failed to delete ${eventType}`);
-    
-    // Reload on error to ensure we have correct state
     loadEvents();
   } finally {
     setLoading(false);
@@ -646,7 +665,7 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
           }}>
             {events.map(event => (
               <div 
-                key={`${event.kind}-${event._id}`}
+                key={event._id || event.id}  // ✅ Use either _id or id
                 style={{
                   border: '1px solid #e0e0e0',
                   borderRadius: 8,
@@ -793,24 +812,24 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
                     {event.updatedAt && ` • Updated: ${formatDate(event.updatedAt)}`}
                   </div>
                   
-                  {/* Delete Button - Bottom Right Corner */}
-                  <button
-                    onClick={() => handleDeleteEvent(event._id, event.kind, event.name)}
-                    disabled={loading}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 6,
-                      border: '1px solid #d32f2f',
-                      background: '#fff',
-                      color: '#d32f2f',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: loading ? 'not-allowed' : 'pointer',
-                      opacity: loading ? 0.6 : 1
-                    }}
-                  >
-                    {loading ? 'Deleting...' : 'Delete'}
-                  </button>
+                 {/* Delete Button - Bottom Right Corner */}
+                <button
+                  onClick={() => handleDeleteEvent(event._id, event.kind, event.name)}
+                  disabled={loading}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    border: '1px solid #d32f2f',
+                    background: '#fff',
+                    color: '#d32f2f',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    opacity: loading ? 0.6 : 1
+                  }}
+                >
+                  {loading ? 'Deleting...' : 'Delete'}
+                </button>
                 </div>
               </div>
             ))}
