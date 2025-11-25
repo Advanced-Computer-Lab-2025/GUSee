@@ -5,7 +5,7 @@ import { Icons } from '../utils/icons';
 import './AuthPage.css';
 
 // Import assets
-import Logo from '../assets/images/gusee_final_logo_transparent.png';
+import Logo from '../assets/images/image_one_-removebg-preview.png';
 
 const ROLES = [
   { id: 'student', label: 'Student', icon: Icons.student, description: 'Access events, gym & more' },

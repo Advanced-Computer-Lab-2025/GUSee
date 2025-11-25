@@ -4,7 +4,7 @@ import { authAPI } from '../services/api';
 import { Button, Card } from '../components/ui';
 import './AuthPage.css';
 
-import Logo from '../assets/images/gusee_final_logo_transparent.png';
+import Logo from '../assets/images/image_one_-removebg-preview.png';
 
 const VerifyEmailPage = () => {
   const [searchParams] = useSearchParams();

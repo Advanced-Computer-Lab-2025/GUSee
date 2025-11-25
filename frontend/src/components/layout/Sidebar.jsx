@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import './Sidebar.css';
 
 // Import logo
-import Logo from '../../assets/images/gusee_final_logo_transparent.png';
+import Logo from '../../assets/images/image_one_-removebg-preview.png';
 
 const Sidebar = ({ menuItems = [], onLogout }) => {
   const [isExpanded, setIsExpanded] = useState(false);

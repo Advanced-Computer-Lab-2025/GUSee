@@ -37,6 +37,11 @@
   height: 40px;
   object-fit: contain;
   flex-shrink: 0;
+  /* Remove white background - screen mode works best on dark backgrounds */
+  mix-blend-mode: screen;
+  /* Alternative if screen doesn't work well: */
+  /* mix-blend-mode: multiply; */
+  /* filter: brightness(1.2) contrast(1.2); */
 }
 
 .sidebar-logo-text {
