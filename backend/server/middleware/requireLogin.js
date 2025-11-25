@@ -5,6 +5,13 @@ const { getSession, HARDCODED_ADMINS } = require('./sessionStore');
 
 module.exports = async function requireLogin(req, res, next) {
   try {
+    console.log('🔐 [requireLogin] Path:', req.path, 'Method:', req.method);
+    console.log('🔐 [requireLogin] Headers:', JSON.stringify({
+      authorization: req.headers.authorization,
+      'session-id': req.headers['session-id'],
+      'x-session-id': req.headers['x-session-id']
+    }));
+    
     const auth = req.headers.authorization || '';
     let sid = null;
 
@@ -14,7 +21,10 @@ module.exports = async function requireLogin(req, res, next) {
     else if (req.headers['x-session-id']) sid = String(req.headers['x-session-id']).trim();
     else if (req.headers['session-id']) sid = String(req.headers['session-id']).trim();
 
+    console.log('🔐 [requireLogin] Extracted session ID:', sid);
+
     if (!sid) {
+      console.log('❌ [requireLogin] No session ID found');
       return res.status(401).json({ message: 'Missing Authorization token or session id' });
     }
 
@@ -57,19 +67,26 @@ module.exports = async function requireLogin(req, res, next) {
     }
 
     // 2) DB User session?
+    console.log('🔐 [requireLogin] Looking up user by sessionId...');
     const user = await User.findOne({ sessionId: sid }).select('_id firstName lastName email role');
+    console.log('🔐 [requireLogin] User lookup result:', user ? `Found: ${user.email}` : 'Not found');
     if (user) {
       req.user = { _id: user._id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role };
+      console.log('✅ [requireLogin] User authenticated:', user.email);
       return next();
     }
 
     // 3) DB Vendor session?
+    console.log('🔐 [requireLogin] Looking up vendor by sessionId...');
     const vendor = await Vendor.findOne({ sessionId: sid }).select('_id name email role');
+    console.log('🔐 [requireLogin] Vendor lookup result:', vendor ? `Found: ${vendor.email}` : 'Not found');
     if (vendor) {
       req.user = { _id: vendor._id, firstName: vendor.name || 'Vendor', lastName: '', email: vendor.email, role: vendor.role || 'vendor' };
+      console.log('✅ [requireLogin] Vendor authenticated:', vendor.email);
       return next();
     }
 
+    console.log('❌ [requireLogin] No user/vendor found for session:', sid);
     return res.status(401).json({ message: 'Invalid or expired session' });
   } catch (err) {
     console.error('requireLogin error:', err);

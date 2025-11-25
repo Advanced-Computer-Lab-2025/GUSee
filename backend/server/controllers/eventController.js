@@ -20,9 +20,11 @@ let EVENT_OFFICE_OBJECT_ID = null;
 exports.getAllEventsWithFilters = async (req, res) => {
   try {
     const {
-      search,
+      search, // General search (name only for backward compatibility)
+      name, // Search by name only
+      description, // Search by description only
+      location, // Search by location only
       type,
-      location,
       professor,
       dateFrom,
       dateTo,
@@ -42,22 +44,32 @@ exports.getAllEventsWithFilters = async (req, res) => {
     const conferenceQuery = { deleted: { $ne: true } };
     const gymSessionQuery = { deleted: { $ne: true } };
 
-    // Apply search filter (only search by name, remove description)
-    if (search && search.trim() !== '') {
-      const searchRegex = new RegExp(search.trim(), 'i');
-      
-      const searchQuery = { 
-        name: searchRegex
-      };
+    // Apply name search filter (name field only)
+    const nameSearch = name || search; // Support both 'name' and 'search' for backward compatibility
+    if (nameSearch && nameSearch.trim() !== '') {
+      const nameRegex = new RegExp(nameSearch.trim(), 'i');
+      const nameQuery = { name: nameRegex };
 
-      Object.assign(bazaarQuery, searchQuery);
-      Object.assign(tripQuery, searchQuery);
-      Object.assign(workshopQuery, searchQuery);
-      Object.assign(conferenceQuery, searchQuery);
-      Object.assign(gymSessionQuery, searchQuery);
+      Object.assign(bazaarQuery, nameQuery);
+      Object.assign(tripQuery, nameQuery);
+      Object.assign(workshopQuery, nameQuery);
+      Object.assign(conferenceQuery, nameQuery);
+      Object.assign(gymSessionQuery, nameQuery);
     }
 
-    // Apply location filter - FIXED VERSION
+    // Apply description search filter (description field only)
+    if (description && description.trim() !== '') {
+      const descRegex = new RegExp(description.trim(), 'i');
+      const descQuery = { description: descRegex };
+
+      Object.assign(bazaarQuery, descQuery);
+      Object.assign(tripQuery, descQuery);
+      Object.assign(workshopQuery, descQuery);
+      Object.assign(conferenceQuery, descQuery);
+      Object.assign(gymSessionQuery, descQuery);
+    }
+
+    // Apply location filter (location field only)
     if (location && location.trim() !== '') {
       const locationRegex = new RegExp(location.trim(), 'i');
       

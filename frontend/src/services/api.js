@@ -3,25 +3,85 @@ const API_BASE = 'http://localhost:4000/api';
 
 // Enhanced helper function to handle responses
 const handleResponse = async (response) => {
-  console.log('🔧 Response status:', response.status);
+  console.log('🔧 Response status:', response.status, response.statusText);
   
-  const contentType = response.headers.get('content-type');
+  // Read response as text first (we can only read once)
+  const text = await response.text();
+  const contentType = response.headers.get('content-type') || '';
+  const isJSON = contentType.includes('application/json');
   
-  if (!contentType || !contentType.includes('application/json')) {
-    const text = await response.text();
-    console.error('❌ Non-JSON response:', text.substring(0, 200));
-    throw new Error(`Server returned non-JSON response: ${response.status} ${response.statusText}`);
+  if (!isJSON) {
+    console.error('❌ Non-JSON response received:');
+    console.error('   Content-Type:', contentType);
+    console.error('   Status:', response.status, response.statusText);
+    console.error('   Body preview:', text.substring(0, 500));
+    
+    // Try to extract error message from HTML if possible
+    // Look for error messages in <pre> tags or <title> tags
+    const preMatch = text.match(/<pre>([^<]+)<\/pre>/i);
+    const titleMatch = text.match(/<title>(.*?)<\/title>/i);
+    const h1Match = text.match(/<h1>(.*?)<\/h1>/i);
+    
+    let errorMsg = `Server returned non-JSON response: ${response.status} ${response.statusText}`;
+    
+    if (preMatch) {
+      // Extract the actual error message from the <pre> tag
+      const preContent = preMatch[1];
+      // Look for "Error: ..." pattern
+      const errorMatch = preContent.match(/Error:\s*(.+?)(?:\n|$)/i);
+      if (errorMatch) {
+        errorMsg = errorMatch[1].trim();
+      } else {
+        errorMsg = preContent.trim();
+      }
+    } else if (titleMatch) {
+      errorMsg = titleMatch[1];
+    } else if (h1Match) {
+      errorMsg = h1Match[1];
+    }
+    
+    console.error('❌ Extracted error message from HTML:', errorMsg);
+    throw new Error(errorMsg);
+  }
+  
+  // Parse JSON
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (parseError) {
+    console.error('❌ Failed to parse JSON response:', parseError);
+    console.error('   Response text:', text.substring(0, 500));
+    throw new Error(`Invalid JSON response: ${response.status} ${response.statusText}`);
   }
   
   if (!response.ok) {
-    const error = await response.json();
-    console.error('❌ API Error:', error);
-    throw new Error(error.message || `HTTP error! status: ${response.status}`);
+    console.error('❌ API Error Response:', data);
+    console.error('❌ Response status:', response.status, response.statusText);
+    
+    // Extract error message from various possible formats
+    let errorMessage = `HTTP error! status: ${response.status}`;
+    if (data) {
+      if (data.message) {
+        errorMessage = data.message;
+      } else if (data.error) {
+        errorMessage = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+      } else if (data.error?.message) {
+        errorMessage = data.error.message;
+      } else if (typeof data === 'string') {
+        errorMessage = data;
+      } else if (data.toString && data.toString() !== '[object Object]') {
+        errorMessage = data.toString();
+      }
+    }
+    
+    const error = new Error(errorMessage);
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
   
-  const result = await response.json();
-  console.log('✅ API Success:', result);
-  return result;
+  console.log('✅ API Success:', data);
+  return data;
 };
 
 // Get session ID - with fallback for testing
@@ -33,26 +93,49 @@ const getSessionId = () => {
 
 export const authAPI = {
   login: async (credentials) => {
-  const response = await fetch(`${API_BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(credentials),
-    credentials: 'include', // ← ADD THIS LINE
-  });
+    const response = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
   
-  return handleResponse(response);
-},
-signup: async (userData) => {
-  const response = await fetch(`${API_BASE}/auth/signup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(userData),
-    credentials: 'include', // ← ADD THIS LINE
-  });
-  
-  return handleResponse(response);
-},
+  signup: async (userData) => {
+    const response = await fetch(`${API_BASE}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(userData),
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 
+  verifyEmail: async (token) => {
+    const response = await fetch(`${API_BASE}/verification/verify-email?token=${encodeURIComponent(token)}`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    
+    return handleResponse(response);
+  },
+
+  getCurrentUser: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/me`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 // Event-related API functions WITH session-id
@@ -110,17 +193,21 @@ filterEvents: async (filters = {}) => {
 
 // In your eventAPI object, add this function:
 getEventReviews: async (eventType, eventId) => {
-  console.log('🔄 Events Office fetching event reviews:', eventType, eventId);
+  console.log('🔄 Fetching event reviews:', eventType, eventId);
   
   const sessionId = getSessionId();
   
   try {
-    const response = await fetch(`${API_BASE}/events/${eventType}/${eventId}/reviews`, {
+    // Use secure endpoint for authenticated users
+    const response = await fetch(`${API_BASE}/secure/events/${eventType}/${eventId}/reviews`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || '',
+        'Authorization': `Session ${sessionId || ''}`
       },
+      credentials: 'include'
     });
 
     return handleResponse(response);
@@ -1390,7 +1477,18 @@ cancelCourtReservation: async (reservationId, studentEmail) => {
   return handleResponse(response);  // expects { message }
 },
 
-  
+// Loyalty Partners
+getLoyaltyPartners: async () => {
+  const sessionId = getSessionId();
+  const response = await fetch(`${API_BASE}/loyalty/partners`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'session-id': sessionId || 'test-session'
+    }
+  });
+  return handleResponse(response);
+},
 };
 
 // Vendor-specific API
@@ -1534,36 +1632,229 @@ export const vendorApplicationsAPI = {
 
 export const registrationAPI = {
   register: async ({ kind, eventId, fullName, email, schoolId, eventName }) => {
-    const res = await fetch(`${API_BASE}/secure/registrations`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',              // IMPORTANT: send cookie/session
-      body: JSON.stringify({ kind, eventId, fullName, email, schoolId, eventName }),
+    const sessionId = getSessionId();
+    console.log('📝 [REGISTER API] Calling registration with:', {
+      kind,
+      eventId,
+      fullName,
+      email,
+      schoolId: schoolId || '(empty)',
+      eventName,
+      sessionId: sessionId ? 'present' : 'missing'
     });
-    return handleResponse(res);            // { ok, registration } | { message: "Already registered" }
+    
+    try {
+      const res = await fetch(`${API_BASE}/secure/registrations`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'session-id': sessionId || '',
+          'x-session-id': sessionId || '',
+          'Authorization': `Session ${sessionId || ''}`
+        },
+        credentials: 'include',
+        body: JSON.stringify({ kind, eventId, fullName, email, schoolId: schoolId || '', eventName }),
+      });
+      
+      console.log('📝 [REGISTER API] Response status:', res.status, res.statusText);
+      console.log('📝 [REGISTER API] Response headers:', Object.fromEntries(res.headers.entries()));
+      
+      return handleResponse(res);
+    } catch (error) {
+      console.error('❌ [REGISTER API] Network error:', error);
+      throw error;
+    }
   },
 
   mine: async () => {
+    const sessionId = getSessionId();
     const res = await fetch(`${API_BASE}/secure/registrations/mine`, {
       method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || '',
+        'Authorization': `Session ${sessionId || ''}`
+      },
       credentials: 'include',
     });
-    return handleResponse(res);            // { registrations: [...] }
+    return handleResponse(res);
   },
 
   unregisterById: async (registrationId) => {
+    const sessionId = getSessionId();
     const res = await fetch(`${API_BASE}/secure/registrations/${registrationId}`, {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || '',
+        'Authorization': `Session ${sessionId || ''}`
+      },
       credentials: 'include',
     });
-    return handleResponse(res);            // null (204) or { ok: true }
+    return handleResponse(res);
   },
 };
 
-// Admin API for comment deletion
+// Admin API for user/system management
 export const adminAPI = {
+  // Get all users
+  getUsers: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Get registration requests
+  getRegistrationRequests: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/registration-requests`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Approve registration request
+  approveRequest: async (id, role) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/registration-requests/${id}/approve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ role })
+    });
+    return handleResponse(response);
+  },
+
+  // Reject registration request
+  rejectRequest: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/registration-requests/${id}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Block user
+  blockUser: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/users/${id}/block`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Unblock user
+  unblockUser: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/users/${id}/unblock`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Delete user
+  deleteUser: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Create admin/event_office account
+  createAccount: async (userData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify(userData)
+    });
+    return handleResponse(response);
+  },
+
+  // Get vendor applications (bazaar)
+  getVendorApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/bazaar-applications`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Approve vendor application
+  approveVendor: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Reject vendor application
+  rejectVendor: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
   attendanceReport: async (options = {}) => {
     console.log('🔄 Admin fetching attendance report...', options);
 
@@ -1714,7 +2005,9 @@ export const notificationAPI = {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || ''
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || '',
+        'Authorization': `Session ${sessionId || ''}`
       },
       credentials: 'include'
     });
@@ -1730,7 +2023,9 @@ export const notificationAPI = {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || ''
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || '',
+        'Authorization': `Session ${sessionId || ''}`
       },
       credentials: 'include'
     });
@@ -1746,7 +2041,9 @@ export const notificationAPI = {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || ''
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || '',
+        'Authorization': `Session ${sessionId || ''}`
       },
       credentials: 'include'
     });
@@ -1762,7 +2059,9 @@ export const notificationAPI = {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || ''
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || '',
+        'Authorization': `Session ${sessionId || ''}`
       },
       credentials: 'include'
     });

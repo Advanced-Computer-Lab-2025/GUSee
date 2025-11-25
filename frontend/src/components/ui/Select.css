@@ -1,0 +1,104 @@
+/* Select Component Styles */
+
+.select-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.select-full {
+  width: 100%;
+}
+
+/* Label */
+.select-label {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text-primary);
+}
+
+/* Container */
+.select-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* Select */
+.select {
+  width: 100%;
+  font-family: var(--font-family);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--color-white);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  appearance: none;
+  transition: all var(--transition-fast);
+  padding-right: calc(var(--space-4) + 1.5rem);
+}
+
+.select:hover:not(:disabled) {
+  border-color: var(--border-dark);
+}
+
+.select:focus {
+  outline: none;
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
+}
+
+.select:disabled {
+  background: var(--color-gray-100);
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+/* Sizes */
+.select-sm {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.select-md {
+  padding: var(--space-3) var(--space-4);
+}
+
+.select-lg {
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--text-base);
+}
+
+/* Arrow */
+.select-arrow {
+  position: absolute;
+  right: var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+/* Error State */
+.select-error {
+  border-color: var(--color-error);
+}
+
+.select-error:focus {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+}
+
+.select-error-text {
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}
+
+/* Hint */
+.select-hint {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+

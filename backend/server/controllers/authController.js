@@ -88,16 +88,34 @@ const getEmailErrorMessage = (role) => {
 
 const generateSession = async (entity) => {
   const sessionId = uuidv4();
+  console.log(`🔑 [generateSession] Creating session: ${sessionId} for ${entity.email}`);
   entity.sessionId = sessionId;
-  await entity.save();
+  try {
+    await entity.save();
+    console.log(`✅ [generateSession] Session saved to DB for ${entity.email}`);
+    // Verify it was saved
+    const EntityModel = entity.constructor;
+    const verified = await EntityModel.findById(entity._id).select('sessionId email').lean();
+    console.log(`✅ [generateSession] Verification - DB sessionId: ${verified?.sessionId}`);
+  } catch (saveErr) {
+    console.error(`❌ [generateSession] Failed to save session:`, saveErr);
+    throw saveErr;
+  }
   return sessionId;
 };
 
 const handleDatabaseLogin = async (Model, email, password, role = null) => {
+  console.log(`🔐 [LOGIN] Attempting database login for: ${email}, role: ${role}`);
+  
   const query = role ? { email, role } : { email };
   const entity = await Model.findOne(query);
   
-  if (!entity) return null;
+  if (!entity) {
+    console.log(`❌ [LOGIN] No ${Model.modelName} found for query:`, query);
+    return null;
+  }
+  
+  console.log(`✅ [LOGIN] Found ${Model.modelName}:`, entity.email);
   
   // Check if user is pending approval
   if (entity.status === 'pending') {
@@ -115,17 +133,21 @@ const handleDatabaseLogin = async (Model, email, password, role = null) => {
   }
 
   const isMatch = await entity.comparePassword(password);
-  if (!isMatch) return null;
+  if (!isMatch) {
+    console.log(`❌ [LOGIN] Password mismatch for:`, email);
+    return null;
+  }
 
   const sessionId = await generateSession(entity);
+  console.log(`✅ [LOGIN] Session generated:`, sessionId);
+  console.log(`✅ [LOGIN] Session saved to ${Model.modelName} document`);
   
-  // Store session in memory for admin and event_office users
-  if (Model.modelName === 'User' && (entity.role === 'admin' || entity.role === 'event_office')) {
-    storeSession(sessionId, {
-      email: entity.email,
-      role: entity.role
-    });
-  }
+  // Store session in memory for ALL users (as backup for DB lookup)
+  storeSession(sessionId, {
+    email: entity.email,
+    role: entity.role
+  });
+  console.log(`✅ [LOGIN] Session also stored in memory for:`, entity.email);
   
   return { sessionId, [Model.modelName.toLowerCase()]: entity };
 };

@@ -1,336 +1,466 @@
-import React, { useState, useEffect } from "react"; // <-- added useEffect
-import { useNavigate } from "react-router-dom";
-import LogoutButton from "../components/LogoutButton";
-import ProfessorWorkshopsList from "../components/ProfessorWorkshopsList";
-import CreateWorkshopForm from "../components/CreateWorkshopForm";
-import EditWorkshopForm from "../components/EditWorkshopForm";
-import { eventAPI } from "../services/api"; // <-- use the proper API functions
-import { FaBell } from "react-icons/fa";
-import MyRegistrations from "../components/MyRegistrations";
-import NotificationBell from "../components/NotificationBell";
+import React, { useState, useEffect } from 'react';
+import DashboardLayout from '../components/layout/DashboardLayout';
+import { Card, Button, Input, Modal } from '../components/ui';
+import { eventAPI, registrationAPI, notificationAPI } from '../services/api';
+import './StudentDashboard.css';
+import './ProfessorDashboard.css';
 
+// Icons
+const HomeIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    <polyline points="9 22 9 12 15 12 15 22" />
+  </svg>
+);
+
+const BookIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+  </svg>
+);
+
+const PlusIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
+const CalendarIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+    <line x1="16" y1="2" x2="16" y2="6" />
+    <line x1="8" y1="2" x2="8" y2="6" />
+    <line x1="3" y1="10" x2="21" y2="10" />
+  </svg>
+);
+
+const TicketIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+  </svg>
+);
+
+const BellIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+  </svg>
+);
 
 const ProfessorDashboard = () => {
-  const navigate = useNavigate();
-  const userData = JSON.parse(localStorage.getItem("userData") || "{}");
-  const [view, setView] = useState("list");
-  const [selectedWorkshop, setSelectedWorkshop] = useState(null);
-  const [workshopDetails, setWorkshopDetails] = useState(null);
-  const handleEditClick = (workshop) => {
-    setSelectedWorkshop(workshop);
-    setView("edit");
-  };
-  const handleBackToList = () => {
-  setSelectedWorkshop(null);
-  setWorkshopDetails(null);
-  setView("list");
-};
-  const handleCreateSuccess = () => setView("list");
-  const handleEditSuccess = () => {
-    setSelectedWorkshop(null);
-    setView("list");
-  };
+  const [activeTab, setActiveTab] = useState('home');
+  const [userData, setUserData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [myWorkshops, setMyWorkshops] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [registrations, setRegistrations] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    location: '',
+    startDate: '',
+    endDate: '',
+    capacity: '',
+    price: ''
+  });
 
-  // --- NEW: fetch workshop participants, remaining spots, status, and requested edits ---
-const fetchWorkshopDetails = async (workshopId) => {
-  try {
-    console.log("🔍 Fetching details for workshop:", workshopId);
-    console.log("📊 Selected workshop data:", selectedWorkshop);
-    
-    let participants = [];
-    let remainingSpots = 0;
-    let status = "unknown";
-    let requestedEdits = [];
+  useEffect(() => {
+    const stored = localStorage.getItem('userData');
+    if (stored) {
+      setUserData(JSON.parse(stored));
+    }
+    loadData();
+  }, []);
 
-    // Try to get participants from API - USING PROPER API FUNCTION
+  const loadData = async () => {
     try {
-      // We need to create a new API function for participants
-      // For now, let's use axios but with the correct base URL
-      const sessionId = localStorage.getItem('sessionId');
-      const participantsRes = await fetch(`http://localhost:4000/api/workshops/${workshopId}/participants`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
+      setLoading(true);
       
-      if (participantsRes.ok) {
-        const data = await participantsRes.json();
-        participants = data.participants || [];
-        remainingSpots = data.remainingSpots || 0;
-        console.log("✅ Participants API data:", participants);
-      } else {
-        throw new Error(`Failed to fetch participants: ${participantsRes.status}`);
-      }
-    } catch (partError) {
-      console.error("❌ Failed to fetch participants:", partError);
-      // Use fallback - get from workshop data
-      participants = [];
-      remainingSpots = selectedWorkshop?.capacity || 0;
-    }
+      // Get all workshops and filter for user's workshops
+      const workshopsRes = await eventAPI.getWorkshops().catch(() => ({ workshops: [] }));
+      const workshops = workshopsRes?.workshops || workshopsRes || [];
+      const userEmail = JSON.parse(localStorage.getItem('userData') || '{}').email;
+      const userId = JSON.parse(localStorage.getItem('userData') || '{}')._id;
+      
+      const mine = (Array.isArray(workshops) ? workshops : []).filter(w => 
+        w.professors?.some(p => p.email === userEmail || p === userEmail || p._id === userId || p === userId)
+      );
+      setMyWorkshops(mine);
 
-    // Try to get status from API - USING PROPER API FUNCTION
+      const [bazaarsRes, tripsRes, gymSessionsRes] = await Promise.all([
+        eventAPI.getBazaars().catch(() => ({ bazaars: [] })),
+        eventAPI.getTrips().catch(() => ({ trips: [] })),
+        eventAPI.getGymSessions().catch(() => ({ sessions: [] }))
+      ]);
+      
+      const bazaars = bazaarsRes?.bazaars || bazaarsRes || [];
+      const trips = tripsRes?.trips || tripsRes || [];
+      const gymSessions = gymSessionsRes?.sessions || gymSessionsRes || [];
+      
+      const allEvents = [
+        ...(Array.isArray(bazaars) ? bazaars : []).map(e => ({ ...e, type: 'bazaar' })),
+        ...(Array.isArray(trips) ? trips : []).map(e => ({ ...e, type: 'trip' })),
+        ...(Array.isArray(workshops) ? workshops : []).filter(w => w.status === 'approved').map(e => ({ ...e, type: 'workshop' })),
+        ...(Array.isArray(gymSessions) ? gymSessions : []).map(e => ({ ...e, type: 'gym' }))
+      ];
+      setEvents(allEvents);
+
+      const regsRes = await registrationAPI.mine().catch(() => ({ registrations: [] }));
+      setRegistrations(regsRes?.registrations || []);
+
+      const notifsRes = await notificationAPI.getNotifications().catch(() => ({ notifications: [], unreadCount: 0 }));
+      setNotifications(notifsRes?.notifications || []);
+      setUnreadCount(notifsRes?.unreadCount || 0);
+
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateWorkshop = async (e) => {
+    e.preventDefault();
+    setCreating(true);
     try {
-      const sessionId = localStorage.getItem('sessionId');
-      const statusRes = await fetch(`http://localhost:4000/api/workshops/${workshopId}/status`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
+      await eventAPI.createWorkshop({
+        ...formData,
+        capacity: parseInt(formData.capacity),
+        price: parseFloat(formData.price) || 0,
+        status: 'pending'
       });
-      
-      if (statusRes.ok) {
-        const data = await statusRes.json();
-        status = data.status || "unknown";
-        requestedEdits = data.requestedEdits || [];
-        console.log("✅ Status API data:", status, requestedEdits);
-      } else {
-        throw new Error(`Failed to fetch status: ${statusRes.status}`);
-      }
-    } catch (statusError) {
-      console.error("❌ Failed to fetch status:", statusError);
-      // Use fallback data from the workshop object
-      status = selectedWorkshop?.status || "draft";
-      requestedEdits = selectedWorkshop?.revisionNotes ? [selectedWorkshop.revisionNotes] : [];
+      setShowCreateModal(false);
+      setFormData({
+        name: '',
+        description: '',
+        location: '',
+        startDate: '',
+        endDate: '',
+        capacity: '',
+        price: ''
+      });
+      loadData();
+    } catch (error) {
+      console.error('Error creating workshop:', error);
+    } finally {
+      setCreating(false);
     }
+  };
 
-    // If API returned unknown, use workshop data
-    if (status === "unknown" && selectedWorkshop?.status) {
-      status = selectedWorkshop.status;
-    }
+  const menuItems = [
+    { id: 'home', label: 'Home', icon: <HomeIcon />, onClick: () => setActiveTab('home') },
+    { divider: true, label: 'Workshops' },
+    { id: 'my-workshops', label: 'My Workshops', icon: <BookIcon />, onClick: () => setActiveTab('my-workshops'), badge: myWorkshops.length || null },
+    { id: 'create', label: 'Create Workshop', icon: <PlusIcon />, onClick: () => setShowCreateModal(true) },
+    { divider: true, label: 'Events' },
+    { id: 'events', label: 'Browse Events', icon: <CalendarIcon />, onClick: () => setActiveTab('events') },
+    { id: 'registrations', label: 'My Registrations', icon: <TicketIcon />, onClick: () => setActiveTab('registrations') },
+    { divider: true, label: 'More' },
+    { id: 'notifications', label: 'Notifications', icon: <BellIcon />, onClick: () => setActiveTab('notifications'), badge: unreadCount || null },
+  ];
 
-    setWorkshopDetails({
-      participants,
-      remainingSpots,
-      status,
-      requestedEdits,
+  const formatDate = (date) => {
+    return new Date(date).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
     });
-    setView("details");
-    console.log("✅ Successfully set workshop details:", { status, remainingSpots, participantsCount: participants.length });
-    
-  } catch (err) {
-    console.error("❌ Failed to fetch workshop details:", err);
-    // Ultimate fallback
-    setWorkshopDetails({
-      participants: [],
-      remainingSpots: selectedWorkshop?.capacity || 0,
-      status: selectedWorkshop?.status || "draft",
-      requestedEdits: selectedWorkshop?.revisionNotes ? [selectedWorkshop.revisionNotes] : [],
-    });
-    setView("details");
-  }
-};
+  };
 
-  // --- NEW: handle "View Details" click ---
-  const handleViewDetailsClick = (workshop) => {
-  console.log("🎯 Workshop Insights clicked for:", workshop);
-  console.log("📊 Workshop status:", workshop.status);
-  console.log("📊 Workshop revisionNotes:", workshop.revisionNotes);
-  console.log("📊 Workshop capacity:", workshop.capacity);
-  setSelectedWorkshop(workshop);
-  fetchWorkshopDetails(workshop._id);
-};
-
-  const getCurrentViewTitle = () => {
-  switch (view) {
-    case "create":
-      return "Create New Workshop";
-    case "edit":
-      return "Edit Workshop";
-    case "details":
-      return selectedWorkshop ? `Workshop Details: ${selectedWorkshop.title}` : "Workshop Details";
-    case "registrations":
-      return "My Registrations";
-    default:
-      return "My Workshops";
-  }
-};
+  const getStatusColor = (status) => {
+    const colors = {
+      draft: '#6B7280',
+      pending: '#F59E0B',
+      approved: '#10B981',
+      rejected: '#EF4444',
+      needs_revision: '#F97316'
+    };
+    return colors[status] || '#6B7280';
+  };
 
   return (
-    <div className="professor-dashboard">
-    {/* Header */}
-    <header className="dashboard-header">
-      <div className="header-info">
-        <h1>🎓 Professor Dashboard</h1>
-        <p>Welcome, {userData.firstName} {userData.lastName}!</p>
-      </div>
-      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-        <NotificationBell />
-        <LogoutButton />
-      </div>
-    </header>
-
-      {/* Navigation Tabs + Quick Links */}
-      <nav className="dashboard-tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <button
-          onClick={() => setView("list")}
-          className={`tab-button ${view === "list" ? "active" : ""}`}
-        >
-          📚 My Workshops
-        </button>
-
-        <button
-          onClick={() => setView("create")}
-          className={`tab-button ${view === "create" ? "active" : ""}`}
-        >
-          ➕ Create New Workshop
-        </button>
-
-        <button
-          onClick={() => setView("registrations")}
-          className={`tab-button ${view === "registrations" ? "active" : ""}`}
-        >
-          📋 My Registrations
-        </button>
-
-        {view === "edit" && (
-          <button className="tab-button active">✏️ Edit Workshop</button>
-        )}
-
-        {/* --- NEW: Workshop Details tab button --- */}
-        {view !== "create" && view !== "edit" && view !== "registrations" && (
-          <button
-            onClick={() => handleViewDetailsClick(selectedWorkshop)}
-            className={`tab-button ${view === "details" ? "active" : ""}`}
-            disabled={!selectedWorkshop}
-            title="View workshop details"
-          >
-            📊 Workshop Insights
-          </button>
-        )}
-
-        {/* --- Quick navigation buttons --- */}
-        <span style={{ flex: "0 0 12px" }} />
-        <button onClick={() => navigate("/events")} className="tab-button" title="Browse events">
-          🗓️ Events Explorer
-        </button>
-        <button onClick={() => navigate("/gym")} className="tab-button" title="Open gym page">
-          🏋️ Gym
-        </button>
-        <button
-              onClick={() => navigate('/loyalty')}
-              style={{
-                padding: "10px 20px",
-                borderRadius: 10,
-                border: "1px solid #E5E7EB",
-                background: "#fff",
-                color: "#374151",
-                fontWeight: "600",
-                fontSize: "14px",
-                cursor: "pointer",
-                transition: "all 0.2s",
-                display: "flex",
-                alignItems: "center",
-                gap: 8
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.background = "#F9FAFB";
-                e.target.style.borderColor = "#D1D5DB";
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.background = "#fff";
-                e.target.style.borderColor = "#E5E7EB";
-              }}
-            >
-              🎁 GUC Loyalty Program
-            </button>
-            
-        
-      </nav>
-
-      {/* Content Area */}
-      <div className="dashboard-content">
-        <div className="content-header">
-          <h2>{getCurrentViewTitle()}</h2>
-          {view !== "list" && view !== "details" && (
-            <button onClick={handleBackToList} className="back-button">
-              ← Back to List
-            </button>
-          )}
-        </div>
-
-        {view === "list" && (
-  <ProfessorWorkshopsList 
-    onEdit={handleEditClick} 
-    onViewDetails={handleViewDetailsClick} 
-  />
-)}
-        {view === "create" && <CreateWorkshopForm onBack={handleBackToList} onSuccess={handleCreateSuccess} />}
-        {view === "edit" && selectedWorkshop && (
-          <EditWorkshopForm workshop={selectedWorkshop} onBack={handleBackToList} onSuccess={handleEditSuccess} />
-        )}
-        {view === "registrations" && <MyRegistrations />}
-        {/* --- NEW: Workshop Details view --- */}
-        {view === "details" && workshopDetails && (
-  <div className="workshop-details" style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-    <h3>Workshop Details: {selectedWorkshop?.name || "Unknown Workshop"}</h3>
-    
-    <div style={{ marginBottom: '20px', padding: '15px', backgroundColor: '#f5f5f5', borderRadius: '8px' }}>
-      <p><strong>Status:</strong> <span style={{ 
-        color: workshopDetails.status === 'approved' ? 'green' : 
-               workshopDetails.status === 'pending' ? 'orange' : 
-               workshopDetails.status === 'rejected' ? 'red' : 'gray',
-        fontWeight: 'bold'
-      }}>{workshopDetails.status.toUpperCase()}</span></p>
-      
-      <p><strong>Remaining Spots:</strong> {workshopDetails.remainingSpots} out of {selectedWorkshop?.capacity || 0}</p>
-    </div>
-
-    {workshopDetails.requestedEdits?.length > 0 && (
-      <div style={{ marginBottom: '20px', padding: '15px', backgroundColor: '#fff3cd', borderRadius: '8px', border: '1px solid #ffeaa7' }}>
-        <h4 style={{ color: '#856404', marginTop: 0 }}>📝 Requested Edits:</h4>
-        <ul style={{ margin: 0, paddingLeft: '20px' }}>
-          {workshopDetails.requestedEdits.map((edit, i) => (
-            <li key={i} style={{ marginBottom: '8px' }}>{edit}</li>
-          ))}
-        </ul>
-      </div>
-    )}
-
-    <div style={{ marginBottom: '20px' }}>
-      <h4>Participants ({workshopDetails.participants.length})</h4>
-      
-      {workshopDetails.participants.length === 0 ? (
-        <p style={{ padding: '20px', textAlign: 'center', backgroundColor: '#f8f9fa', borderRadius: '8px' }}>
-          No participants registered yet.
-        </p>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #ddd' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#f8f9fa' }}>
-                <th style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'left' }}>#</th>
-                <th style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'left' }}>Name</th>
-                <th style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'left' }}>Email</th>
-              </tr>
-            </thead>
-            <tbody>
-              {workshopDetails.participants.map((p, i) => (
-                <tr key={i}>
-                  <td style={{ padding: '12px', border: '1px solid #ddd' }}>{i + 1}</td>
-                  <td style={{ padding: '12px', border: '1px solid #ddd' }}>{p.fullName}</td>
-                  <td style={{ padding: '12px', border: '1px solid #ddd' }}>{p.email}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-
-    <button 
-      onClick={handleBackToList} 
-      className="back-button"
-      style={{ padding: '10px 20px', backgroundColor: '#6c757d', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+    <DashboardLayout 
+      menuItems={menuItems}
+      title={activeTab === 'home' ? `Welcome, Prof. ${userData?.lastName || 'Professor'}!` : undefined}
+      subtitle={activeTab === 'home' ? "Manage your workshops and events" : undefined}
     >
-      ← Back to List
-    </button>
-  </div>
-)}
-      </div>
-    </div>
+      {loading ? (
+        <div className="dashboard-loading">
+          <div className="loading-spinner"></div>
+          <p>Loading...</p>
+        </div>
+      ) : (
+        <>
+          {activeTab === 'home' && (
+            <div className="student-home">
+              <div className="quick-stats">
+                <Card className="stat-card stat-events">
+                  <div className="stat-icon"><BookIcon /></div>
+                  <div className="stat-content">
+                    <span className="stat-value">{myWorkshops.length}</span>
+                    <span className="stat-label">My Workshops</span>
+                  </div>
+                </Card>
+                <Card className="stat-card stat-registrations">
+                  <div className="stat-icon"><TicketIcon /></div>
+                  <div className="stat-content">
+                    <span className="stat-value">{registrations.length}</span>
+                    <span className="stat-label">Registrations</span>
+                  </div>
+                </Card>
+                <Card className="stat-card stat-notifications">
+                  <div className="stat-icon"><BellIcon /></div>
+                  <div className="stat-content">
+                    <span className="stat-value">{unreadCount}</span>
+                    <span className="stat-label">Notifications</span>
+                  </div>
+                </Card>
+              </div>
+
+              <section className="dashboard-section">
+                <div className="section-header">
+                  <h2>My Workshops</h2>
+                  <Button variant="primary" size="sm" icon={<PlusIcon />} onClick={() => setShowCreateModal(true)}>
+                    Create New
+                  </Button>
+                </div>
+                {myWorkshops.length > 0 ? (
+                  <div className="workshops-grid">
+                    {myWorkshops.map((workshop, index) => (
+                      <Card key={workshop._id} className={`workshop-card stagger-${index + 1}`} hover>
+                        <div className="workshop-status" style={{ backgroundColor: getStatusColor(workshop.status) }}>
+                          {workshop.status}
+                        </div>
+                        <h3 className="event-title">{workshop.name}</h3>
+                        <p className="event-description">{workshop.description}</p>
+                        <div className="event-meta">
+                          <span>{formatDate(workshop.startDate)}</span>
+                          <span>{workshop.registeredUsers?.length || 0}/{workshop.capacity} enrolled</span>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <Card className="empty-card">
+                    <div className="empty-state">
+                      <BookIcon />
+                      <p>No workshops yet. Create your first one!</p>
+                      <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+                        Create Workshop
+                      </Button>
+                    </div>
+                  </Card>
+                )}
+              </section>
+            </div>
+          )}
+
+          {activeTab === 'my-workshops' && (
+            <div className="workshops-page">
+              <div className="section-header">
+                <h2 className="page-title">My Workshops</h2>
+                <Button variant="primary" icon={<PlusIcon />} onClick={() => setShowCreateModal(true)}>
+                  Create New
+                </Button>
+              </div>
+              {myWorkshops.length > 0 ? (
+                <div className="workshops-grid">
+                  {myWorkshops.map((workshop, index) => (
+                    <Card key={workshop._id} className={`workshop-card stagger-${(index % 6) + 1}`} hover>
+                      <div className="workshop-status" style={{ backgroundColor: getStatusColor(workshop.status) }}>
+                        {workshop.status}
+                      </div>
+                      <h3 className="event-title">{workshop.name}</h3>
+                      <p className="event-description">{workshop.description}</p>
+                      <div className="workshop-details">
+                        <div className="detail-row">
+                          <span className="label">Date:</span>
+                          <span>{formatDate(workshop.startDate)}</span>
+                        </div>
+                        <div className="detail-row">
+                          <span className="label">Location:</span>
+                          <span>{workshop.location}</span>
+                        </div>
+                        <div className="detail-row">
+                          <span className="label">Enrolled:</span>
+                          <span>{workshop.registeredUsers?.length || 0}/{workshop.capacity}</span>
+                        </div>
+                        {workshop.price > 0 && (
+                          <div className="detail-row">
+                            <span className="label">Price:</span>
+                            <span>EGP {workshop.price}</span>
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-state-large">
+                  <BookIcon />
+                  <h3>No Workshops Yet</h3>
+                  <p>Create your first workshop to get started!</p>
+                  <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+                    Create Workshop
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'events' && (
+            <div className="events-page">
+              <h2 className="page-title">Browse Events</h2>
+              <div className="events-grid large">
+                {events.map((event, index) => (
+                  <Card key={event._id} className={`event-card stagger-${(index % 6) + 1}`} hover>
+                    <h3 className="event-title">{event.name}</h3>
+                    <p className="event-description">{event.description}</p>
+                    <div className="event-footer">
+                      {event.price > 0 && <div className="event-price">EGP {event.price}</div>}
+                      <Button variant="primary" size="sm">Register</Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'registrations' && (
+            <div className="registrations-page">
+              <h2 className="page-title">My Registrations</h2>
+              {registrations.length > 0 ? (
+                <div className="registrations-list full">
+                  {registrations.map((reg, index) => (
+                    <Card key={reg._id} className={`registration-card stagger-${(index % 6) + 1}`}>
+                      <div className="registration-content">
+                        <h3>{reg.eventName}</h3>
+                        <span className="registration-type">{reg.kind}</span>
+                      </div>
+                      <div className={`registration-status status-${reg.paymentStatus}`}>
+                        {reg.paymentStatus}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-state-large">
+                  <TicketIcon />
+                  <h3>No Registrations</h3>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'notifications' && (
+            <div className="notifications-page">
+              <h2 className="page-title">Notifications</h2>
+              {notifications.length > 0 ? (
+                <div className="notifications-list">
+                  {notifications.map((notif, index) => (
+                    <Card key={notif._id} className={`notification-item ${notif.isRead ? '' : 'unread'} stagger-${(index % 6) + 1}`}>
+                      <div className="notification-content">
+                        <h4>{notif.title}</h4>
+                        <p>{notif.message}</p>
+                        <span className="notification-time">{formatDate(notif.createdAt)}</span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-state-large">
+                  <BellIcon />
+                  <h3>No Notifications</h3>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Create Workshop Modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Create New Workshop"
+        description="Fill in the details for your workshop"
+      >
+        <form onSubmit={handleCreateWorkshop} className="create-form">
+          <Input
+            label="Workshop Name"
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder="Enter workshop name"
+            required
+          />
+          <div className="form-row">
+            <Input
+              label="Start Date"
+              type="datetime-local"
+              value={formData.startDate}
+              onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+              required
+            />
+            <Input
+              label="End Date"
+              type="datetime-local"
+              value={formData.endDate}
+              onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+              required
+            />
+          </div>
+          <Input
+            label="Location"
+            value={formData.location}
+            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+            placeholder="e.g., Room C5.101"
+            required
+          />
+          <div className="form-row">
+            <Input
+              label="Capacity"
+              type="number"
+              value={formData.capacity}
+              onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
+              placeholder="Max participants"
+              required
+            />
+            <Input
+              label="Price (EGP)"
+              type="number"
+              value={formData.price}
+              onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+              placeholder="0 for free"
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Description</label>
+            <textarea
+              className="form-textarea"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Describe your workshop..."
+              rows={4}
+              required
+            />
+          </div>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={creating}>
+              Create Workshop
+            </Button>
+          </Modal.Footer>
+        </form>
+      </Modal>
+    </DashboardLayout>
   );
 };
 

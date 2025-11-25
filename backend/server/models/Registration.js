@@ -10,7 +10,7 @@ const RegistrationSchema = new Schema(
 
     fullName: { type: String, required: true },
     email:    { type: String, required: true },
-    schoolId: { type: String, required: true },
+    schoolId: { type: String, required: false, default: '' }, // Optional - some users may not have schoolId
 
     eventName:{ type: String },
     

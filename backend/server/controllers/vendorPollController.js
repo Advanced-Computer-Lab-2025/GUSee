@@ -112,7 +112,7 @@ exports.getActivePolls = async (req, res) => {
 exports.getPollById = async (req, res) => {
   try {
     const { pollId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user?._id;
 
     const poll = await VendorPoll.findById(pollId).lean();
 
@@ -120,33 +120,37 @@ exports.getPollById = async (req, res) => {
       return res.status(404).json({ message: 'Poll not found' });
     }
 
-    // Check if user has voted
-    const hasVoted = poll.vendors.some(vendor =>
-      vendor.voters.some(voter => voter.userId.toString() === userId.toString())
-    );
-
-    // Get user's vote count
+    // Check if user has voted (only if user is logged in)
+    let hasVoted = false;
     let userVoteCount = 0;
-    poll.vendors.forEach(vendor => {
-      if (vendor.voters.some(voter => voter.userId.toString() === userId.toString())) {
-        userVoteCount++;
-      }
-    });
-
-    // Get user's voted vendors
     const userVotes = [];
-    poll.vendors.forEach(vendor => {
-      if (vendor.voters.some(voter => voter.userId.toString() === userId.toString())) {
-        userVotes.push(vendor.vendorId);
-      }
-    });
+
+    if (userId) {
+      hasVoted = poll.vendors.some(vendor =>
+        vendor.voters.some(voter => voter.userId && voter.userId.toString() === userId.toString())
+      );
+
+      // Get user's vote count
+      poll.vendors.forEach(vendor => {
+        if (vendor.voters.some(voter => voter.userId && voter.userId.toString() === userId.toString())) {
+          userVoteCount++;
+        }
+      });
+
+      // Get user's voted vendors
+      poll.vendors.forEach(vendor => {
+        if (vendor.voters.some(voter => voter.userId && voter.userId.toString() === userId.toString())) {
+          userVotes.push(vendor.vendorId);
+        }
+      });
+    }
 
     res.json({
       poll,
       userHasVoted: hasVoted,
       userVoteCount,
       userVotes,
-      canVote: userVoteCount < poll.maxVotesPerUser && new Date() < new Date(poll.endDate)
+      canVote: userId ? (userVoteCount < poll.maxVotesPerUser && new Date() < new Date(poll.endDate)) : false
     });
   } catch (error) {
     console.error('Get poll error:', error);

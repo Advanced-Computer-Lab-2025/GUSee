@@ -1,1754 +1,539 @@
 import React, { useState, useEffect } from 'react';
-import LogoutButton from '../components/LogoutButton';
-import { eventAPI } from '../services/api';
-import WorkshopApprovalDashboard from '../components/WorkshopApprovalDashboard';
-import WorkshopManagement from '../components/WorkshopManagement';
-import ConferenceManagement from '../components/ConferenceManagement';
-import '../styles/EventsOffice.css';
-import VendorApplicationsList from '../components/VendorApplicationsList';
-import CreateGymSession from '../components/CreateGymSession';
-import GymSessionManagement from '../components/GymSessionManagement';
-import EventSearch from '../components/EventSearch';
-import AllEventsView from '../components/AllEventsView';
-import RoleSelectionModal from '../components/RoleSelectionModal';
-import SalesReport from '../components/SalesReport';
-import AttendanceReport from '../components/AttendanceReport';
-import VendorPollsPage from './VendorPollsPage';
-import VendorPollsAdminPanel from '../components/VendorPollsAdminPanel';
-import LoyaltyPartnersPage from './LoyaltyPartnersPage';
-import NotificationBell from '../components/NotificationBell';
+import DashboardLayout from '../components/layout/DashboardLayout';
+import { Card, Button, Input, Modal } from '../components/ui';
+import { eventAPI, vendorAPI, registrationAPI, notificationAPI } from '../services/api';
+import './StudentDashboard.css';
+import './EventOfficeDashboard.css';
+
+// Icons
+const HomeIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+);
+const CalendarIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+);
+const StoreIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+);
+const MapIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+);
+const BookIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+);
+const UsersIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+);
+const ChartIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+);
+const GymIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6.5 6.5L17.5 17.5M6.5 17.5L17.5 6.5M2 12h4M18 12h4M12 2v4M12 18v4"/></svg>
+);
+const VoteIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+);
+const PlusIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+);
+const BellIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+);
 
-// Enhanced Ratings Modal for Events Office (Same as Admin's)
-const EnhancedRatingsModal = ({ eventType, eventId, isOpen, onClose }) => {
-  const [reviews, setReviews] = useState({ ratings: [], comments: [], event: null });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (isOpen) {
-      fetchReviews();
-    }
-  }, [isOpen]);
-
-  const fetchReviews = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const response = await eventAPI.getEventReviews(eventType, eventId);
-      if (response.success) {
-        setReviews({
-          ratings: response.ratings || [],
-          comments: response.comments || [],
-          event: response.event || null
-        });
-      } else {
-        setError(response.message || 'Failed to load reviews');
-      }
-    } catch (error) {
-      console.error('Error fetching reviews:', error);
-      setError(error.message || 'Failed to load reviews');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const RatingStars = ({ rating, size = 20 }) => {
-    return (
-      <div style={{ display: 'flex', gap: 2 }}>
-        {[1, 2, 3, 4, 5].map((star) => (
-          <span
-            key={star}
-            style={{
-              fontSize: `${size}px`,
-              color: star <= rating ? '#FFD700' : '#E5E7EB',
-            }}
-          >
-            ★
-          </span>
-        ))}
-      </div>
-    );
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="modal-overlay" style={{
-      position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      display: "flex", justifyContent: "center", alignItems: "center",
-      zIndex: 1000,
-      overflowY: "auto",
-      padding: "20px"
-    }}>
-      <div className="modal-content" style={{
-        backgroundColor: "white",
-        maxWidth: "800px",
-        width: "100%",
-        borderRadius: "12px",
-        padding: "24px",
-        maxHeight: "90vh",
-        overflowY: "auto",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.2)"
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-          <h2 style={{ margin: 0, fontSize: '24px', fontWeight: '700' }}>
-            {reviews.event ? `${reviews.event.name} - Ratings & Comments` : "Event Ratings & Comments"}
-          </h2>
-          <button 
-            onClick={onClose}
-            style={{ 
-              background: 'none', 
-              border: 'none', 
-              fontSize: '24px', 
-              cursor: 'pointer',
-              padding: '4px',
-              borderRadius: '4px'
-            }}
-          >
-            ×
-          </button>
-        </div>
-
-        {error && (
-          <div style={{
-            color: '#b00020',
-            padding: '12px',
-            borderRadius: '8px',
-            background: '#fff0f0',
-            border: '1px solid #b00020',
-            marginBottom: '16px'
-          }}>
-            {error}
-          </div>
-        )}
-
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px' }}>
-            <div style={{ 
-              width: '32px', 
-              height: '32px', 
-              border: '3px solid #f3f4f6', 
-              borderTop: '3px solid #3b82f6', 
-              borderRadius: '50%', 
-              animation: 'spin 1s linear infinite',
-              margin: '0 auto 16px auto'
-            }}></div>
-            <p>Loading reviews...</p>
-          </div>
-        ) : (
-          <>
-            {/* Overall Rating Summary */}
-            {reviews.event?.averageRating > 0 && (
-              <div style={{
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                padding: '24px',
-                borderRadius: '12px',
-                marginBottom: '24px',
-                textAlign: 'center',
-                color: 'white'
-              }}>
-                <div style={{ fontSize: '48px', fontWeight: '800', marginBottom: '8px' }}>
-                  {reviews.event.averageRating.toFixed(1)}
-                </div>
-                <div style={{ marginBottom: '8px' }}>
-                  <RatingStars rating={reviews.event.averageRating} size={24} />
-                </div>
-                <div style={{ fontSize: '14px', opacity: 0.9 }}>
-                  Based on {reviews.event.totalRatings} {reviews.event.totalRatings === 1 ? 'rating' : 'ratings'}
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: 'grid', gap: '24px' }}>
-              {/* Ratings Section */}
-              <section>
-                <h3 style={{ 
-                  margin: '0 0 16px 0', 
-                  fontSize: '18px', 
-                  fontWeight: '600',
-                  color: '#374151'
-                }}>
-                  Ratings ({reviews.ratings.length})
-                </h3>
-                {reviews.ratings.length === 0 ? (
-                  <div style={{ 
-                    textAlign: 'center', 
-                    padding: '40px', 
-                    color: '#9ca3af',
-                    background: '#f9fafb',
-                    borderRadius: '8px'
-                  }}>
-                    <div style={{ fontSize: '40px', marginBottom: '12px' }}>⭐</div>
-                    <p>No ratings yet.</p>
-                  </div>
-                ) : (
-                  <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                    {reviews.ratings.map(rating => (
-                      <div key={rating._id} style={{ 
-                        padding: '16px', 
-                        border: '1px solid #e5e7eb', 
-                        borderRadius: '8px',
-                        marginBottom: '12px',
-                        background: '#f9fafb'
-                      }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                          <div>
-                            <strong style={{ display: 'block', marginBottom: '4px' }}>{rating.userName}</strong>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <RatingStars rating={rating.rating} size={16} />
-                              <span style={{ fontSize: '14px', color: '#6b7280' }}>
-                                {rating.rating}/5
-                              </span>
-                            </div>
-                          </div>
-                          <small style={{ color: '#9ca3af' }}>
-                            {new Date(rating.createdAt).toLocaleString()}
-                          </small>
-                        </div>
-                        {rating.comment && (
-                          <div style={{ 
-                            marginTop: '8px', 
-                            padding: '12px',
-                            background: 'white',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb'
-                          }}>
-                            <em>"{rating.comment}"</em>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* Comments Section */}
-              <section>
-                <h3 style={{ 
-                  margin: '0 0 16px 0', 
-                  fontSize: '18px', 
-                  fontWeight: '600',
-                  color: '#374151'
-                }}>
-                  Comments ({reviews.comments.length})
-                </h3>
-                {reviews.comments.length === 0 ? (
-                  <div style={{ 
-                    textAlign: 'center', 
-                    padding: '40px', 
-                    color: '#9ca3af',
-                    background: '#f9fafb',
-                    borderRadius: '8px'
-                  }}>
-                    <div style={{ fontSize: '40px', marginBottom: '12px' }}>💬</div>
-                    <p>No comments yet.</p>
-                  </div>
-                ) : (
-                  <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                    {reviews.comments.map(comment => (
-                      <div key={comment._id} style={{ 
-                        padding: '16px', 
-                        border: '1px solid #dbeafe', 
-                        borderRadius: '8px',
-                        marginBottom: '12px',
-                        background: '#eff6ff'
-                      }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                          <strong style={{ color: '#1e40af' }}>{comment.userName}</strong>
-                          <small style={{ color: '#60a5fa' }}>
-                            {new Date(comment.createdAt).toLocaleString()}
-                          </small>
-                        </div>
-                        <div style={{ 
-                          padding: '12px',
-                          background: 'white',
-                          borderRadius: '6px',
-                          border: '1px solid #dbeafe',
-                          color: '#1e3a8a'
-                        }}>
-                          "{comment.comment}"
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-};
-
-// Simple Create Bazaar Form Component
-const CreateBazaarForm = ({ onSuccess, onCancel }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    startDate: '',
-    endDate: '',
-    location: '',
-    description: '',
-    registrationDeadline: ''
-  });
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
-
-    try {
-      await eventAPI.createBazaar(formData);
-      setMessage('Bazaar created successfully!');
-      if (onSuccess) {
-        setTimeout(() => onSuccess(), 1000);
-      }
-    } catch (error) {
-      setMessage(`Error: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="form-container">
-      <h3>Create New Bazaar</h3>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <input
-            type="text"
-            name="name"
-            placeholder="Bazaar Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Start Date & Time</label>
-          <input
-            type="datetime-local"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>End Date & Time</label>
-          <input
-            type="datetime-local"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="text"
-            name="location"
-            placeholder="Location"
-            value={formData.location}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <textarea
-            name="description"
-            placeholder="Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="3"
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Registration Deadline</label>
-          <input
-            type="datetime-local"
-            name="registrationDeadline"
-            value={formData.registrationDeadline}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" disabled={loading}>
-            {loading ? 'Creating...' : 'Create Bazaar'}
-          </button>
-          <button type="button" onClick={onCancel} className="cancel-btn">
-            Cancel
-          </button>
-        </div>
-
-        {message && (
-          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-            {message}
-          </div>
-        )}
-      </form>
-    </div>
-  );
-};
-
-// Simple Create Trip Form Component
-const CreateTripForm = ({ onSuccess, onCancel }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    location: '',
-    price: '',
-    startDate: '',
-    endDate: '',
-    description: '',
-    capacity: '',
-    registrationDeadline: ''
-  });
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
-
-    try {
-      await eventAPI.createTrip({
-        ...formData,
-        price: parseFloat(formData.price),
-        capacity: parseInt(formData.capacity)
-      });
-      setMessage('Trip created successfully!');
-      if (onSuccess) {
-        setTimeout(() => onSuccess(), 1000);
-      }
-    } catch (error) {
-      setMessage(`Error: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="form-container">
-      <h3>Create New Trip</h3>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <input
-            type="text"
-            name="name"
-            placeholder="Trip Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="text"
-            name="location"
-            placeholder="Location"
-            value={formData.location}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="number"
-            name="price"
-            placeholder="Price"
-            value={formData.price}
-            onChange={handleChange}
-            min="0"
-            step="0.01"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Start Date & Time</label>
-          <input
-            type="datetime-local"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>End Date & Time</label>
-          <input
-            type="datetime-local"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <textarea
-            name="description"
-            placeholder="Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="3"
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="number"
-            name="capacity"
-            placeholder="Capacity"
-            value={formData.capacity}
-            onChange={handleChange}
-            min="1"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Registration Deadline</label>
-          <input
-            type="datetime-local"
-            name="registrationDeadline"
-            value={formData.registrationDeadline}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" disabled={loading}>
-            {loading ? 'Creating...' : 'Create Trip'}
-          </button>
-          <button type="button" onClick={onCancel} className="cancel-btn">
-            Cancel
-          </button>
-        </div>
-
-        {message && (
-          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-            {message}
-          </div>
-        )}
-      </form>
-    </div>
-  );
-};
-
-// Simple Edit Bazaar Form Component
-const EditBazaarForm = ({ bazaar, onSuccess, onCancel }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    startDate: '',
-    endDate: '',
-    location: '',
-    description: '',
-    registrationDeadline: ''
-  });
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-
-  useEffect(() => {
-    if (bazaar) {
-      const formatDateForInput = (dateString) => {
-        const date = new Date(dateString);
-        return date.toISOString().slice(0, 16);
-      };
-
-      setFormData({
-        name: bazaar.name,
-        startDate: formatDateForInput(bazaar.startDate),
-        endDate: formatDateForInput(bazaar.endDate),
-        location: bazaar.location,
-        description: bazaar.description,
-        registrationDeadline: formatDateForInput(bazaar.registrationDeadline)
-      });
-    }
-  }, [bazaar]);
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
-
-    try {
-      await eventAPI.editBazaar(bazaar._id, formData);
-      setMessage('Bazaar updated successfully!');
-      if (onSuccess) {
-        setTimeout(() => onSuccess(), 1000);
-      }
-    } catch (error) {
-      setMessage(`Error: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="form-container">
-      <h3>Edit Bazaar: {bazaar?.name}</h3>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <input
-            type="text"
-            name="name"
-            placeholder="Bazaar Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Start Date & Time</label>
-          <input
-            type="datetime-local"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>End Date & Time</label>
-          <input
-            type="datetime-local"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="text"
-            name="location"
-            placeholder="Location"
-            value={formData.location}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <textarea
-            name="description"
-            placeholder="Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="3"
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Registration Deadline</label>
-          <input
-            type="datetime-local"
-            name="registrationDeadline"
-            value={formData.registrationDeadline}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" disabled={loading}>
-            {loading ? 'Updating...' : 'Update Bazaar'}
-          </button>
-          <button type="button" onClick={onCancel} className="cancel-btn">
-            Cancel
-          </button>
-        </div>
-
-        {message && (
-          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-            {message}
-          </div>
-        )}
-      </form>
-    </div>
-  );
-};
-
-// Simple Edit Trip Form Component
-const EditTripForm = ({ trip, onSuccess, onCancel }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    location: '',
-    price: '',
-    startDate: '',
-    endDate: '',
-    description: '',
-    capacity: '',
-    registrationDeadline: ''
-  });
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-
-  useEffect(() => {
-    if (trip) {
-      const formatDateForInput = (dateString) => {
-        const date = new Date(dateString);
-        return date.toISOString().slice(0, 16);
-      };
-
-      setFormData({
-        name: trip.name,
-        location: trip.location,
-        price: trip.price.toString(),
-        startDate: formatDateForInput(trip.startDate),
-        endDate: formatDateForInput(trip.endDate),
-        description: trip.description,
-        capacity: trip.capacity.toString(),
-        registrationDeadline: formatDateForInput(trip.registrationDeadline)
-      });
-    }
-  }, [trip]);
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
-
-    try {
-      await eventAPI.editTrip(trip._id, {
-        ...formData,
-        price: parseFloat(formData.price),
-        capacity: parseInt(formData.capacity)
-      });
-      setMessage('Trip updated successfully!');
-      if (onSuccess) {
-        setTimeout(() => onSuccess(), 1000);
-      }
-    } catch (error) {
-      setMessage(`Error: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="form-container">
-      <h3>Edit Trip: {trip?.name}</h3>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <input
-            type="text"
-            name="name"
-            placeholder="Trip Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="text"
-            name="location"
-            placeholder="Location"
-            value={formData.location}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="number"
-            name="price"
-            placeholder="Price"
-            value={formData.price}
-            onChange={handleChange}
-            min="0"
-            step="0.01"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Start Date & Time</label>
-          <input
-            type="datetime-local"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>End Date & Time</label>
-          <input
-            type="datetime-local"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <textarea
-            name="description"
-            placeholder="Description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="3"
-          />
-        </div>
-
-        <div className="form-group">
-          <input
-            type="number"
-            name="capacity"
-            placeholder="Capacity"
-            value={formData.capacity}
-            onChange={handleChange}
-            min="1"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Registration Deadline</label>
-          <input
-            type="datetime-local"
-            name="registrationDeadline"
-            value={formData.registrationDeadline}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" disabled={loading}>
-            {loading ? 'Updating...' : 'Update Trip'}
-          </button>
-          <button type="button" onClick={onCancel} className="cancel-btn">
-            Cancel
-          </button>
-        </div>
-
-        {message && (
-          <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-            {message}
-          </div>
-        )}
-      </form>
-    </div>
-  );
-};
-
-// Main Dashboard Component
 const EventOfficeDashboard = () => {
-  const userData = JSON.parse(localStorage.getItem('userData') || '{}');
-  const headers = { 'session-id': localStorage.getItem('sessionId') || 'test-session' };
-  const API_ROOT = 'http://localhost:4000/api';
-  const [activeView, setActiveView] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState('home');
+  const [userData, setUserData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [bazaars, setBazaars] = useState([]);
   const [trips, setTrips] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [editingBazaar, setEditingBazaar] = useState(null);
-  const [editingTrip, setEditingTrip] = useState(null);
-  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
-  const [selectedRoles, setSelectedRoles] = useState([]);
-  const [currentEventForRoles, setCurrentEventForRoles] = useState(null);
-  const [qrCodeModal, setQrCodeModal] = useState({ isOpen: false, qrCode: null, eventName: '' });
-
-  // State to manage Ratings & Comments modal
-  const [ratingsCommentsModal, setRatingsCommentsModal] = useState({
-    isOpen: false,
-    eventType: '',
-    eventId: ''
-  });
+  const [workshops, setWorkshops] = useState([]);
+  const [conferences, setConferences] = useState([]);
+  const [gymSessions, setGymSessions] = useState([]);
+  const [vendorApplications, setVendorApplications] = useState([]);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createType, setCreateType] = useState('');
+  const [formData, setFormData] = useState({});
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    if (activeView === 'bazaars' || activeView === 'dashboard') {
-      loadBazaars();
+    const stored = localStorage.getItem('userData');
+    if (stored) {
+      setUserData(JSON.parse(stored));
     }
-    if (activeView === 'trips' || activeView === 'dashboard') {
-      loadTrips();
-    }
-  }, [activeView]);
+    loadData();
+  }, []);
 
-  const loadBazaars = async () => {
+  const loadData = async () => {
     try {
       setLoading(true);
-      const response = await eventAPI.getBazaars();
-      const allBazaars = (response.bazaars || []).filter(bazaar => !bazaar.deleted);
-      setBazaars(allBazaars);
-    } catch (error) {
-      console.error('Error loading bazaars:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadTrips = async () => {
-    try {
-      setLoading(true);
-      const response = await eventAPI.getTrips();
-      const allTrips = (response.trips || []).filter(trip => !trip.deleted);
-      setTrips(allTrips);
-    } catch (error) {
-      console.error('Error loading trips:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleFormSuccess = () => {
-    setActiveView('dashboard');
-    loadBazaars();
-    loadTrips();
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleString();
-  };
-
-  const handleDeleteBazaar = async (bazaarId, bazaarName) => {
-    if (!window.confirm(`Are you sure you want to delete the bazaar "${bazaarName}"? This action cannot be undone.`)) {
-      return;
-    }
-
-    try {
-      setLoading(true);
-      await eventAPI.deleteBazaar(bazaarId);
+      const [bazaarsRes, tripsRes, workshopsRes, conferencesRes, gymRes] = await Promise.all([
+        eventAPI.getBazaars().catch(() => ({ bazaars: [] })),
+        eventAPI.getTrips().catch(() => ({ trips: [] })),
+        eventAPI.getWorkshops().catch(() => ({ workshops: [] })),
+        eventAPI.getConferences().catch(() => ({ conferences: [] })),
+        eventAPI.getGymSessions().catch(() => ({ sessions: [] }))
+      ]);
       
-      // Show success message
-      alert('Bazaar deleted successfully!');
+      setBazaars(bazaarsRes?.bazaars || []);
+      setTrips(tripsRes?.trips || []);
+      setWorkshops(workshopsRes?.workshops || []);
+      setConferences(conferencesRes?.conferences || []);
+      setGymSessions(gymRes?.sessions || []);
       
-      // Reload the bazaars list
-      loadBazaars();
+      // TODO: Add vendor applications endpoint when available
+      setVendorApplications([]);
     } catch (error) {
-      console.error('Error deleting bazaar:', error);
-      alert(`Error deleting bazaar: ${error.response?.data?.error || error.message}`);
+      console.error('Error loading data:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDeleteTrip = async (tripId, tripName) => {
-    if (!window.confirm(`Are you sure you want to delete the trip "${tripName}"? This action cannot be undone.`)) {
-      return;
-    }
-
-    try {
-      setLoading(true);
-      await eventAPI.deleteTrip(tripId);
-
-      alert('Trip deleted successfully!');
-      loadTrips();
-    } catch (error) {
-      console.error('Error deleting trip:', error);
-      alert(`Error deleting trip: ${error.response?.data?.error || error.message}`);
-    } finally {
-      setLoading(false);
-    }
+  const openCreateModal = (type) => {
+    setCreateType(type);
+    setFormData({});
+    setShowCreateModal(true);
   };
 
-  const handleArchiveBazaar = async (bazaarId, bazaarName) => {
-    if (!window.confirm(`Are you sure you want to archive the bazaar "${bazaarName}"?`)) {
-      return;
-    }
-
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    setCreating(true);
     try {
-      setLoading(true);
-      await eventAPI.archiveBazaar(bazaarId);
-
-      alert('Bazaar archived successfully!');
-      loadBazaars();
-    } catch (error) {
-      console.error('Error archiving bazaar:', error);
-      alert(`Error archiving bazaar: ${error.response?.data?.error || error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleArchiveTrip = async (tripId, tripName) => {
-    if (!window.confirm(`Are you sure you want to archive the trip "${tripName}"?`)) {
-      return;
-    }
-
-    try {
-      setLoading(true);
-      await eventAPI.archiveTrip(tripId);
-
-      alert('Trip archived successfully!');
-      loadTrips();
-    } catch (error) {
-      console.error('Error archiving trip:', error);
-      alert(`Error archiving trip: ${error.response?.data?.error || error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleExportRegistrations = async (eventId, eventName) => {
-    try {
-      setLoading(true);
-      await eventAPI.exportRegistrations(eventId);
-      alert(`Registrations for ${eventName} exported successfully!`);
-    } catch (error) {
-      console.error('Error exporting registrations:', error);
-      alert(`Error exporting registrations: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleManageRoles = async (selectedRoles) => {
-    if (!currentEventForRoles) return;
-
-    try {
-      setLoading(true);
-
-      const { eventId, eventType, eventName } = currentEventForRoles;
-
-      // Update the selected roles in state
-      setSelectedRoles(selectedRoles);
-
-      // Here you would call your backend API to save the roles
-      // For now, we'll just show a success message
-      console.log(`Updating roles for ${eventName} (${eventType}):`, selectedRoles);
-      console.log(`Event ID: ${eventId}`);
-
-      alert(`✅ Roles updated successfully for "${eventName}"!\n\nSelected roles: ${selectedRoles.join(', ') || 'None'}`);
-
-      // If you had a backend API, you would call it here:
-      // await eventAPI.updateEventRoles(eventId, eventType, { allowedRoles: selectedRoles });
-
-    } catch (error) {
-      console.error('Error updating roles:', error);
-      alert(`❌ Error updating roles: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleGenerateQRCode = async (bazaarId, bazaarName) => {
-    try {
-      setLoading(true);
-      console.log('🔄 Generating QR code for bazaar:', bazaarId, bazaarName);
+      const payload = {
+        ...formData,
+        capacity: formData.capacity ? parseInt(formData.capacity) : undefined,
+        price: formData.price ? parseFloat(formData.price) : 0
+      };
       
-      const response = await eventAPI.generateBazaarQRCode(bazaarId);
-      console.log('📦 QR Code response:', response);
-      
-      // The QR code should now be in response.qrCode
-      const qrCodeData = response.qrCode;
-      
-      if (!qrCodeData) {
-        throw new Error('No QR code data received from server');
+      switch (createType) {
+        case 'bazaar':
+          await eventAPI.createBazaar(payload);
+          break;
+        case 'trip':
+          await eventAPI.createTrip(payload);
+          break;
+        case 'conference':
+          await eventAPI.createConference(payload);
+          break;
+        case 'gym':
+          await eventAPI.createGymSession(payload);
+          break;
       }
-      
-      console.log('🖼️ QR Code Data received:', qrCodeData.substring(0, 50) + '...');
-      
-      setQrCodeModal({
-        isOpen: true,
-        qrCode: qrCodeData,
-        eventName: bazaarName
-      });
-      
+      setShowCreateModal(false);
+      setFormData({});
+      loadData();
     } catch (error) {
-      console.error('❌ Error generating QR code:', error);
-      alert(`❌ Error generating QR code: ${error.message}`);
-      
-      setQrCodeModal({
-        isOpen: false,
-        qrCode: null,
-        eventName: ''
-      });
+      console.error('Error creating:', error);
+      alert(error.message || 'Failed to create. Please try again.');
     } finally {
-      setLoading(false);
+      setCreating(false);
     }
   };
 
-  const getEventStatus = (startDate, endDate) => {
-    const now = new Date();
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    if (now >= start && now <= end) {
-      return 'Live';
-    } else if (now < start) {
-      return 'Upcoming';
-    } else {
-      return 'Archived';
+  const handleApprove = async (type, id) => {
+    try {
+      if (type === 'workshop') {
+        await eventAPI.acceptWorkshop(id);
+      }
+      // TODO: Add vendor approval when endpoint available
+      loadData();
+    } catch (error) {
+      console.error('Error approving:', error);
+      alert(error.message || 'Failed to approve.');
     }
   };
 
-  const renderContent = () => {
-    switch (activeView) {
-      case 'vendor-polls':
-        return <VendorPollsAdminPanel />;
-      case 'loyalty-partners':               
-        return <LoyaltyPartnersPage />;
-      case 'create-bazaar':
-        return (
-          <CreateBazaarForm 
-            onSuccess={handleFormSuccess}
-            onCancel={() => setActiveView('dashboard')}
-          />
-        );
-      
-      case 'create-trip':
-        return (
-          <CreateTripForm 
-            onSuccess={handleFormSuccess}
-            onCancel={() => setActiveView('dashboard')}
-          />
-        );
-      
-      case 'edit-bazaar':
-        return (
-          <EditBazaarForm 
-            bazaar={editingBazaar}
-            onSuccess={() => {
-              setEditingBazaar(null);
-              setActiveView('bazaars');
-              loadBazaars();
-            }}
-            onCancel={() => {
-              setEditingBazaar(null);
-              setActiveView('bazaars');
-            }}
-          />
-        );
-
-      case 'edit-trip':
-        return (
-          <EditTripForm 
-            trip={editingTrip}
-            onSuccess={() => {
-              setEditingTrip(null);
-              setActiveView('trips');
-              loadTrips();
-            }}
-            onCancel={() => {
-              setEditingTrip(null);
-              setActiveView('trips');
-            }}
-          />
-        );
-      
-      case 'bazaars':
-        return (
-          <div className="content-section">
-            <div className="section-header">
-              <h3>My Bazaars</h3>
-              <button 
-                onClick={() => setActiveView('create-bazaar')}
-                className="action-btn primary"
-              >
-                Create New Bazaar
-              </button>
-            </div>
-            {loading ? (
-              <p>Loading bazaars...</p>
-            ) : bazaars.length === 0 ? (
-              <p>No bazaars created yet.</p>
-            ) : (
-              <div className="event-list">
-                {bazaars.map(bazaar => {
-                  const eventStatus = getEventStatus(bazaar.startDate, bazaar.endDate);
-
-                  return (
-                    <div key={bazaar._id} className="event-card">
-                      <div className="event-status-label">
-                        <span className={`event-status ${eventStatus.toLowerCase()}`}>
-                          {eventStatus}
-                        </span>
-                      </div>
-                      <h4>{bazaar.name}</h4>
-                      <p><strong>Location:</strong> {bazaar.location}</p>
-                      <p><strong>Starts:</strong> {formatDate(bazaar.startDate)}</p>
-                      <p><strong>Ends:</strong> {formatDate(bazaar.endDate)}</p>
-                      <p><strong>Registration Deadline:</strong> {formatDate(bazaar.registrationDeadline)}</p>
-                      <p><strong>Status:</strong> <span className={`status-badge ${bazaar.status.toLowerCase()}`}>{bazaar.status}</span></p>
-                      <button
-                        onClick={() => {
-                          setEditingBazaar(bazaar);
-                          setActiveView('edit-bazaar');
-                        }}
-                        disabled={new Date(bazaar.startDate) <= new Date()}
-                        className="edit-btn"
-                      >
-                        {new Date(bazaar.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
-                      </button>
-                      <button
-                        onClick={() => handleArchiveBazaar(bazaar._id, bazaar.name)}
-                        disabled={new Date(bazaar.startDate) <= new Date()}
-                        className="archive-btn"
-                      >
-                        Archive
-                      </button>
-                      <button
-                        onClick={() => handleExportRegistrations(bazaar._id, bazaar.name)}
-                        className="export-btn"
-                      >
-                        📊 Export Registrations
-                      </button>
-                      <button
-                        onClick={() => {
-                          setCurrentEventForRoles({
-                            eventId: bazaar._id,
-                            eventType: 'bazaar',
-                            eventName: bazaar.name
-                          });
-                          setIsRoleModalOpen(true);
-                        }}
-                        className="role-btn"
-                      >
-                        👥 Manage Roles
-                      </button>
-                      <button
-                        onClick={() => handleGenerateQRCode(bazaar._id, bazaar.name)}
-                        className="qr-btn"
-                      >
-                        📱 Generate QR Code
-                      </button>
-                      <button
-                        onClick={() => handleDeleteBazaar(bazaar._id, bazaar.name)}
-                        disabled={new Date(bazaar.startDate) <= new Date()}
-                        className="delete-btn"
-                      >
-                        Delete
-                      </button>
-                      <button
-                        onClick={() => setRatingsCommentsModal({
-                          isOpen: true,
-                          eventType: 'bazaar',
-                          eventId: bazaar._id
-                        })}
-                        className="ratings-btn"
-                        style={{
-                          padding: '8px 12px',
-                          borderRadius: '6px',
-                          border: '1px solid #667eea',
-                          background: '#EFF6FF',
-                          color: '#667eea',
-                          fontSize: '13px',
-                          fontWeight: '600',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s',
-                          marginTop: '8px'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.target.style.background = '#DBEAFE';
-                          e.target.style.borderColor = '#3B82F6';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.target.style.background = '#EFF6FF';
-                          e.target.style.borderColor = '#667eea';
-                        }}
-                      >
-                        ⭐ View Ratings & Comments
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      
-      case 'trips':
-        return (
-          <div className="content-section">
-            <div className="section-header">
-              <h3>My Trips</h3>
-              <button 
-                onClick={() => setActiveView('create-trip')}
-                className="action-btn primary"
-              >
-                Create New Trip
-              </button>
-            </div>
-            {loading ? (
-              <p>Loading trips...</p>
-            ) : trips.length === 0 ? (
-              <p>No trips created yet.</p>
-            ) : (
-              <div className="event-list">
-                {trips.map(trip => {
-                  const eventStatus = getEventStatus(trip.startDate, trip.endDate);
-
-                  return (
-                    <div key={trip._id} className="event-card">
-                      <div className="event-status-label">
-                        <span className={`event-status ${eventStatus.toLowerCase()}`}>
-                          {eventStatus}
-                        </span>
-                      </div>
-                      <h4>{trip.name}</h4>
-                      <p><strong>Location:</strong> {trip.location}</p>
-                      <p><strong>Price:</strong> ${trip.price}</p>
-                      <p><strong>Capacity:</strong> {trip.capacity}</p>
-                      <p><strong>Starts:</strong> {formatDate(trip.startDate)}</p>
-                      <p><strong>Ends:</strong> {formatDate(trip.endDate)}</p>
-                      <p><strong>Registration Deadline:</strong> {formatDate(trip.registrationDeadline)}</p>
-                      <p><strong>Status:</strong> <span className={`status-badge ${trip.status.toLowerCase()}`}>{trip.status}</span></p>
-                      <button
-                        onClick={() => {
-                          setEditingTrip(trip);
-                          setActiveView('edit-trip');
-                        }}
-                        disabled={new Date(trip.startDate) <= new Date()}
-                        className="edit-btn"
-                      >
-                        {new Date(trip.startDate) <= new Date() ? 'Cannot Edit (Started)' : 'Edit'}
-                      </button>
-                      <button
-                        onClick={() => handleArchiveTrip(trip._id, trip.name)}
-                        disabled={new Date(trip.startDate) <= new Date()}
-                        className="archive-btn"
-                      >
-                        Archive
-                      </button>
-                      <button
-                        onClick={() => handleExportRegistrations(trip._id, trip.name)}
-                        className="export-btn"
-                      >
-                        📊 Export Registrations
-                      </button>
-                      <button
-                        onClick={() => {
-                          setCurrentEventForRoles({
-                            eventId: trip._id,
-                            eventType: 'trip', 
-                            eventName: trip.name
-                          });
-                          setIsRoleModalOpen(true);
-                        }}
-                        className="role-btn"
-                      >
-                        👥 Manage Roles
-                      </button>
-                      <button
-                        onClick={() => handleDeleteTrip(trip._id, trip.name)}
-                        disabled={new Date(trip.startDate) <= new Date()}
-                        className="delete-btn"
-                      >
-                        Delete
-                      </button>
-                      <button
-                        onClick={() => setRatingsCommentsModal({
-                          isOpen: true,
-                          eventType: 'trip',
-                          eventId: trip._id
-                        })}
-                        className="ratings-btn"
-                        style={{
-                          padding: '8px 12px',
-                          borderRadius: '6px',
-                          border: '1px solid #667eea',
-                          background: '#EFF6FF',
-                          color: '#667eea',
-                          fontSize: '13px',
-                          fontWeight: '600',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s',
-                          marginTop: '8px'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.target.style.background = '#DBEAFE';
-                          e.target.style.borderColor = '#3B82F6';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.target.style.background = '#EFF6FF';
-                          e.target.style.borderColor = '#667eea';
-                        }}
-                      >
-                        ⭐ View Ratings & Comments
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-
-      case 'workshops':
-        return <WorkshopApprovalDashboard />;
-
-      case 'workshop-approval':
-        return <WorkshopManagement />;
-
-      case 'conferences':
-        return <ConferenceManagement />;
-
-      case 'vendor-applications':
-        return <VendorApplicationsList />;
-
-      case 'attendance-report':
-        return <AttendanceReport role="event_office" />;
-
-      case 'sales-report':
-        return <SalesReport role="event_office" />;
-      
-      case 'gym-sessions':
-        return <GymSessionManagement />;
-
-      case 'search':
-        return <EventSearch />;
-    
-
-      default:
-        return (
-          <div className="dashboard-content">
-            <div className="stats-grid">
-              <div className="stat-card">
-                <h3>Bazaars</h3>
-                <p className="stat-number">{bazaars.length}</p>
-                <button onClick={() => setActiveView('bazaars')}>View All</button>
-              </div>
-              
-              <div className="stat-card">
-                <h3>Trips</h3>
-                <p className="stat-number">{trips.length}</p>
-                <button onClick={() => setActiveView('trips')}>View All</button>
-              </div>
-
-              <div className="stat-card">
-                <h3>Workshops</h3>
-                <p className="stat-number">Pending Review</p>
-                <button onClick={() => setActiveView('workshops')}>Manage</button>
-              </div>
-
-              <div className="stat-card">
-                <h3>Conferences</h3>
-                <p className="stat-number">Manage</p>
-                <button onClick={() => setActiveView('conferences')}>View All</button>
-              </div>
-
-              <div className="stat-card">
-                <h3>Vendor Applications</h3>
-                <p className="stat-number">Manage</p>
-                <button onClick={() => setActiveView('vendor-applications')}>Review</button>
-              </div>
-
-              <div className="stat-card">
-                <h3>Gym Sessions</h3>
-                <p className="stat-number">Manage</p>
-                <button onClick={() => setActiveView('gym-sessions')}>View All</button>
-              </div>
-
-              <div className="stat-card">
-                <h3>Search</h3>
-                <p className="stat-number">All Events</p>
-                <button onClick={() => setActiveView('search')}>Advanced Search</button>
-              </div>
-            </div>
-            
-            <div className="quick-actions">
-              <h3>Quick Actions</h3>
-              <div className="action-buttons">
-                <button
-                  onClick={() => setActiveView('create-bazaar')}
-                  className="action-btn primary"
-                >
-                  Create New Bazaar
-                </button>
-                <button
-                  onClick={() => setActiveView('create-trip')}
-                  className="action-btn primary"
-                >
-                  Create New Trip
-                </button>
-                <button
-                  onClick={handleExportRegistrations}
-                  className="action-btn primary"
-                >
-                  📊 Export Registrations
-                </button>
-                <button
-                  onClick={() => setActiveView('conferences')}
-                  className="action-btn primary"
-                >
-                  Manage Conferences
-                </button>
-                <button
-                  onClick={() => setActiveView('workshops')}
-                  className="action-btn primary"
-                >
-                  Review Workshops
-                </button>
-                <button
-                  onClick={() => setActiveView('vendor-applications')}
-                  className="action-btn primary"
-                >
-                  Review Vendor Applications
-                </button>
-
-                <button
-                  onClick={() => setActiveView('gym-sessions')}
-                  className="action-btn primary"
-                >
-                  Manage Gym Sessions
-                </button>
-                <button
-                  onClick={() => setActiveView('search')}
-                  className="action-btn primary"
-                >
-                  🔍 Search All Events
-                </button>
-              </div>
-            </div>
-            
-            <div className="recent-events">
-              <h3>Recent Bazaars</h3>
-              {bazaars.slice(0, 3).map(bazaar => (
-                <div key={bazaar._id} className="recent-item">
-                  <span>{bazaar.name}</span>
-                  <small>{formatDate(bazaar.startDate)}</small>
-                </div>
-              ))}
-              {bazaars.length === 0 && <p>No bazaars yet</p>}
-              
-              <h3>Recent Trips</h3>
-              {trips.slice(0, 3).map(trip => (
-                <div key={trip._id} className="recent-item">
-                  <span>{trip.name}</span>
-                  <small>{formatDate(trip.startDate)}</small>
-                </div>
-              ))}
-              {trips.length === 0 && <p>No trips yet</p>}
-            </div>
-          </div>
-        );
+  const handleReject = async (type, id) => {
+    try {
+      if (type === 'workshop') {
+        await eventAPI.rejectWorkshop(id, 'Rejected by Event Office');
+      }
+      // TODO: Add vendor rejection when endpoint available
+      loadData();
+    } catch (error) {
+      console.error('Error rejecting:', error);
+      alert(error.message || 'Failed to reject.');
     }
   };
+
+  const menuItems = [
+    { id: 'home', label: 'Dashboard', icon: <HomeIcon />, onClick: () => setActiveTab('home') },
+    { divider: true, label: 'Events' },
+    { id: 'bazaars', label: 'Bazaars', icon: <StoreIcon />, onClick: () => setActiveTab('bazaars'), badge: bazaars.length || null },
+    { id: 'trips', label: 'Trips', icon: <MapIcon />, onClick: () => setActiveTab('trips'), badge: trips.length || null },
+    { id: 'workshops', label: 'Workshops', icon: <BookIcon />, onClick: () => setActiveTab('workshops'), badge: workshops.filter(w => w.status === 'pending').length || null },
+    { id: 'conferences', label: 'Conferences', icon: <CalendarIcon />, onClick: () => setActiveTab('conferences') },
+    { id: 'gym', label: 'Gym Sessions', icon: <GymIcon />, onClick: () => setActiveTab('gym') },
+    { divider: true, label: 'Management' },
+    { id: 'vendors', label: 'Vendor Apps', icon: <UsersIcon />, onClick: () => setActiveTab('vendors'), badge: vendorApplications.filter(v => v.status === 'pending').length || null },
+    { id: 'reports', label: 'Reports', icon: <ChartIcon />, onClick: () => setActiveTab('reports') },
+    { id: 'polls', label: 'Vendor Polls', icon: <VoteIcon />, onClick: () => setActiveTab('polls') },
+  ];
+
+  const formatDate = (date) => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  const getStatusColor = (status) => {
+    const colors = { pending: '#F59E0B', approved: '#10B981', rejected: '#EF4444', draft: '#6B7280', active: '#10B981' };
+    return colors[status] || '#6B7280';
+  };
+
+  const totalEvents = bazaars.length + trips.length + workshops.length + conferences.length + gymSessions.length;
+  const pendingApprovals = workshops.filter(w => w.status === 'pending').length + vendorApplications.filter(v => v.status === 'pending').length;
 
   return (
-    <div className="dashboard event-office-dashboard">
-      <header className="dashboard-header">
-        <div className="header-info">
-          <h1>Event Office Dashboard</h1>
-          <p>Welcome, {userData.firstName} {userData.lastName}!</p>
+    <DashboardLayout 
+      menuItems={menuItems}
+      title={activeTab === 'home' ? 'Event Office Dashboard' : undefined}
+      subtitle={activeTab === 'home' ? 'Manage all GUC events and activities' : undefined}
+    >
+      {loading ? (
+        <div className="dashboard-loading">
+          <div className="loading-spinner"></div>
+          <p>Loading...</p>
         </div>
-        <div className="header-actions" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <NotificationBell />
-          <LogoutButton />
-        </div>
-      </header>
-
-      <nav className="dashboard-nav">
-        <button 
-          onClick={() => setActiveView('dashboard')}
-          className={activeView === 'dashboard' ? 'active' : ''}
-        >
-          Dashboard
-        </button>
-
-        <button 
-          onClick={() => setActiveView('bazaars')}
-          className={activeView === 'bazaars' ? 'active' : ''}
-        >
-          Bazaars
-        </button>
-        <button 
-          onClick={() => setActiveView('trips')}
-          className={activeView === 'trips' ? 'active' : ''}
-        >
-          Trips
-        </button>
-        <button 
-          onClick={() => setActiveView('workshops')}
-          className={activeView === 'workshop-approval' ? 'active' : ''}
-        >
-          📋 Workshop Approval
-        </button>
-        <button 
-          onClick={() => setActiveView('conferences')}
-          className={activeView === 'conferences' ? 'active' : ''}
-        >
-          🎪 Conference Management
-        </button>
-        <button 
-          onClick={() => setActiveView('vendor-applications')}
-          className={activeView === 'vendor-applications' ? 'active' : ''}
-        >
-          🏢 Vendor Applications
-        </button>
-        <button 
-          onClick={() => setActiveView('loyalty-partners')}
-          className={activeView === 'loyalty-partners' ? 'active' : ''}
-        >
-          🎁 Loyalty Partners
-        </button>
-        <button 
-          onClick={() => setActiveView('attendance-report')}
-          className={activeView === 'attendance-report' ? 'active' : ''}
-        >
-          📊 Attendance Report
-        </button>
-        <button 
-          onClick={() => setActiveView('sales-report')}
-          className={activeView === 'sales-report' ? 'active' : ''}
-        >
-          💰 Sales Report
-        </button>
-        <button 
-          onClick={() => setActiveView('gym-sessions')}
-          className={activeView === 'gym-sessions' ? 'active' : ''}
-        >
-          🏋️ Gym Sessions
-        </button>
-        <button 
-          onClick={() => setActiveView('vendor-polls')}
-          className={activeView === 'vendor-polls' ? 'active' : ''}
-        >
-          🗳️ Vendor Polls
-        </button>
-        <button 
-          onClick={() => setActiveView('search')}
-          className={activeView === 'search' ? 'active' : ''}
-        >
-          🔍 Search All Events
-        </button>
-      </nav>
-
-      <main className="dashboard-main">
-        {renderContent()}
-      </main>
-
-      {isRoleModalOpen && (
-        <RoleSelectionModal
-          isOpen={isRoleModalOpen}
-          onClose={() => {
-            setIsRoleModalOpen(false);
-            setCurrentEventForRoles(null);
-          }}
-          onSave={handleManageRoles}
-          initialSelectedRoles={selectedRoles}
-        />
-      )}
-
-      {qrCodeModal.isOpen && (
-        <div className="modal-overlay" onClick={() => setQrCodeModal({ isOpen: false, qrCode: null, eventName: '' })}>
-          <div className="modal-content qr-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>QR Code for {qrCodeModal.eventName}</h3>
-              <button
-                className="close-btn"
-                onClick={() => setQrCodeModal({ isOpen: false, qrCode: null, eventName: '' })}
-              >
-                ×
-              </button>
-            </div>
-            <div className="modal-body">
-              {loading ? (
-                <div className="loading-state">
-                  <div className="spinner"></div>
-                  <p>Generating QR code...</p>
-                </div>
-              ) : qrCodeModal.qrCode ? (
-                <div className="qr-code-container">
-                  <img
-                    src={qrCodeModal.qrCode}
-                    alt={`QR Code for ${qrCodeModal.eventName}`}
-                    className="qr-code-image"
-                    style={{ 
-                      maxWidth: '300px', 
-                      maxHeight: '300px',
-                      border: '1px solid #ddd',
-                      borderRadius: '8px'
-                    }}
-                    onError={(e) => {
-                      console.error('❌ Error loading QR code image');
-                      console.log('QR code data:', qrCodeModal.qrCode?.substring(0, 100));
-                      alert('Failed to load QR code image. Please try again.');
-                    }}
-                    onLoad={() => console.log('✅ QR code image loaded successfully')}
-                  />
-                  <p>Scan this QR code to access the bazaar details</p>
-                  <div className="qr-actions">
-                    <button 
-                      onClick={() => {
-                        // Download QR code
-                        const link = document.createElement('a');
-                        link.href = qrCodeModal.qrCode;
-                        link.download = `qr-code-${qrCodeModal.eventName.replace(/\s+/g, '-')}.png`;
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                      }}
-                      className="action-btn primary"
-                    >
-                      📥 Download QR Code
-                    </button>
+      ) : (
+        <>
+          {/* HOME */}
+          {activeTab === 'home' && (
+            <div className="eo-home">
+              <div className="quick-stats">
+                <Card className="stat-card stat-events">
+                  <div className="stat-icon"><CalendarIcon /></div>
+                  <div className="stat-content">
+                    <span className="stat-value">{totalEvents}</span>
+                    <span className="stat-label">Total Events</span>
                   </div>
+                </Card>
+                <Card className="stat-card stat-registrations">
+                  <div className="stat-icon"><UsersIcon /></div>
+                  <div className="stat-content">
+                    <span className="stat-value">{vendorApplications.length}</span>
+                    <span className="stat-label">Vendor Applications</span>
+                  </div>
+                </Card>
+                <Card className="stat-card stat-wallet">
+                  <div className="stat-icon"><BellIcon /></div>
+                  <div className="stat-content">
+                    <span className="stat-value">{pendingApprovals}</span>
+                    <span className="stat-label">Pending Approvals</span>
+                  </div>
+                </Card>
+              </div>
+
+              <div className="quick-actions">
+                <h3>Quick Actions</h3>
+                <div className="actions-grid">
+                  <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('bazaar')}>New Bazaar</Button>
+                  <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('trip')}>New Trip</Button>
+                  <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('conference')}>New Conference</Button>
+                  <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('gym')}>New Gym Session</Button>
                 </div>
-              ) : (
-                <p>Failed to generate QR code. Please try again.</p>
+              </div>
+
+              {workshops.filter(w => w.status === 'pending').length > 0 && (
+                <section className="dashboard-section">
+                  <div className="section-header">
+                    <h2>Pending Workshop Approvals</h2>
+                  </div>
+                  <div className="pending-list">
+                    {workshops.filter(w => w.status === 'pending').slice(0, 3).map((workshop, i) => (
+                      <Card key={workshop._id} className={`pending-item stagger-${i + 1}`}>
+                        <div className="pending-info">
+                          <h4>{workshop.name}</h4>
+                          <span>{workshop.professors?.[0]?.name || 'Unknown Professor'}</span>
+                        </div>
+                        <div className="pending-actions">
+                          <Button variant="success" size="sm" onClick={() => handleApprove('workshop', workshop._id)}>Approve</Button>
+                          <Button variant="danger" size="sm" onClick={() => handleReject('workshop', workshop._id)}>Reject</Button>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </section>
               )}
             </div>
-          </div>
-        </div>
+          )}
+
+          {/* BAZAARS */}
+          {activeTab === 'bazaars' && (
+            <div className="events-page">
+              <div className="section-header">
+                <h2 className="page-title">Bazaars</h2>
+                <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('bazaar')}>Create Bazaar</Button>
+              </div>
+              <div className="events-grid large">
+                {bazaars.map((bazaar, i) => (
+                  <Card key={bazaar._id} className={`event-card stagger-${(i % 6) + 1}`} hover>
+                    <div className="event-type-badge" style={{ backgroundColor: getStatusColor(bazaar.status) }}>{bazaar.status}</div>
+                    <h3 className="event-title">{bazaar.name}</h3>
+                    <p className="event-description">{bazaar.description}</p>
+                    <div className="event-meta">
+                      <span>{formatDate(bazaar.startDate)}</span>
+                      <span>📍 {bazaar.location}</span>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TRIPS */}
+          {activeTab === 'trips' && (
+            <div className="events-page">
+              <div className="section-header">
+                <h2 className="page-title">Trips</h2>
+                <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('trip')}>Create Trip</Button>
+              </div>
+              <div className="events-grid large">
+                {trips.map((trip, i) => (
+                  <Card key={trip._id} className={`event-card stagger-${(i % 6) + 1}`} hover>
+                    <div className="event-type-badge" style={{ backgroundColor: getStatusColor(trip.status) }}>{trip.status}</div>
+                    <h3 className="event-title">{trip.name}</h3>
+                    <p className="event-description">{trip.description}</p>
+                    <div className="event-meta">
+                      <span>{formatDate(trip.startDate)}</span>
+                      <span>📍 {trip.location}</span>
+                    </div>
+                    <div className="event-footer">
+                      <div className="event-price">EGP {trip.price}</div>
+                      <span>{trip.participants?.length || 0}/{trip.capacity} registered</span>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* WORKSHOPS */}
+          {activeTab === 'workshops' && (
+            <div className="events-page">
+              <div className="section-header">
+                <h2 className="page-title">Workshops</h2>
+              </div>
+              <div className="workshops-tabs">
+                <span className="tab active">All ({workshops.length})</span>
+                <span className="tab">Pending ({workshops.filter(w => w.status === 'pending').length})</span>
+              </div>
+              <div className="events-grid large">
+                {workshops.map((workshop, i) => (
+                  <Card key={workshop._id} className={`event-card stagger-${(i % 6) + 1}`} hover>
+                    <div className="event-type-badge" style={{ backgroundColor: getStatusColor(workshop.status) }}>{workshop.status}</div>
+                    <h3 className="event-title">{workshop.name}</h3>
+                    <p className="event-description">{workshop.description}</p>
+                    <div className="event-meta">
+                      <span>{formatDate(workshop.startDate)}</span>
+                      <span>{workshop.registeredUsers?.length || 0}/{workshop.capacity}</span>
+                    </div>
+                    {workshop.status === 'pending' && (
+                      <div className="event-footer">
+                        <Button variant="success" size="sm" onClick={() => handleApprove('workshop', workshop._id)}>Approve</Button>
+                        <Button variant="danger" size="sm" onClick={() => handleReject('workshop', workshop._id)}>Reject</Button>
+                      </div>
+                    )}
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* CONFERENCES */}
+          {activeTab === 'conferences' && (
+            <div className="events-page">
+              <div className="section-header">
+                <h2 className="page-title">Conferences</h2>
+                <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('conference')}>Create Conference</Button>
+              </div>
+              {conferences.length > 0 ? (
+                <div className="events-grid large">
+                  {conferences.map((conf, i) => (
+                    <Card key={conf._id} className={`event-card stagger-${(i % 6) + 1}`} hover>
+                      <h3 className="event-title">{conf.name}</h3>
+                      <p className="event-description">{conf.description}</p>
+                      <div className="event-meta">
+                        <span>{formatDate(conf.startDate)}</span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-state-large">
+                  <CalendarIcon />
+                  <h3>No Conferences</h3>
+                  <p>Create your first conference</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* GYM */}
+          {activeTab === 'gym' && (
+            <div className="events-page">
+              <div className="section-header">
+                <h2 className="page-title">Gym Sessions</h2>
+                <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('gym')}>Create Session</Button>
+              </div>
+              <div className="events-grid large">
+                {gymSessions.map((session, i) => (
+                  <Card key={session._id} className={`event-card stagger-${(i % 6) + 1}`} hover>
+                    <h3 className="event-title">{session.name}</h3>
+                    <div className="event-meta">
+                      <span>{session.type}</span>
+                      <span>{formatDate(session.date)}</span>
+                      <span>{session.startTime} - {session.endTime}</span>
+                    </div>
+                    <div className="event-footer">
+                      <span>{session.registeredUsers?.length || 0}/{session.maxParticipants}</span>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* VENDORS */}
+          {activeTab === 'vendors' && (
+            <div className="vendors-page">
+              <h2 className="page-title">Vendor Applications</h2>
+              {vendorApplications.length > 0 ? (
+                <div className="vendors-list">
+                  {vendorApplications.map((app, i) => (
+                    <Card key={app._id} className={`vendor-card stagger-${(i % 6) + 1}`}>
+                      <div className="vendor-info">
+                        <h3>{app.companyName || 'Vendor'}</h3>
+                        <span className="vendor-email">{app.email}</span>
+                        <span className="vendor-bazaar">Applied to: {app.bazaarName}</span>
+                      </div>
+                      <div className="vendor-status" style={{ backgroundColor: getStatusColor(app.status) }}>
+                        {app.status}
+                      </div>
+                      {app.status === 'pending' && (
+                        <div className="vendor-actions">
+                          <Button variant="success" size="sm" onClick={() => handleApprove('vendor', app._id)}>Approve</Button>
+                          <Button variant="danger" size="sm" onClick={() => handleReject('vendor', app._id)}>Reject</Button>
+                        </div>
+                      )}
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-state-large">
+                  <UsersIcon />
+                  <h3>No Applications</h3>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* REPORTS */}
+          {activeTab === 'reports' && (
+            <div className="reports-page">
+              <h2 className="page-title">Reports</h2>
+              <div className="reports-grid">
+                <Card className="report-card" hover onClick={() => {}}>
+                  <ChartIcon />
+                  <h3>Attendance Report</h3>
+                  <p>View attendance statistics</p>
+                </Card>
+                <Card className="report-card" hover onClick={() => {}}>
+                  <ChartIcon />
+                  <h3>Sales Report</h3>
+                  <p>View revenue and payments</p>
+                </Card>
+                <Card className="report-card" hover onClick={() => {}}>
+                  <ChartIcon />
+                  <h3>Registration Report</h3>
+                  <p>View registration trends</p>
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {/* POLLS */}
+          {activeTab === 'polls' && (
+            <div className="polls-page">
+              <div className="section-header">
+                <h2 className="page-title">Vendor Polls</h2>
+                <Button variant="primary" icon={<PlusIcon />}>Create Poll</Button>
+              </div>
+              <div className="coming-soon">
+                <VoteIcon />
+                <h3>Vendor Polls</h3>
+                <p>Create polls to let users vote for vendors</p>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
-      {/* Enhanced Ratings Modal */}
-      <EnhancedRatingsModal
-        eventType={ratingsCommentsModal.eventType}
-        eventId={ratingsCommentsModal.eventId}
-        isOpen={ratingsCommentsModal.isOpen}
-        onClose={() => setRatingsCommentsModal({...ratingsCommentsModal, isOpen: false})}
-      />
-    </div>
+      {/* Create Modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title={`Create ${createType.charAt(0).toUpperCase() + createType.slice(1)}`}
+      >
+        <form onSubmit={handleCreate} className="create-form">
+          <Input
+            label="Name"
+            value={formData.name || ''}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder={`Enter ${createType} name`}
+            required
+          />
+          <div className="form-row">
+            <Input
+              label="Start Date"
+              type="datetime-local"
+              value={formData.startDate || ''}
+              onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+              required
+            />
+            <Input
+              label="End Date"
+              type="datetime-local"
+              value={formData.endDate || ''}
+              onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+              required
+            />
+          </div>
+          <Input
+            label="Location"
+            value={formData.location || ''}
+            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+            placeholder="Enter location"
+            required
+          />
+          {(createType === 'trip' || createType === 'conference') && (
+            <div className="form-row">
+              <Input
+                label="Capacity"
+                type="number"
+                value={formData.capacity || ''}
+                onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
+              />
+              <Input
+                label="Price (EGP)"
+                type="number"
+                value={formData.price || ''}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+              />
+            </div>
+          )}
+          <div className="form-group">
+            <label className="form-label">Description</label>
+            <textarea
+              className="form-textarea"
+              value={formData.description || ''}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              rows={4}
+            />
+          </div>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowCreateModal(false)}>Cancel</Button>
+            <Button type="submit" variant="primary" loading={creating}>Create</Button>
+          </Modal.Footer>
+        </form>
+      </Modal>
+    </DashboardLayout>
   );
 };
 

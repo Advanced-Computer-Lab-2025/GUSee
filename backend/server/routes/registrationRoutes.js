@@ -33,17 +33,31 @@ function getSessionId(req) {
 }
 
 async function resolveUserId(req) {
-  if (req.user?._id) return req.user._id; // if some auth already set it
+  if (req.user?._id) {
+    console.log('📝 [resolveUserId] Found user from req.user:', req.user._id);
+    return req.user._id; // if some auth already set it
+  }
+  
   const sid = getSessionId(req);
-  if (!sid) return null;
+  console.log('📝 [resolveUserId] Session ID from request:', sid);
+  
+  if (!sid) {
+    console.log('📝 [resolveUserId] No session ID found');
+    return null;
+  }
 
-  const u = await User.findOne({ sessionId: sid }).select("_id").lean();
+  const u = await User.findOne({ sessionId: sid }).select("_id email role").lean();
+  console.log('📝 [resolveUserId] User lookup result:', u);
+  
   if (u?._id) return u._id;
 
   if (Vendor) {
     const v = await Vendor.findOne({ sessionId: sid }).select("_id").lean();
+    console.log('📝 [resolveUserId] Vendor lookup result:', v);
     if (v?._id) return v._id;
   }
+  
+  console.log('📝 [resolveUserId] No user/vendor found for session');
   return null;
 }
 
@@ -81,28 +95,103 @@ router.get("/mine", async (req, res, next) => {
 // body: { kind: "workshop"|"trip", eventId, fullName, email, schoolId, eventName? }
 router.post("/", async (req, res, next) => {
   try {
+    // Debug logging
+    console.log('📝 [REGISTER] Incoming request');
+    console.log('📝 [REGISTER] Headers:', JSON.stringify({
+      'session-id': req.headers['session-id'],
+      'x-session-id': req.headers['x-session-id'],
+      'authorization': req.headers['authorization']
+    }));
+    console.log('📝 [REGISTER] Body:', JSON.stringify(req.body));
+    
+    const sessionId = getSessionId(req);
+    console.log('📝 [REGISTER] Extracted sessionId:', sessionId);
+    
     const userId = await resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    console.log('📝 [REGISTER] Resolved userId:', userId);
+    
+    if (!userId) {
+      console.log('❌ [REGISTER] No userId found - returning 401');
+      return res.status(401).json({ message: "Unauthorized" });
+    }
 
     const { kind, eventId, fullName, email, schoolId, eventName } = req.body || {};
-    requireFields({ kind, eventId, fullName, email, schoolId }, [
-      "kind",
-      "eventId",
-      "fullName",
-      "email",
-      "schoolId",
-    ]);
-
-    const KIND = String(kind).toLowerCase();
-    if (!["workshop", "trip", "gymsession"].includes(KIND)) {
-      const e = new Error("kind must be 'workshop', 'trip', or 'gymSession'");
-      e.status = 400;
-      throw e;
+    
+    // Validate required fields (schoolId can be empty string)
+    const missing = [];
+    if (!kind) missing.push("kind");
+    if (!eventId) missing.push("eventId");
+    if (!fullName) missing.push("fullName");
+    if (!email) missing.push("email");
+    if (schoolId === undefined || schoolId === null) missing.push("schoolId");
+    
+    if (missing.length) {
+      console.log('❌ [REGISTER] Missing fields:', missing);
+      return res.status(400).json({ 
+        success: false,
+        message: `Missing required field(s): ${missing.join(", ")}` 
+      });
     }
+
+    // Normalize event kind (handle variations like "gymSession" -> "gymsession")
+    let KIND = String(kind).toLowerCase();
+    // Map common variations
+    if (KIND === 'gymsession' || KIND === 'gym-session' || KIND === 'gym_session') {
+      KIND = 'gymsession';
+    }
+    
+    const validKinds = ["workshop", "trip", "gymsession", "bazaar", "conference"];
+    if (!validKinds.includes(KIND)) {
+      console.log('❌ [REGISTER] Invalid kind:', KIND);
+      return res.status(400).json({ 
+        success: false,
+        message: `Invalid event type. Must be one of: ${validKinds.join(', ')}` 
+      });
+    }
+    
+    console.log('✅ [REGISTER] Validated fields - kind:', KIND, 'eventId:', eventId);
 
     const eventObjId = toObjectIdMaybe(eventId);
 
-    // Create registration with PENDING payment status by default
+    // Ensure schoolId is always a string (even if empty)
+    const schoolIdValue = schoolId || '';
+    
+    // Fetch event to get price
+    let eventPrice = 0;
+    try {
+      let EventModel;
+      switch (KIND) {
+        case 'workshop':
+          EventModel = require('../models/Workshop');
+          break;
+        case 'trip':
+          EventModel = require('../models/Trip');
+          break;
+        case 'bazaar':
+          EventModel = require('../models/Bazaar');
+          break;
+        case 'conference':
+          EventModel = require('../models/Conference');
+          break;
+        case 'gymsession':
+          EventModel = require('../models/GymSession');
+          break;
+      }
+      
+      if (EventModel) {
+        const event = await EventModel.findById(eventObjId).select('price fee').lean();
+        if (event) {
+          eventPrice = event.price || event.fee || 0;
+          console.log('💰 [REGISTER] Event price:', eventPrice);
+        }
+      }
+    } catch (err) {
+      console.warn('⚠️ [REGISTER] Could not fetch event price:', err.message);
+    }
+    
+    console.log('✅ [REGISTER] Creating registration with schoolId:', schoolIdValue || '(empty string)');
+    
+    // Create registration - free events are automatically completed
     const reg = await Registration.findOneAndUpdate(
   { userId, kind: KIND, eventId: eventObjId },
   {
@@ -112,22 +201,46 @@ router.post("/", async (req, res, next) => {
       eventId: eventObjId,
       fullName,
       email,
-      schoolId,
+      schoolId: schoolIdValue, // Always set, even if empty string
       eventName,
-      paymentStatus: 'pending', // Start as pending for paid events
-      amount: 0, // Will be updated after payment
+      paymentStatus: eventPrice > 0 ? 'pending' : 'completed', // Free events are automatically completed
+      amount: eventPrice || 0, // Set the event price
     },
   },
   { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
 );
 
+    console.log('✅ [REGISTER] Registration created successfully:', reg._id);
     return res.status(201).json({ ok: true, registration: reg });
   } catch (err) {
+    console.error('❌ [REGISTER] Error:', err);
+    console.error('❌ [REGISTER] Error stack:', err.stack);
+    
+    // Ensure we always return JSON, never let Express default handler return HTML
     if (err?.code === 11000) {
       // unique (userId,kind,eventId) -> already registered
+      console.log('ℹ️ [REGISTER] Already registered');
       return res.status(200).json({ ok: true, message: "Already registered" });
     }
-    next(err);
+    
+    // Ensure all errors return JSON
+    const status = err.status || err.statusCode || 500;
+    const message = err.message || 'Registration failed';
+    
+    console.log(`❌ [REGISTER] Returning error ${status}:`, message);
+    
+    // Make absolutely sure we return JSON
+    res.status(status).json({ 
+      success: false,
+      message: message,
+      ...(process.env.NODE_ENV === 'development' && { 
+        stack: err.stack,
+        error: err.toString()
+      })
+    });
+    
+    // Don't call next() - we've already sent the response
+    return;
   }
 });
 

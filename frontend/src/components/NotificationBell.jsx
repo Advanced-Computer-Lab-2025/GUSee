@@ -36,9 +36,14 @@ const NotificationBell = () => {
         credentials: 'include'
       });
       
+      let notificationsData = [];
       if (notificationsRes.ok) {
         const data = await notificationsRes.json();
-        setNotifications(data.notifications || []);
+        // Handle different response formats
+        notificationsData = data.notifications || data.notification || data || [];
+        notificationsData = Array.isArray(notificationsData) ? notificationsData : [];
+        setNotifications(notificationsData);
+        console.log('🔔 NotificationBell: Loaded', notificationsData.length, 'notifications');
       } else {
         console.error('Failed to fetch notifications:', notificationsRes.status);
         setNotifications([]);
@@ -53,11 +58,13 @@ const NotificationBell = () => {
       
       if (countRes.ok) {
         const countData = await countRes.json();
-        setUnreadCount(countData.unreadCount || 0);
+        const count = countData.unreadCount || countData.count || 0;
+        setUnreadCount(count);
+        console.log('🔔 NotificationBell: Unread count:', count);
       } else {
         console.error('Failed to fetch unread count:', countRes.status);
         // Calculate from notifications if API fails
-        const unread = notifications.filter(n => !n.isRead).length;
+        const unread = notificationsData.filter(n => !n.isRead).length;
         setUnreadCount(unread);
       }
     } catch (error) {

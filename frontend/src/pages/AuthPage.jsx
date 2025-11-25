@@ -1,23 +1,70 @@
 import React, { useState } from 'react';
 import { authAPI } from '../services/api';
+import { Button, Input, Select, Card } from '../components/ui';
+import './AuthPage.css';
+
+// Import assets
+import Logo from '../assets/images/gusee_final_logo_transparent.png';
+import StudentIcon from '../assets/icons/icons8-student-24.png';
+import StaffIcon from '../assets/icons/icons8-staff-24.png';
+import TeacherIcon from '../assets/icons/icons8-teacher-50.png';
+import VendorIcon from '../assets/icons/icons8-vendor-50.png';
+import AdminIcon from '../assets/icons/icons8-admin-32.png';
+import EventsIcon from '../assets/icons/icons8-events-50.png';
+
+const ROLES = [
+  { id: 'student', label: 'Student', icon: StudentIcon, description: 'Access events, gym & more' },
+  { id: 'staff', label: 'Staff', icon: StaffIcon, description: 'University staff member' },
+  { id: 'ta', label: 'TA', icon: StaffIcon, description: 'Teaching Assistant' }, // Will update when TA icon is uploaded
+  { id: 'professor', label: 'Professor', icon: TeacherIcon, description: 'Create & manage workshops' },
+  { id: 'vendor', label: 'Vendor', icon: VendorIcon, description: 'Apply for bazaars & booths' },
+  { id: 'admin', label: 'Admin', icon: AdminIcon, description: 'System administrator', loginOnly: true },
+  { id: 'event_office', label: 'Event Office', icon: EventsIcon, description: 'Manage all events', loginOnly: true },
+];
 
 const AuthPage = () => {
+  const [step, setStep] = useState('role'); // 'role' | 'login' | 'signup'
+  const [selectedRole, setSelectedRole] = useState(null);
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({
     email: '',
     password: '',
-    role: '',
-    
     firstName: '',
     lastName: '',
     idNumber: '',
-    
     companyName: '',
     taxCard: '',
     logo: ''
   });
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState({ type: '', text: '' });
+
+  const handleRoleSelect = (role) => {
+    setSelectedRole(role);
+    setIsLogin(true);
+    setStep('login');
+    setMessage({ type: '', text: '' });
+  };
+
+  const handleBack = () => {
+    setStep('role');
+    setSelectedRole(null);
+    setMessage({ type: '', text: '' });
+    setFormData({
+      email: '',
+      password: '',
+      firstName: '',
+      lastName: '',
+      idNumber: '',
+      companyName: '',
+      taxCard: '',
+      logo: ''
+    });
+  };
+
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
 
   // Compress image before converting to base64
   const compressImage = (file, maxWidth = 1200, maxHeight = 1200, quality = 0.8) => {
@@ -29,8 +76,6 @@ const AuthPage = () => {
           const canvas = document.createElement('canvas');
           let width = img.width;
           let height = img.height;
-
-          // Calculate new dimensions
           if (width > height) {
             if (width > maxWidth) {
               height = (height * maxWidth) / width;
@@ -42,13 +87,10 @@ const AuthPage = () => {
               height = maxHeight;
             }
           }
-
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
-
-          // Convert to base64 with compression
           canvas.toBlob(
             (blob) => {
               if (!blob) {
@@ -72,90 +114,38 @@ const AuthPage = () => {
     });
   };
 
-  // Handle file upload for tax card or logo
   const handleFileUpload = async (field, file) => {
     if (!file) return;
-    
-    // Validate file type
     if (!file.type.startsWith('image/')) {
-      setMessage('Please upload a valid image file.');
+      setMessage({ type: 'error', text: 'Please upload a valid image file.' });
       return;
     }
-    
-    // Validate file size (max 10MB before compression)
     if (file.size > 10 * 1024 * 1024) {
-      setMessage('Image size must be less than 10MB.');
+      setMessage({ type: 'error', text: 'Image size must be less than 10MB.' });
       return;
     }
-    
     try {
-      setMessage('');
-      // Compress the image before converting to base64
+      setMessage({ type: '', text: '' });
       const compressedBase64 = await compressImage(file);
       setFormData({ ...formData, [field]: compressedBase64 });
     } catch (err) {
-      setMessage('Failed to process image. Please try again.');
-      console.error('Image compression error:', err);
+      setMessage({ type: 'error', text: 'Failed to process image. Please try again.' });
     }
   };
 
-  // Test backend connection
-  const testConnection = async () => {
-    try {
-      setMessage('Testing connection...');
-      const response = await fetch('http://localhost:4000/', {
-        method: 'GET',
-        credentials: 'include'
-      });
-      
-      if (response.ok) {
-        const data = await response.text();
-        setMessage(`✅ Backend is running! Response: ${data.substring(0, 100)}...`);
-      } else {
-        setMessage(`❌ Backend responded with status: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('Connection test failed:', error);
-      setMessage(`❌ Cannot connect to backend: ${error.message}`);
-    }
+  const getEmailPlaceholder = () => {
+    if (selectedRole?.id === 'student') return 'username@student.guc.edu.eg';
+    if (selectedRole?.id === 'vendor') return 'company@email.com';
+    return 'username@guc.edu.eg';
   };
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  // email placeholder based on role
-  const getEmailPlaceholder = (role) => {
-    if (role === 'student') return 'username@student.guc.edu.eg';
-    if (role === 'vendor') return 'company@email.com';
-    if (role && role !== 'vendor') return 'username@guc.edu.eg';
-    return 'Email';
-  };
-
-  const getEmailWarning = (email, role) => {
-    if (!email || role === 'vendor') return null;
-    
-    if (role === 'student' && !email.endsWith('@student.guc.edu.eg')) {
+  const validateEmail = (email) => {
+    if (!email || selectedRole?.id === 'vendor') return null;
+    if (selectedRole?.id === 'student' && !email.endsWith('@student.guc.edu.eg')) {
       return 'Students must use @student.guc.edu.eg';
     }
-    
-    if (role && role !== 'student' && role !== 'vendor' && !email.endsWith('@guc.edu.eg')) {
-      return `${role.charAt(0).toUpperCase() + role.slice(1)} must use @guc.edu.eg`;
-    }
-    
-    return null;
-  };
-
-  // Hardcoded account hints for login
-  const getAccountHint = (role) => {
-    if (role === 'admin') {
-      return 'Use: admin@guc.edu.eg / admin123';
-    }
-    if (role === 'event_office') {
-      return 'Use: events@guc.edu.eg / events123';
+    if (selectedRole?.id !== 'student' && selectedRole?.id !== 'vendor' && !email.endsWith('@guc.edu.eg')) {
+      return `${selectedRole?.label} must use @guc.edu.eg`;
     }
     return null;
   };
@@ -163,330 +153,281 @@ const AuthPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setMessage('');
+    setMessage({ type: '', text: '' });
 
     try {
-      let response;
-      
       if (isLogin) {
-        response = await authAPI.login({
+        const response = await authAPI.login({
           email: formData.email,
           password: formData.password,
-          role: formData.role
+          role: selectedRole.id
         });
         
-        setMessage('Login successful! Redirecting...');
-        
+        setMessage({ type: 'success', text: 'Login successful! Redirecting...' });
         localStorage.setItem('sessionId', response.sessionId);
-        localStorage.setItem('userRole', formData.role);
+        localStorage.setItem('userRole', selectedRole.id);
         localStorage.setItem('userData', JSON.stringify(response.user || response.vendor));
         
         setTimeout(() => {
-          window.location.href = `/${formData.role}-dashboard`;
+          window.location.href = '/';
         }, 1000);
-        
       } else {
-        // Signup 
-        if (formData.role === 'vendor') {
-          // Validate that tax card and logo are uploaded
+        // Signup
+        let payload = {
+          email: formData.email,
+          password: formData.password,
+          role: selectedRole.id
+        };
+
+        if (selectedRole.id === 'vendor') {
           if (!formData.taxCard || !formData.logo) {
-            setMessage('Please upload both tax card and logo to complete registration.');
+            setMessage({ type: 'error', text: 'Please upload both tax card and company logo.' });
             setLoading(false);
             return;
           }
-          response = await authAPI.signup({
+          payload = {
+            ...payload,
             companyName: formData.companyName,
-            email: formData.email,
-            password: formData.password,
-            role: formData.role,
             taxCard: formData.taxCard,
             logo: formData.logo
-          });
+          };
         } else {
-          response = await authAPI.signup({
+          payload = {
+            ...payload,
             firstName: formData.firstName,
             lastName: formData.lastName,
-            email: formData.email,
-            password: formData.password,
-            idNumber: formData.idNumber,
-            role: formData.role
-          });
+            idNumber: formData.idNumber
+          };
         }
 
-        // UPDATED: Show different messages based on role
-        if (formData.role === 'student') {
-          setMessage('Student account created! Please check your email for verification link before logging in.');
-        } else if (['staff', 'ta', 'professor'].includes(formData.role)) {
-          setMessage('Registration request submitted! Please wait for admin approval. You will receive a verification email after approval.');
+        await authAPI.signup(payload);
+
+        if (selectedRole.id === 'student') {
+          setMessage({ type: 'success', text: 'Account created! Please check your email for verification.' });
         } else {
-          setMessage('Registration request submitted! Please wait for admin approval.');
+          setMessage({ type: 'success', text: 'Registration submitted! Please wait for admin approval.' });
         }
         
-        setIsLogin(true); 
+        setTimeout(() => {
+          setIsLogin(true);
+        }, 2000);
       }
-      
     } catch (error) {
-      console.error('Login/Signup error:', error);
-      
-      // Handle network connectivity issues
-      if (error.name === 'TypeError' && error.message.includes('fetch')) {
-        setMessage('Network error: Unable to connect to server. Please check if the backend is running on port 4000.');
-      } else if (error.message.includes('Failed to fetch')) {
-        setMessage('Connection failed: Cannot reach the server. Please ensure the backend is running and accessible.');
-      } else if (error.message.includes('verify your email') || error.message.includes('verification')) {
-        setMessage(`${error.message} Please check your email for the verification link.`);
-      } else if (error.message.includes('pending admin approval')) {
-        setMessage('Your account is pending admin approval. Please wait for approval and check your email afterwards.');
-      } else {
-        setMessage(error.message || 'Something went wrong');
-      }
+      setMessage({ type: 'error', text: error.message || 'Something went wrong. Please try again.' });
     } finally {
       setLoading(false);
     }
   };
 
-  const toggleMode = () => {
-    setIsLogin(!isLogin);
-    setMessage('');
-    setFormData({
-      email: '',
-      password: '',
-      role: '',
-      firstName: '',
-      lastName: '',
-      idNumber: '',
-      companyName: '',
-      taxCard: '',
-      logo: ''
-    });
-  };
-
-  const emailWarning = getEmailWarning(formData.email, formData.role);
-  const accountHint = getAccountHint(formData.role);
-
-  const showUserFields = !isLogin && formData.role && formData.role !== 'vendor' && formData.role !== 'admin' && formData.role !== 'event_office';
-  const showVendorField = !isLogin && formData.role === 'vendor';
+  const emailError = validateEmail(formData.email);
+  const roleData = ROLES.find(r => r.id === selectedRole?.id);
+  const canSignup = !roleData?.loginOnly;
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <h2>{isLogin ? 'Login' : 'Sign Up'}</h2>
-        
-        {/* ADDED: Verification info note */}
-        {!isLogin && (
-          <div className="verification-note" style={{
-            backgroundColor: '#e3f2fd',
-            padding: '10px',
-            borderRadius: '4px',
-            marginBottom: '15px',
-            fontSize: '14px'
-          }}>
-            <strong>Note:</strong> {formData.role === 'student' 
-              ? 'Students will receive verification email immediately' 
-              : 'Staff/TA/Professor will receive verification email after admin approval'}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          {/* Role Selection */}
-          <div className="form-group">
-            <label>I am a:</label>
-            <select 
-              name="role" 
-              value={formData.role} 
-              onChange={handleChange} 
-              required
-            >
-              <option value="">Select Role</option>
-              <option value="student">Student</option>
-              <option value="staff">Staff</option>
-              <option value="ta">TA</option>
-              <option value="professor">Professor</option>
-              <option value="vendor">Vendor</option>
-              {isLogin && (
-                <>
-                  <option value="admin">Admin</option>
-                  <option value="event_office">Event Office</option>
-                </>
-              )}
-            </select>
-            {!isLogin && (
-              <small className="note">
-                Note: Admin and Event Office accounts are created by system administrators
-              </small>
-            )}
-          </div>
-
-          {isLogin && accountHint && (
-            <div className="account-hint">
-              <small>{accountHint}</small>
-            </div>
-          )}
-
-          {/* User Fields (Signup only) */}
-          {showUserFields && (
-            <>
-              <div className="form-group">
-                <input
-                  type="text"
-                  name="firstName"
-                  placeholder="First Name"
-                  value={formData.firstName}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <input
-                  type="text"
-                  name="lastName"
-                  placeholder="Last Name"
-                  value={formData.lastName}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <input
-                  type="text"
-                  name="idNumber"
-                  placeholder="ID Number"
-                  value={formData.idNumber}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-            </>
-          )}
-
-          {/* Vendor Fields (Signup only) */}
-          {showVendorField && (
-            <>
-              <div className="form-group">
-                <input
-                  type="text"
-                  name="companyName"
-                  placeholder="Company Name"
-                  value={formData.companyName}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
-                  Tax Card (Required)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files[0];
-                    if (file) handleFileUpload('taxCard', file);
-                  }}
-                  style={{ width: '100%', padding: '8px' }}
-                  required
-                />
-                {formData.taxCard && (
-                  <div style={{ marginTop: '8px' }}>
-                    <img 
-                      src={formData.taxCard} 
-                      alt="Tax Card Preview" 
-                      style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
-                    />
-                    <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ Tax card uploaded</p>
-                  </div>
-                )}
-              </div>
-              <div className="form-group">
-                <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
-                  Company Logo (Required)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files[0];
-                    if (file) handleFileUpload('logo', file);
-                  }}
-                  style={{ width: '100%', padding: '8px' }}
-                  required
-                />
-                {formData.logo && (
-                  <div style={{ marginTop: '8px' }}>
-                    <img 
-                      src={formData.logo} 
-                      alt="Logo Preview" 
-                      style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
-                    />
-                    <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ Logo uploaded</p>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* Email and Password */}
-          <div className="form-group">
-            <input
-              type="email"
-              name="email"
-              placeholder={getEmailPlaceholder(formData.role)}
-              value={formData.email}
-              onChange={handleChange}
-              required
-            />
-            {emailWarning && (
-              <small className="warning">{emailWarning}</small>
-            )}
-          </div>
-
-          <div className="form-group">
-            <input
-              type="password"
-              name="password"
-              placeholder="Password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              minLength="6"
-            />
-          </div>
-
-          <button type="submit" disabled={loading}>
-            {loading ? 'Processing...' : (isLogin ? 'Login' : 'Sign Up')}
-          </button>
-        </form>
-
-        {/* Test Connection Button */}
-        <div style={{ marginTop: '10px', textAlign: 'center' }}>
-          <button 
-            type="button" 
-            onClick={testConnection}
-            style={{
-              padding: '8px 16px',
-              fontSize: '12px',
-              backgroundColor: '#f0f0f0',
-              border: '1px solid #ccc',
-              borderRadius: '4px',
-              cursor: 'pointer'
-            }}
-          >
-            Test Backend Connection
-          </button>
+    <div className="auth-page">
+      <div className="auth-container">
+        {/* Logo */}
+        <div className="auth-logo">
+          <img src={Logo} alt="GUSee" />
         </div>
 
-        {message && (
-          <div className={`message ${message.includes('successful') || message.includes('created') || message.includes('submitted') || message.includes('✅') ? 'success' : 'error'}`}>
-            {message}
+        {/* Role Selection Step */}
+        {step === 'role' && (
+          <div className="auth-role-selection animate-fadeInUp">
+            <h1 className="auth-title">Continue As</h1>
+            <div className="auth-title-underline"></div>
+            
+            <div className="auth-roles-grid">
+              {ROLES.filter(role => !role.loginOnly || isLogin).map((role, index) => (
+                <button
+                  key={role.id}
+                  className={`auth-role-card stagger-${index + 1}`}
+                  onClick={() => handleRoleSelect(role)}
+                >
+                  <div className="auth-role-icon">
+                    <img src={role.icon} alt={role.label} />
+                  </div>
+                  <span className="auth-role-label">{role.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <p className="auth-tagline">Tailored experience for every role.</p>
           </div>
         )}
 
-        <p className="toggle-mode">
-          {isLogin ? "Don't have an account? " : "Already have an account? "}
-          <button type="button" onClick={toggleMode} className="link-btn">
-            {isLogin ? 'Sign Up' : 'Login'}
-          </button>
-        </p>
+        {/* Login/Signup Step */}
+        {step === 'login' && selectedRole && (
+          <div className="auth-form-container animate-fadeInUp">
+            <button className="auth-back-btn" onClick={handleBack}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+              Back
+            </button>
+
+            <div className="auth-form-header">
+              <div className="auth-selected-role">
+                <img src={roleData?.icon} alt={roleData?.label} />
+              </div>
+              <h2 className="auth-form-title">
+                {isLogin ? 'Welcome Back' : 'Create Account'}
+              </h2>
+              <p className="auth-form-subtitle">
+                {isLogin 
+                  ? `Sign in as ${roleData?.label}` 
+                  : `Register as ${roleData?.label}`
+                }
+              </p>
+            </div>
+
+            {/* Login hints for admin/event_office */}
+            {isLogin && (selectedRole.id === 'admin' || selectedRole.id === 'event_office') && (
+              <div className="auth-hint">
+                <strong>Demo Account:</strong> {selectedRole.id === 'admin' ? 'admin@guc.edu.eg' : 'events@guc.edu.eg'} / {selectedRole.id === 'admin' ? 'admin123' : 'events123'}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="auth-form">
+              {/* Signup fields */}
+              {!isLogin && (
+                <>
+                  {selectedRole.id === 'vendor' ? (
+                    <Input
+                      label="Company Name"
+                      name="companyName"
+                      value={formData.companyName}
+                      onChange={handleChange}
+                      placeholder="Enter your company name"
+                      required
+                    />
+                  ) : (
+                    <>
+                      <div className="auth-form-row">
+                        <Input
+                          label="First Name"
+                          name="firstName"
+                          value={formData.firstName}
+                          onChange={handleChange}
+                          placeholder="First name"
+                          required
+                        />
+                        <Input
+                          label="Last Name"
+                          name="lastName"
+                          value={formData.lastName}
+                          onChange={handleChange}
+                          placeholder="Last name"
+                          required
+                        />
+                      </div>
+                      <Input
+                        label="ID Number"
+                        name="idNumber"
+                        value={formData.idNumber}
+                        onChange={handleChange}
+                        placeholder="Enter your ID number"
+                        required
+                      />
+                    </>
+                  )}
+                </>
+              )}
+
+              <Input
+                label="Email"
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder={getEmailPlaceholder()}
+                error={emailError}
+                required
+              />
+
+              <Input
+                label="Password"
+                type="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                placeholder="Enter your password"
+                required
+              />
+
+              {/* Vendor file uploads */}
+              {!isLogin && selectedRole.id === 'vendor' && (
+                <div className="auth-file-uploads">
+                  <div className="auth-file-upload">
+                    <label className="auth-file-label">Tax Card</label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleFileUpload('taxCard', e.target.files[0])}
+                      className="auth-file-input"
+                    />
+                    {formData.taxCard && (
+                      <div className="auth-file-preview">
+                        <img src={formData.taxCard} alt="Tax Card" />
+                        <span className="auth-file-success">✓ Uploaded</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="auth-file-upload">
+                    <label className="auth-file-label">Company Logo</label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleFileUpload('logo', e.target.files[0])}
+                      className="auth-file-input"
+                    />
+                    {formData.logo && (
+                      <div className="auth-file-preview">
+                        <img src={formData.logo} alt="Logo" />
+                        <span className="auth-file-success">✓ Uploaded</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={loading}
+              >
+                {isLogin ? 'Sign In' : 'Create Account'}
+              </Button>
+            </form>
+
+            {/* Message */}
+            {message.text && (
+              <div className={`auth-message auth-message-${message.type}`}>
+                {message.text}
+              </div>
+            )}
+
+            {/* Toggle login/signup */}
+            {canSignup && (
+              <p className="auth-toggle">
+                {isLogin ? "Don't have an account? " : "Already have an account? "}
+                <button 
+                  type="button" 
+                  onClick={() => {
+                    setIsLogin(!isLogin);
+                    setMessage({ type: '', text: '' });
+                  }}
+                  className="auth-toggle-btn"
+                >
+                  {isLogin ? 'Sign Up' : 'Sign In'}
+                </button>
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

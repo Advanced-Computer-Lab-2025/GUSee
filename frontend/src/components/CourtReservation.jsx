@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import './CourtReservation.css';
 
 const CourtReservation = () => {
   const [courts, setCourts] = useState([]);
   const [selectedDate, setSelectedDate] = useState('');
   const [myReservations, setMyReservations] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState({ type: '', text: '' });
+  const [selectedCourt, setSelectedCourt] = useState(null);
 
   // Get student email from localStorage
   const getStudentEmail = () => {
@@ -23,7 +25,8 @@ const CourtReservation = () => {
   const loadCourtsAvailability = async (date) => {
     try {
       setLoading(true);
-      const response = await fetch(`http://localhost:4000/api/courts/availability?date=${date}`);
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${API_ROOT}/api/courts/availability?date=${date}`);
       
       if (!response.ok) {
         throw new Error('Failed to load courts');
@@ -32,7 +35,7 @@ const CourtReservation = () => {
       const data = await response.json();
       setCourts(data.courts || []);
     } catch (error) {
-      setMessage('❌ Failed to load courts: ' + error.message);
+      setMessage({ type: 'error', text: 'Failed to load courts: ' + error.message });
     } finally {
       setLoading(false);
     }
@@ -46,7 +49,8 @@ const CourtReservation = () => {
         return;
       }
 
-      const response = await fetch(`http://localhost:4000/api/courts/reservations/my?studentEmail=${studentEmail}`);
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${API_ROOT}/api/courts/reservations/my?studentEmail=${studentEmail}`);
       
       if (!response.ok) {
         throw new Error('Failed to load reservations');
@@ -67,15 +71,16 @@ const CourtReservation = () => {
   const makeReservation = async (courtId, timeSlot) => {
     try {
       setLoading(true);
-      setMessage('');
+      setMessage({ type: '', text: '' });
       
       const studentEmail = getStudentEmail();
       if (!studentEmail) {
-        setMessage('❌ Student email not found');
+        setMessage({ type: 'error', text: 'Student email not found' });
         return;
       }
       
-      const response = await fetch('http://localhost:4000/api/courts/reservations', {
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${API_ROOT}/api/courts/reservations`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -93,30 +98,38 @@ const CourtReservation = () => {
         throw new Error(errorData.message || 'Failed to make reservation');
       }
 
-      setMessage('✅ Reservation created successfully!');
+      setMessage({ type: 'success', text: 'Reservation created successfully! 🎉' });
       
       // Reload data
-      loadCourtsAvailability(selectedDate);
-      loadMyReservations();
+      await loadCourtsAvailability(selectedDate);
+      await loadMyReservations();
+      
+      // Clear message after 3 seconds
+      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
       
     } catch (error) {
-      setMessage('❌ ' + error.message);
+      setMessage({ type: 'error', text: error.message });
     } finally {
       setLoading(false);
     }
   };
 
   const cancelReservation = async (reservationId) => {
+    if (!window.confirm('Are you sure you want to cancel this reservation?')) {
+      return;
+    }
+
     try {
       setLoading(true);
       
       const studentEmail = getStudentEmail();
       if (!studentEmail) {
-        setMessage('❌ Student email not found');
+        setMessage({ type: 'error', text: 'Student email not found' });
         return;
       }
 
-      const response = await fetch(`http://localhost:4000/api/courts/reservations/${reservationId}`, {
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${API_ROOT}/api/courts/reservations/${reservationId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -130,169 +143,233 @@ const CourtReservation = () => {
         throw new Error('Failed to cancel reservation');
       }
 
-      setMessage('✅ Reservation cancelled successfully!');
+      setMessage({ type: 'success', text: 'Reservation cancelled successfully!' });
       
       // Reload data
-      loadCourtsAvailability(selectedDate);
-      loadMyReservations();
+      await loadCourtsAvailability(selectedDate);
+      await loadMyReservations();
+      
+      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
       
     } catch (error) {
-      setMessage('❌ ' + error.message);
+      setMessage({ type: 'error', text: error.message });
     } finally {
       setLoading(false);
     }
   };
 
   const getCourtIcon = (type) => {
-    switch (type) {
-      case 'basketball': return '🏀';
-      case 'tennis': return '🎾';
-      case 'football': return '⚽';
-      default: return '🏟️';
-    }
+    const icons = {
+      basketball: '🏀',
+      tennis: '🎾',
+      football: '⚽',
+      volleyball: '🏐',
+      badminton: '🏸',
+      squash: '🎯'
+    };
+    return icons[type?.toLowerCase()] || '🏟️';
+  };
+
+  const getCourtColor = (type) => {
+    const colors = {
+      basketball: '#FF6B35',
+      tennis: '#4ECDC4',
+      football: '#45B7D1',
+      volleyball: '#FFA07A',
+      badminton: '#98D8C8',
+      squash: '#F7DC6F'
+    };
+    return colors[type?.toLowerCase()] || '#6B7280';
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
   };
 
   const todaysReservations = myReservations.filter(res => 
     new Date(res.date).toISOString().split('T')[0] === selectedDate
   );
 
+  const availableSlotsCount = courts.reduce((total, court) => 
+    total + (court.availableSlots?.filter(s => s.available).length || 0), 0
+  );
+
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '20px' }}>
-      <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-        <h1 style={{ marginBottom: '10px' }}>🏟️ Court Reservations</h1>
-        <p style={{ color: '#666', marginBottom: '20px' }}>
-          Reserve courts from 11:00 AM to 4:00 PM
-        </p>
+    <div className="court-reservation-container">
+      <div className="court-header">
+        <div className="court-header-content">
+          <h1 className="court-title">🏟️ Court Reservations</h1>
+          <p className="court-subtitle">Reserve courts from 11:00 AM to 4:00 PM</p>
+        </div>
         
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ marginRight: '10px', fontWeight: 'bold' }}>
-            Select Date:
-          </label>
+        <div className="date-selector-wrapper">
+          <label className="date-label">Select Date</label>
           <input
             type="date"
             value={selectedDate}
             onChange={(e) => handleDateChange(e.target.value)}
-            style={{
-              padding: '8px 12px',
-              borderRadius: '6px',
-              border: '1px solid #ccc',
-              fontSize: '16px'
-            }}
+            className="date-input"
             min={new Date().toISOString().split('T')[0]}
           />
+          <div className="date-display">{formatDate(selectedDate)}</div>
         </div>
       </div>
 
-      {message && (
-        <div style={{
-          padding: '12px',
-          marginBottom: '20px',
-          borderRadius: '6px',
-          background: message.includes('❌') ? '#ffebee' : '#e8f5e8',
-          color: message.includes('❌') ? '#c62828' : '#2e7d32',
-          textAlign: 'center',
-          fontWeight: 'bold'
-        }}>
-          {message}
+      {message.text && (
+        <div className={`court-message ${message.type}`}>
+          {message.text}
         </div>
       )}
 
-      {/* My Reservations */}
-      <div style={{ marginBottom: '40px' }}>
-        <h2 style={{ borderBottom: '2px solid #333', paddingBottom: '10px' }}>
-          My Reservations for {selectedDate}
-        </h2>
-        {todaysReservations.length > 0 ? (
-          <div style={{ display: 'grid', gap: '10px' }}>
-            {todaysReservations.map((reservation) => (
-              <div key={reservation._id} style={{
-                padding: '15px',
-                border: '1px solid #4caf50',
-                borderRadius: '8px',
-                background: '#e8f5e8',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
-                <div>
-                  <strong>{reservation.courtId?.name || 'Unknown Court'}</strong> - {reservation.timeSlot}
-                </div>
-                <button
-                  onClick={() => cancelReservation(reservation._id)}
-                  disabled={loading}
-                  style={{
-                    padding: '6px 12px',
-                    background: '#f44336',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '4px',
-                    cursor: loading ? 'not-allowed' : 'pointer'
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
-            ))}
+      {/* Stats Cards */}
+      <div className="court-stats">
+        <div className="stat-card">
+          <div className="stat-icon">🏟️</div>
+          <div className="stat-content">
+            <div className="stat-value">{courts.length}</div>
+            <div className="stat-label">Available Courts</div>
           </div>
-        ) : (
-          <p style={{ color: '#666', textAlign: 'center', padding: '20px' }}>
-            No reservations for this date.
-          </p>
-        )}
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon">⏰</div>
+          <div className="stat-content">
+            <div className="stat-value">{availableSlotsCount}</div>
+            <div className="stat-label">Available Slots</div>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon">📅</div>
+          <div className="stat-content">
+            <div className="stat-value">{todaysReservations.length}</div>
+            <div className="stat-label">My Reservations</div>
+          </div>
+        </div>
       </div>
 
-      {/* Available Courts */}
-      <div>
-        <h2 style={{ borderBottom: '2px solid #333', paddingBottom: '10px', marginBottom: '20px' }}>
-          Available Courts ({courts.length})
-        </h2>
-        {loading ? (
-          <p style={{ textAlign: 'center', padding: '40px' }}>Loading courts...</p>
-        ) : courts.length === 0 ? (
-          <p style={{ textAlign: 'center', padding: '40px', color: '#666' }}>No courts available.</p>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-            {courts.map((court) => (
-              <div key={court._id} style={{
-                border: '1px solid #ddd',
-                borderRadius: '12px',
-                padding: '20px',
-                background: 'white',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '15px' }}>
-                  <span style={{ fontSize: '2em', marginRight: '10px' }}>{getCourtIcon(court.type)}</span>
-                  <div>
-                    <h3 style={{ margin: 0 }}>{court.name}</h3>
-                    <p style={{ margin: 0, color: '#666', fontSize: '14px' }}>{court.location}</p>
+      {/* My Reservations */}
+      {todaysReservations.length > 0 && (
+        <div className="my-reservations-section">
+          <h2 className="section-title">
+            <span className="title-icon">📋</span>
+            My Reservations for {formatDate(selectedDate)}
+          </h2>
+          <div className="reservations-grid">
+            {todaysReservations.map((reservation) => {
+              const court = courts.find(c => c._id === reservation.courtId?._id || c._id === reservation.courtId);
+              return (
+                <div key={reservation._id} className="reservation-card">
+                  <div className="reservation-header">
+                    <div className="reservation-icon" style={{ 
+                      background: `linear-gradient(135deg, ${getCourtColor(court?.type)} 0%, ${getCourtColor(court?.type)}80 100%)` 
+                    }}>
+                      {getCourtIcon(court?.type)}
+                    </div>
+                    <div className="reservation-info">
+                      <h3 className="reservation-court-name">
+                        {court?.name || reservation.courtId?.name || 'Unknown Court'}
+                      </h3>
+                      <p className="reservation-location">{court?.location || 'GUC'}</p>
+                    </div>
                   </div>
+                  <div className="reservation-time">
+                    <span className="time-icon">⏰</span>
+                    <span className="time-slot">{reservation.timeSlot}</span>
+                  </div>
+                  <button
+                    onClick={() => cancelReservation(reservation._id)}
+                    disabled={loading}
+                    className="cancel-reservation-btn"
+                  >
+                    {loading ? 'Cancelling...' : 'Cancel Reservation'}
+                  </button>
                 </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
-                <div style={{ marginTop: '15px' }}>
-                  <h4 style={{ marginBottom: '10px' }}>Available Time Slots:</h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {court.availableSlots.map((slotInfo) => (
-                      <button
-                        key={slotInfo.slot}
-                        onClick={() => makeReservation(court._id, slotInfo.slot)}
-                        disabled={!slotInfo.available || loading}
-                        style={{
-                          padding: '10px',
-                          border: `1px solid ${slotInfo.available ? '#4caf50' : '#ccc'}`,
-                          background: slotInfo.available ? '#e8f5e8' : '#f5f5f5',
-                          color: slotInfo.available ? '#2e7d32' : '#999',
-                          borderRadius: '6px',
-                          cursor: slotInfo.available ? 'pointer' : 'not-allowed',
-                          fontWeight: 'bold'
-                        }}
-                      >
-                        {slotInfo.slot} {slotInfo.available ? '✅' : '❌'}
-                      </button>
-                    ))}
+      {/* Available Courts */}
+      <div className="courts-section">
+        <h2 className="section-title">
+          <span className="title-icon">🏟️</span>
+          Available Courts
+        </h2>
+        
+        {loading ? (
+          <div className="loading-state">
+            <div className="spinner"></div>
+            <p>Loading courts...</p>
+          </div>
+        ) : courts.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-icon">🏟️</div>
+            <h3>No courts available</h3>
+            <p>Try selecting a different date</p>
+          </div>
+        ) : (
+          <div className="courts-grid">
+            {courts.map((court) => {
+              const availableCount = court.availableSlots?.filter(s => s.available).length || 0;
+              const totalSlots = court.availableSlots?.length || 0;
+              
+              return (
+                <div 
+                  key={court._id} 
+                  className={`court-card ${selectedCourt === court._id ? 'selected' : ''}`}
+                  onClick={() => setSelectedCourt(selectedCourt === court._id ? null : court._id)}
+                >
+                  <div className="court-card-header" style={{
+                    background: `linear-gradient(135deg, ${getCourtColor(court.type)} 0%, ${getCourtColor(court.type)}80 100%)`
+                  }}>
+                    <div className="court-icon-large">{getCourtIcon(court.type)}</div>
+                    <div className="court-header-info">
+                      <h3 className="court-name">{court.name}</h3>
+                      <p className="court-location">📍 {court.location}</p>
+                    </div>
+                  </div>
+
+                  <div className="court-card-body">
+                    <div className="court-availability-badge">
+                      <span className="badge-icon">✅</span>
+                      <span className="badge-text">
+                        {availableCount} of {totalSlots} slots available
+                      </span>
+                    </div>
+
+                    <div className="time-slots-container">
+                      <h4 className="slots-title">Available Time Slots:</h4>
+                      <div className="time-slots-grid">
+                        {court.availableSlots?.map((slotInfo) => (
+                          <button
+                            key={slotInfo.slot}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              makeReservation(court._id, slotInfo.slot);
+                            }}
+                            disabled={!slotInfo.available || loading}
+                            className={`time-slot-btn ${slotInfo.available ? 'available' : 'unavailable'}`}
+                          >
+                            <span className="slot-time">{slotInfo.slot}</span>
+                            {slotInfo.available ? (
+                              <span className="slot-status">✓</span>
+                            ) : (
+                              <span className="slot-status">✗</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

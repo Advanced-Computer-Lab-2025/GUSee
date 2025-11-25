@@ -1,106 +1,93 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { authAPI } from '../services/api';
+import { Button, Card } from '../components/ui';
+import './AuthPage.css';
+
+import Logo from '../assets/images/gusee_final_logo_transparent.png';
 
 const VerifyEmailPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [message, setMessage] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [status, setStatus] = useState('verifying'); // 'verifying' | 'success' | 'error'
+  const [message, setMessage] = useState('Verifying your email...');
 
   useEffect(() => {
-      console.log('🎯 VerifyEmailPage MOUNTED - URL:', window.location.href);
     const verifyEmail = async () => {
-      const userId = searchParams.get('userId');
-          
-      if (!userId) {
-        setMessage('Invalid verification link. No user ID provided.');
-        setIsLoading(false);
+      const token = searchParams.get('token');
+      
+      if (!token) {
+        setStatus('error');
+        setMessage('Invalid verification link. No token provided.');
         return;
       }
 
       try {
-        console.log(' Calling backend API...'); // DEBUG
-        // CALL THE BACKEND API TO VERIFY
-        const response = await axios.get(`http://localhost:4000/api/verify/email?userId=${userId}`);
-        
-        console.log(' Backend response:', response.data); // DEBUG
-        
-        setMessage(response.data.message);
-        setIsSuccess(true);
-        
-        // Redirect to login after 3 seconds
-        setTimeout(() => {
-          navigate('/login');
-        }, 3000);
-        
+        await authAPI.verifyEmail(token);
+        setStatus('success');
+        setMessage('Your email has been verified successfully!');
       } catch (error) {
-        console.error('❌ Verification error:', error);
-        console.error('❌ Error details:', error.response?.data); // DEBUG
-        setMessage(error.response?.data?.message || 'Verification failed. Please try again.');
-        setIsSuccess(false);
-      } finally {
-        setIsLoading(false);
+        setStatus('error');
+        setMessage(error.message || 'Failed to verify email. The link may have expired.');
       }
     };
 
     verifyEmail();
-  }, [searchParams, navigate]);
-
-  if (isLoading) {
-    return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        height: '100vh',
-        flexDirection: 'column'
-      }}>
-        <div>Verifying your email...</div>
-      </div>
-    );
-  }
+  }, [searchParams]);
 
   return (
-    <div style={{ 
-      display: 'flex', 
-      justifyContent: 'center', 
-      alignItems: 'center', 
-      height: '100vh',
-      flexDirection: 'column',
-      padding: '20px',
-      textAlign: 'center'
-    }}>
-      <div style={{
-        backgroundColor: isSuccess ? '#d4edda' : '#f8d7da',
-        border: `1px solid ${isSuccess ? '#c3e6cb' : '#f5c6cb'}`,
-        borderRadius: '8px',
-        padding: '20px',
-        maxWidth: '400px',
-        color: isSuccess ? '#155724' : '#721c24'
-      }}>
-        <h2>{isSuccess ? '✅ Email Verified!' : '❌ Verification Failed'}</h2>
-        <p>{message}</p>
-        {isSuccess && (
-          <p>Redirecting to login page...</p>
-        )}
-        {!isSuccess && (
-          <button 
-            onClick={() => navigate('/login')}
-            style={{
-              marginTop: '10px',
-              padding: '8px 16px',
-              backgroundColor: '#007bff',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer'
-            }}
-          >
-            Go to Login
-          </button>
-        )}
+    <div className="auth-page">
+      <div className="auth-container">
+        <div className="auth-logo">
+          <img src={Logo} alt="GUSee" />
+        </div>
+
+        <Card className="verify-card" padding="lg">
+          <div className="verify-content">
+            {status === 'verifying' && (
+              <>
+                <div className="verify-spinner">
+                  <div className="loading-spinner"></div>
+                </div>
+                <h2>Verifying Email</h2>
+                <p>{message}</p>
+              </>
+            )}
+
+            {status === 'success' && (
+              <>
+                <div className="verify-icon success">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                    <polyline points="22 4 12 14.01 9 11.01" />
+                  </svg>
+                </div>
+                <h2>Email Verified!</h2>
+                <p>{message}</p>
+                <Button variant="primary" onClick={() => navigate('/')}>
+                  Go to Login
+                </Button>
+              </>
+            )}
+
+            {status === 'error' && (
+              <>
+                <div className="verify-icon error">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="15" y1="9" x2="9" y2="15" />
+                    <line x1="9" y1="9" x2="15" y2="15" />
+                  </svg>
+                </div>
+                <h2>Verification Failed</h2>
+                <p>{message}</p>
+                <Button variant="primary" onClick={() => navigate('/')}>
+                  Back to Login
+                </Button>
+              </>
+            )}
+          </div>
+        </Card>
       </div>
     </div>
   );

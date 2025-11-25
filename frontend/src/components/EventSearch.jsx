@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import './EventSearch.css';
 
 const EventSearch = () => {
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [location, setLocation] = useState('');
   const [professor, setProfessor] = useState('');
   const [eventType, setEventType] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [dateRange, setDateRange] = useState('all');
   const [specificDate, setSpecificDate] = useState('');
+  const [sortBy, setSortBy] = useState('startDate');
+  const [sortOrder, setSortOrder] = useState('asc');
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -15,20 +19,12 @@ const EventSearch = () => {
   const limit = 12;
 
   const eventTypes = [
-    { value: 'all', label: 'All Types' },
-    { value: 'bazaar', label: 'Bazaars' },
-    { value: 'trip', label: 'Trips' },
-    { value: 'workshop', label: 'Workshops' },
-    { value: 'conference', label: 'Conferences' },
-    { value: 'gymSession', label: 'Gym Sessions' }
-  ];
-
-  const statusOptions = [
-    { value: 'all', label: 'All Status' },
-    { value: 'upcoming', label: 'Upcoming' },
-    { value: 'ongoing', label: 'Ongoing' },
-    { value: 'completed', label: 'Completed' },
-    { value: 'cancelled', label: 'Cancelled' }
+    { value: 'all', label: 'All Types', icon: '📅' },
+    { value: 'bazaar', label: 'Bazaars', icon: '🛍️' },
+    { value: 'trip', label: 'Trips', icon: '🚌' },
+    { value: 'workshop', label: 'Workshops', icon: '🔧' },
+    { value: 'conference', label: 'Conferences', icon: '🎪' },
+    { value: 'gymSession', label: 'Gym Sessions', icon: '💪' }
   ];
 
   const dateRanges = [
@@ -38,6 +34,13 @@ const EventSearch = () => {
     { value: 'month', label: 'This Month' },
     { value: 'future', label: 'Upcoming' },
     { value: 'past', label: 'Past Events' }
+  ];
+
+  const sortOptions = [
+    { value: 'startDate', label: 'Start Date' },
+    { value: 'name', label: 'Name' },
+    { value: 'createdAt', label: 'Created Date' },
+    { value: 'averageRating', label: 'Rating' }
   ];
 
   // Get session ID for authentication
@@ -60,18 +63,26 @@ const EventSearch = () => {
       setLoading(true);
       setMessage('Loading events...');
       
-      // Build query params - MATCHING EventExplorerPage implementation
+      // Build query params
       const params = {
         page: pageNumber,
         limit
       };
       
-      // Search by name only - using 'search' parameter like EventExplorerPage
+      // Separate search fields
       if (name.trim()) {
-        params.search = name.trim();
+        params.name = name.trim();
       }
       
-      // Event type filter - using 'type' parameter like EventExplorerPage
+      if (description.trim()) {
+        params.description = description.trim();
+      }
+      
+      if (location.trim()) {
+        params.location = location.trim();
+      }
+      
+      // Event type filter
       if (eventType !== 'all') {
         params.type = eventType;
       }
@@ -81,7 +92,7 @@ const EventSearch = () => {
         params.professor = professor.trim();
       }
       
-      // Date range filter - using dateFrom/dateTo like EventExplorerPage
+      // Date range filter
       const now = new Date();
       if (specificDate) {
         params.dateFrom = specificDate;
@@ -121,13 +132,13 @@ const EventSearch = () => {
         }
       }
 
-      // Add sorting (default to event date like EventExplorerPage)
-      params.sortBy = 'startDate';
-      params.sortOrder = 'asc';
+      // Add sorting
+      params.sortBy = sortBy;
+      params.sortOrder = sortOrder;
 
       console.log('🔍 EventSearch Params:', params);
 
-      // Build URL like EventExplorerPage
+      // Build URL
       const queryString = new URLSearchParams(params).toString();
       const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
       const FILTER_URL = `${API_ROOT}/api/secure/events/filter`;
@@ -147,7 +158,7 @@ const EventSearch = () => {
       const data = await response.json();
       console.log('📦 EventSearch Response:', data);
       
-      // Handle response structure like EventExplorerPage
+      // Handle response structure
       if (data.success || data.events) {
         const eventsData = data.events || data.results || [];
         const totalCount = data.total || data.count || 0;
@@ -177,40 +188,40 @@ const EventSearch = () => {
 
   const clearSearch = () => {
     setName('');
+    setDescription('');
+    setLocation('');
     setProfessor('');
     setEventType('all');
-    setStatusFilter('all');
     setDateRange('all');
     setSpecificDate('');
+    setSortBy('startDate');
+    setSortOrder('asc');
     setPage(1);
-    // Fetch all events after clear
     setTimeout(() => fetchFilteredEvents(1), 100);
   };
 
   const formatDate = (dateString) => {
-    return dateString ? new Date(dateString).toLocaleString() : '-';
+    if (!dateString) return '-';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   };
 
   const getEventIcon = (kind) => {
-    switch (kind) {
-      case 'bazaar': return '🛍️';
-      case 'trip': return '🚌';
-      case 'workshop': return '🔧';
-      case 'conference': return '🎪';
-      case 'gymSession': return '💪';
-      default: return '📅';
-    }
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'upcoming': return '#ffc107';
-      case 'ongoing': return '#17a2b8';
-      case 'completed': return '#28a745';
-      case 'cancelled': return '#dc3545';
-      case 'pending': return '#fd7e14';
-      default: return '#6c757d';
-    }
+    const icons = {
+      bazaar: '🛍️',
+      trip: '🚌',
+      workshop: '🔧',
+      conference: '🎪',
+      gymSession: '💪',
+      gym: '💪'
+    };
+    return icons[kind] || '📅';
   };
 
   const getEventGradient = (type) => {
@@ -219,310 +230,323 @@ const EventSearch = () => {
       trip: 'linear-gradient(135deg, #F59E0B 0%, #FCD34D 100%)',
       conference: 'linear-gradient(135deg, #3B82F6 0%, #93C5FD 100%)',
       workshop: 'linear-gradient(135deg, #10B981 0%, #6EE7B7 100%)',
-      gymSession: 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)'
+      gymSession: 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)',
+      gym: 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)'
     };
     return gradients[type] || 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)';
   };
 
   return (
-    <div className="event-search-container">
-      <div className="search-header">
-        <h2>🔍 Advanced Event Search</h2>
-        <p>Search and filter through all events in the system</p>
+    <div className="event-search-modern">
+      {/* Header */}
+      <div className="search-header-modern">
+        <div className="header-content">
+          <div className="header-icon">🔍</div>
+          <div>
+            <h1 className="header-title">Advanced Event Search</h1>
+            <p className="header-subtitle">Find exactly what you're looking for</p>
+          </div>
+        </div>
       </div>
-      
-      <div className="search-filters">
-        <form onSubmit={handleSubmit} className="search-form">
-          <div className="filter-grid">
-            <div className="filter-group">
-              <label>Event Name</label>
+
+      {/* Search Form */}
+      <div className="search-form-modern">
+        <form onSubmit={handleSubmit}>
+          {/* Search Fields Row */}
+          <div className="search-row">
+            <div className="search-field-modern">
+              <label className="field-label">
+                <span className="label-icon">📝</span>
+                Event Name
+              </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Search by event name only"
-                className="search-input"
+                placeholder="Search by event name..."
+                className="field-input"
               />
-              <small>(Searches by name only)</small>
+              <span className="field-hint">Searches in event names only</span>
             </div>
 
-            <div className="filter-group">
-              <label>Professor</label>
+            <div className="search-field-modern">
+              <label className="field-label">
+                <span className="label-icon">📄</span>
+                Description
+              </label>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Search in descriptions..."
+                className="field-input"
+              />
+              <span className="field-hint">Searches in descriptions only</span>
+            </div>
+
+            <div className="search-field-modern">
+              <label className="field-label">
+                <span className="label-icon">📍</span>
+                Location
+              </label>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Search by location..."
+                className="field-input"
+              />
+              <span className="field-hint">Searches in locations only</span>
+            </div>
+          </div>
+
+          {/* Filters Row */}
+          <div className="filters-row-modern">
+            <div className="filter-field-modern">
+              <label className="field-label">
+                <span className="label-icon">👨‍🏫</span>
+                Professor
+              </label>
               <input
                 type="text"
                 value={professor}
                 onChange={(e) => setProfessor(e.target.value)}
-                placeholder="Professor name"
-                className="search-input"
+                placeholder="Professor name..."
+                className="field-input"
               />
             </div>
-            
-            <div className="filter-group">
-              <label>Event Type</label>
+
+            <div className="filter-field-modern">
+              <label className="field-label">
+                <span className="label-icon">🏷️</span>
+                Event Type
+              </label>
               <select
                 value={eventType}
                 onChange={(e) => setEventType(e.target.value)}
-                className="filter-select"
+                className="field-select"
               >
                 {eventTypes.map(type => (
-                  <option key={type.value} value={type.value}>{type.label}</option>
+                  <option key={type.value} value={type.value}>
+                    {type.icon} {type.label}
+                  </option>
                 ))}
               </select>
             </div>
-            
-            <div className="filter-group">
-              <label>Status</label>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="filter-select"
-                disabled
-              >
-                {statusOptions.map(status => (
-                  <option key={status.value} value={status.value}>{status.label}</option>
-                ))}
-              </select>
-              <small>(Status filter disabled)</small>
-            </div>
-            
-            <div className="filter-group">
-              <label>Date Range</label>
+
+            <div className="filter-field-modern">
+              <label className="field-label">
+                <span className="label-icon">📅</span>
+                Date Range
+              </label>
               <select
                 value={dateRange}
                 onChange={(e) => setDateRange(e.target.value)}
-                className="filter-select"
+                className="field-select"
               >
                 {dateRanges.map(range => (
                   <option key={range.value} value={range.value}>{range.label}</option>
                 ))}
               </select>
             </div>
-            
-            <div className="filter-group">
-              <label>Specific Date</label>
+
+            <div className="filter-field-modern">
+              <label className="field-label">
+                <span className="label-icon">📆</span>
+                Specific Date
+              </label>
               <input
                 type="date"
                 value={specificDate}
                 onChange={(e) => setSpecificDate(e.target.value)}
-                className="search-input"
+                className="field-input"
               />
             </div>
+
+            <div className="filter-field-modern">
+              <label className="field-label">
+                <span className="label-icon">🔀</span>
+                Sort By
+              </label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="field-select"
+              >
+                {sortOptions.map(option => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filter-field-modern">
+              <label className="field-label">
+                <span className="label-icon">↕️</span>
+                Order
+              </label>
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
+                className="field-select"
+              >
+                <option value="asc">Ascending ↑</option>
+                <option value="desc">Descending ↓</option>
+              </select>
+            </div>
           </div>
-          
-          <div className="filter-actions">
-            <button type="submit" className="search-btn primary" disabled={loading}>
-              {loading ? 'Searching...' : 'Search Events'}
+
+          {/* Action Buttons */}
+          <div className="form-actions-modern">
+            <button type="submit" className="btn-search-modern" disabled={loading}>
+              {loading ? (
+                <>
+                  <span className="spinner-small"></span>
+                  Searching...
+                </>
+              ) : (
+                <>
+                  <span>🔍</span>
+                  Search Events
+                </>
+              )}
             </button>
-            <button type="button" onClick={clearSearch} className="search-btn secondary">
-              Clear Filters
+            <button type="button" onClick={clearSearch} className="btn-clear-modern">
+              <span>🗑️</span>
+              Clear All
             </button>
           </div>
         </form>
       </div>
 
-      <div className="results-summary">
-        <div className="summary-stats">
-          <span className="stat"><strong>Showing:</strong> {events.length} events</span>
-          <span className="stat"><strong>Page:</strong> {page} / {totalPages}</span>
-        </div>
-        <div className="pagination-controls">
-          <button onClick={() => setPage(p => Math.max(p - 1, 1))} disabled={page <= 1 || loading}>Prev</button>
-          <button onClick={() => setPage(p => Math.min(p + 1, totalPages))} disabled={page >= totalPages || loading}>Next</button>
-        </div>
-      </div>
-
+      {/* Results Summary */}
       {message && (
-        <div className={`search-message ${message.includes('Error') ? 'error' : 'info'}`}>
+        <div className={`results-message ${message.includes('Error') ? 'error' : 'info'}`}>
           {message}
         </div>
       )}
 
+      {/* Loading State */}
       {loading && (
-        <div className="loading-state">
-          <div className="spinner"></div>
-          <p>Loading events from the system...</p>
+        <div className="loading-state-modern">
+          <div className="spinner-large"></div>
+          <p>Searching events...</p>
         </div>
       )}
 
-      {events.length > 0 ? (
-        <div className="search-results">
-          <div className="events-grid">
+      {/* Results */}
+      {!loading && events.length > 0 && (
+        <div className="results-section-modern">
+          <div className="results-header-modern">
+            <div className="results-stats">
+              <span className="stat-badge">📊 {events.length} events found</span>
+              <span className="stat-badge">📄 Page {page} of {totalPages}</span>
+            </div>
+            <div className="pagination-modern">
+              <button 
+                onClick={() => setPage(p => Math.max(p - 1, 1))} 
+                disabled={page <= 1}
+                className="page-btn"
+              >
+                ← Prev
+              </button>
+              <span className="page-info">{page} / {totalPages}</span>
+              <button 
+                onClick={() => setPage(p => Math.min(p + 1, totalPages))} 
+                disabled={page >= totalPages}
+                className="page-btn"
+              >
+                Next →
+              </button>
+            </div>
+          </div>
+
+          <div className="events-grid-modern">
             {events.map(event => (
-              <div key={event._id || event.id} className="event-card search-result-card" style={{
-                background: "#fff",
-                border: "1px solid #E5E7EB",
-                borderRadius: 16,
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-                transition: "all 0.3s ease",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.1)"
-              }}>
-                {/* Header with gradient */}
-                <div style={{
-                  height: 80,
-                  background: getEventGradient(event.kind || event.type),
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: 16,
-                  position: 'relative'
-                }}>
-                  <div style={{
-                    background: "rgba(255,255,255,0.9)",
-                    color: "#374151",
-                    padding: "6px 12px",
-                    borderRadius: 20,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    textTransform: "uppercase"
-                  }}>
-                    {event.kind || event.type}
+              <div key={event._id || event.id} className="event-card-modern">
+                <div 
+                  className="card-header-modern"
+                  style={{ background: getEventGradient(event.kind || event.type) }}
+                >
+                  <div className="card-type-badge">
+                    {getEventIcon(event.kind || event.type)} {event.kind || event.type}
                   </div>
-                  
                   {event.averageRating > 0 && (
-                    <div style={{
-                      background: 'rgba(255,255,255,0.9)',
-                      padding: '4px 8px',
-                      borderRadius: 12,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontSize: 12,
-                      fontWeight: 'bold'
-                    }}>
+                    <div className="card-rating">
                       ⭐ {event.averageRating.toFixed(1)}
                     </div>
                   )}
                 </div>
 
-                {/* Content */}
-                <div style={{ padding: 16, display: "grid", gap: 12, flex: 1 }}>
-                  <h4 style={{ 
-                    margin: 0, 
-                    fontSize: 18, 
-                    fontWeight: 700,
-                    color: "#111827",
-                    lineHeight: 1.3
-                  }}>
-                    {event.name}
-                  </h4>
+                <div className="card-body-modern">
+                  <h3 className="card-title">{event.name}</h3>
+                  
+                  {event.description && (
+                    <p className="card-description">
+                      {event.description.length > 100 
+                        ? event.description.substring(0, 100) + '...' 
+                        : event.description}
+                    </p>
+                  )}
 
-                  {/* Event Details */}
-                  <div style={{ display: "grid", gap: 8 }}>
+                  <div className="card-details">
                     {event.location && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ color: "#6B7280", minWidth: 80 }}>📍 Location</span>
-                        <span style={{ color: "#374151", fontWeight: 500 }}>{event.location}</span>
+                      <div className="detail-item">
+                        <span className="detail-icon">📍</span>
+                        <span className="detail-text">{event.location}</span>
                       </div>
                     )}
                     
                     {event.startDate && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ color: "#6B7280", minWidth: 80 }}>📅 Starts</span>
-                        <span style={{ color: "#374151", fontWeight: 500 }}>{formatDate(event.startDate)}</span>
+                      <div className="detail-item">
+                        <span className="detail-icon">📅</span>
+                        <span className="detail-text">{formatDate(event.startDate)}</span>
                       </div>
                     )}
                     
                     {event.registrationDeadline && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ color: "#6B7280", minWidth: 80 }}>⏰ Register by</span>
-                        <span style={{ color: "#374151", fontWeight: 500 }}>{formatDate(event.registrationDeadline)}</span>
+                      <div className="detail-item">
+                        <span className="detail-icon">⏰</span>
+                        <span className="detail-text">Register by {formatDate(event.registrationDeadline)}</span>
                       </div>
                     )}
                     
                     {event.capacity != null && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ color: "#6B7280", minWidth: 80 }}>👥 Capacity</span>
-                        <span style={{ color: "#374151", fontWeight: 500 }}>{event.capacity} people</span>
+                      <div className="detail-item">
+                        <span className="detail-icon">👥</span>
+                        <span className="detail-text">{event.registeredUsers?.length || 0} / {event.capacity} participants</span>
                       </div>
                     )}
                     
                     {event.price != null && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ color: "#6B7280", minWidth: 80 }}>💰 Price</span>
-                        <span style={{ color: "#374151", fontWeight: 500 }}>${event.price}</span>
+                      <div className="detail-item">
+                        <span className="detail-icon">💰</span>
+                        <span className="detail-text">{event.price > 0 ? `EGP ${event.price}` : 'Free'}</span>
                       </div>
                     )}
                     
                     {Array.isArray(event.professors) && event.professors.length > 0 && (
-                      <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                        <span style={{ color: "#6B7280", minWidth: 80 }}>👨‍🏫 Professors</span>
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                      <div className="detail-item">
+                        <span className="detail-icon">👨‍🏫</span>
+                        <div className="professors-list">
                           {event.professors.map((p, i) => (
-                            <span key={i} style={{
-                              padding: "4px 8px",
-                              background: "#F3F4F6",
-                              color: "#374151",
-                              borderRadius: 6,
-                              fontSize: 12,
-                              fontWeight: 500
-                            }}>
-                              {p}
-                            </span>
+                            <span key={i} className="professor-tag">{p}</span>
                           ))}
                         </div>
                       </div>
                     )}
-                    
-                    {event.description && (
-                      <div style={{ 
-                        color: "#6B7280", 
-                        fontSize: 14, 
-                        lineHeight: 1.5,
-                        marginTop: 4
-                      }}>
-                        {event.description}
-                      </div>
-                    )}
                   </div>
 
-                  {/* Ratings Summary */}
                   {(event.totalRatings > 0 || event.totalComments > 0) && (
-                    <div style={{ 
-                      padding: '12px 0', 
-                      borderTop: '1px solid #F3F4F6',
-                      marginTop: 'auto'
-                    }}>
+                    <div className="card-reviews">
                       {event.totalRatings > 0 && (
-                        <div style={{ 
-                          display: 'flex', 
-                          justifyContent: 'space-between', 
-                          alignItems: 'center',
-                          marginBottom: event.totalComments > 0 ? 8 : 0
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ display: 'flex', gap: 2 }}>
-                              {[1, 2, 3, 4, 5].map((star) => (
-                                <span
-                                  key={star}
-                                  style={{
-                                    fontSize: '14px',
-                                    color: star <= (event.averageRating || 0) ? '#FFD700' : '#E5E7EB',
-                                  }}
-                                >
-                                  ★
-                                </span>
-                              ))}
-                            </div>
-                            <span style={{ fontSize: 13, color: '#6B7280' }}>
-                              {event.averageRating?.toFixed(1)} ({event.totalRatings} {event.totalRatings === 1 ? 'rating' : 'ratings'})
-                            </span>
-                          </div>
-                        </div>
+                        <span className="review-stat">
+                          ⭐ {event.averageRating?.toFixed(1)} ({event.totalRatings})
+                        </span>
                       )}
-                      
                       {event.totalComments > 0 && (
-                        <div style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          gap: 6,
-                          fontSize: 13,
-                          color: '#6B7280'
-                        }}>
-                          <span>💬</span>
-                          <span>{event.totalComments} {event.totalComments === 1 ? 'comment' : 'comments'}</span>
-                        </div>
+                        <span className="review-stat">
+                          💬 {event.totalComments} comments
+                        </span>
                       )}
                     </div>
                   )}
@@ -531,17 +555,18 @@ const EventSearch = () => {
             ))}
           </div>
         </div>
-      ) : (
-        !loading && (
-          <div className="no-results">
-            <div className="no-results-icon">🔍</div>
-            <h3>No events found</h3>
-            <p>Try adjusting your search criteria or filters</p>
-            <button onClick={clearSearch} className="search-btn primary">
-              Clear All Filters
-            </button>
-          </div>
-        )
+      )}
+
+      {/* Empty State */}
+      {!loading && events.length === 0 && message && !message.includes('Error') && (
+        <div className="empty-state-modern">
+          <div className="empty-icon">🔍</div>
+          <h3>No events found</h3>
+          <p>Try adjusting your search criteria or filters</p>
+          <button onClick={clearSearch} className="btn-clear-modern">
+            Clear All Filters
+          </button>
+        </div>
       )}
     </div>
   );
