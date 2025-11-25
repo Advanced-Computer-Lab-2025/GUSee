@@ -133,15 +133,15 @@ const AdminDashboard = () => {
   };
 
   const menuItems = [
-    { id: 'home', label: 'Dashboard', icon: <HomeIcon />, onClick: () => setActiveTab('home') },
+    { id: 'home', label: 'Dashboard', icon: HomeIcon, onClick: () => setActiveTab('home') },
     { divider: true, label: 'User Management' },
-    { id: 'users', label: 'All Users', icon: <UsersIcon />, onClick: () => setActiveTab('users'), badge: users.length || null },
-    { id: 'requests', label: 'Registration Requests', icon: <FileIcon />, onClick: () => setActiveTab('requests'), badge: registrationRequests.filter(r => r.status === 'pending').length || null },
-    { id: 'vendors', label: 'Vendor Applications', icon: <ShieldIcon />, onClick: () => setActiveTab('vendors'), badge: vendorApplications.filter(v => v.status === 'pending').length || null },
+    { id: 'users', label: 'All Users', icon: UsersIcon, onClick: () => setActiveTab('users'), badge: users.length || null },
+    { id: 'requests', label: 'Registration Requests', icon: FileIcon, onClick: () => setActiveTab('requests'), badge: registrationRequests.filter(r => r.status === 'pending').length || null },
+    { id: 'vendors', label: 'Vendor Applications', icon: ShieldIcon, onClick: () => setActiveTab('vendors'), badge: vendorApplications.filter(v => v.status === 'pending').length || null },
     { divider: true, label: 'Settings' },
-    { id: 'create', label: 'Create Accounts', icon: <PlusIcon />, onClick: () => setActiveTab('create') },
-    { id: 'loyalty', label: 'Loyalty Partners', icon: <StarIcon />, onClick: () => setActiveTab('loyalty') },
-    { id: 'reports', label: 'Reports', icon: <ChartIcon />, onClick: () => setActiveTab('reports') },
+    { id: 'create', label: 'Create Accounts', icon: PlusIcon, onClick: () => setActiveTab('create') },
+    { id: 'loyalty', label: 'Loyalty Partners', icon: StarIcon, onClick: () => setActiveTab('loyalty') },
+    { id: 'reports', label: 'Reports', icon: ChartIcon, onClick: () => setActiveTab('reports') },
   ];
 
   const getStatusColor = (status) => {

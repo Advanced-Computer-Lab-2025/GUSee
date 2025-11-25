@@ -4,6 +4,7 @@ const Workshop = require('../models/Workshop');
 const Conference = require('../models/Conference');
 const GymSession = require('../models/GymSession');
 const User = require('../models/User');
+const Registration = require('../models/Registration');
 const BazaarApplication = require('../models/BazaarApplication');
 const BoothApplication = require('../models/BoothApplication');
 const mongoose = require('mongoose');
@@ -179,26 +180,34 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
     });
 
     // Fetch events in parallel WITHOUT sorting
+    // Use a map to track which index corresponds to which event type
     const fetchPromises = [];
+    const typeIndexMap = {}; // Maps event type to its index in fetchPromises
+    let currentIndex = 0;
     
     if (eventTypesToFetch.includes('bazaar')) {
       console.log('🔍 Fetching bazaars with query:', bazaarQuery);
+      typeIndexMap['bazaar'] = currentIndex++;
       fetchPromises.push(Bazaar.find(bazaarQuery).lean());
     }
     if (eventTypesToFetch.includes('trip')) {
       console.log('🔍 Fetching trips with query:', tripQuery);
+      typeIndexMap['trip'] = currentIndex++;
       fetchPromises.push(Trip.find(tripQuery).lean());
     }
     if (eventTypesToFetch.includes('workshop')) {
       console.log('🔍 Fetching workshops with query:', workshopQuery);
+      typeIndexMap['workshop'] = currentIndex++;
       fetchPromises.push(Workshop.find(workshopQuery).lean());
     }
     if (eventTypesToFetch.includes('conference')) {
       console.log('🔍 Fetching conferences with query:', conferenceQuery);
+      typeIndexMap['conference'] = currentIndex++;
       fetchPromises.push(Conference.find(conferenceQuery).lean());
     }
     if (eventTypesToFetch.includes('gymSession')) {
       console.log('🔍 Fetching gym sessions with query:', gymSessionQuery);
+      typeIndexMap['gymSession'] = currentIndex++;
       fetchPromises.push(GymSession.find(gymSessionQuery).lean());
     }
 
@@ -208,8 +217,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
     const allEvents = [];
     
     // Process bazaars
-    if (results[0]) {
-      results[0].forEach(event => {
+    if (typeIndexMap['bazaar'] !== undefined && results[typeIndexMap['bazaar']]) {
+      results[typeIndexMap['bazaar']].forEach(event => {
         allEvents.push({
           id: event._id,
           kind: 'bazaar',
@@ -231,8 +240,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
     }
 
     // Process trips
-    if (results[1]) {
-      results[1].forEach(event => {
+    if (typeIndexMap['trip'] !== undefined && results[typeIndexMap['trip']]) {
+      results[typeIndexMap['trip']].forEach(event => {
         allEvents.push({
           id: event._id,
           kind: 'trip',
@@ -255,8 +264,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
     }
 
     // Process workshops
-    if (results[2]) {
-      results[2].forEach(event => {
+    if (typeIndexMap['workshop'] !== undefined && results[typeIndexMap['workshop']]) {
+      results[typeIndexMap['workshop']].forEach(event => {
         allEvents.push({
           id: event._id,
           kind: 'workshop',
@@ -284,8 +293,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
     }
 
     // Process conferences
-    if (results[3]) {
-      results[3].forEach(event => {
+    if (typeIndexMap['conference'] !== undefined && results[typeIndexMap['conference']]) {
+      results[typeIndexMap['conference']].forEach(event => {
         allEvents.push({
           id: event._id,
           kind: 'conference',
@@ -310,8 +319,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
     }
 
     // Process gym sessions
-    if (results[4]) {
-      results[4].forEach(event => {
+    if (typeIndexMap['gymSession'] !== undefined && results[typeIndexMap['gymSession']]) {
+      results[typeIndexMap['gymSession']].forEach(event => {
         allEvents.push({
           id: event._id,
           kind: 'gymSession',
@@ -454,22 +463,61 @@ const checkUserAttendance = async (userId, eventId, eventType) => {
     const event = await Model.findById(eventId);
     if (!event) return false;
 
-    // Check different attendance fields based on event type
     const userIdStr = userId.toString();
+    
+    // First, check if user is in the event's attendance arrays
+    let isInAttendanceArray = false;
     switch (eventType) {
       case 'bazaar':
-        return event.attendees && event.attendees.includes(userIdStr);
+        isInAttendanceArray = event.attendees && event.attendees.includes(userIdStr);
+        break;
       case 'trip':
-        return event.participants && event.participants.includes(userIdStr);
+        isInAttendanceArray = event.participants && event.participants.includes(userIdStr);
+        break;
       case 'workshop':
-        return event.registeredUsers && event.registeredUsers.includes(userIdStr);
+        isInAttendanceArray = event.registeredUsers && event.registeredUsers.includes(userIdStr);
+        break;
       case 'conference':
-        return event.attendees && event.attendees.includes(userIdStr);
+        isInAttendanceArray = event.attendees && event.attendees.includes(userIdStr);
+        break;
       case 'gymSession':
-        return event.registeredUsers && event.registeredUsers.includes(userIdStr);
+        isInAttendanceArray = event.registeredUsers && event.registeredUsers.includes(userIdStr);
+        break;
       default:
-        return false;
+        isInAttendanceArray = false;
     }
+    
+    // If user is in attendance array, return true
+    if (isInAttendanceArray) {
+      return true;
+    }
+    
+    // Otherwise, check if user has a registration record
+    // For paid events, check for 'completed' payment status
+    // For free events, check for 'pending' or 'completed' payment status
+    const registration = await Registration.findOne({
+      userId: userId,
+      eventId: eventId,
+      kind: eventType
+    });
+    
+    if (registration) {
+      // If registration exists and is not cancelled, consider user as registered/attended
+      // Allow reviews if payment is completed, or if event is free (pending is ok)
+      if (registration.paymentStatus === 'completed') {
+        return true;
+      }
+      // For free events (amount = 0), pending status is acceptable
+      if (registration.amount === 0 && registration.paymentStatus === 'pending') {
+        return true;
+      }
+      // Also allow if payment status is pending and there's no cancellation
+      if (registration.paymentStatus === 'pending' && !registration.cancelledAt) {
+        return true;
+      }
+    }
+    
+    return false;
   } catch (error) {
     console.error('Error checking attendance:', error);
     return false;

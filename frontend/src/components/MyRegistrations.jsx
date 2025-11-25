@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Icons, Icon } from '../utils/icons';
 import './MyRegistrations.css';
 
 const MyRegistrations = () => {
@@ -20,78 +21,15 @@ const MyRegistrations = () => {
     };
   };
 
-  // Fetch event details to get start date
+  // Fetch event details to get start date - Made optional to avoid 404 errors
   const fetchEventDetails = async (kind, eventId) => {
     const cacheKey = `${kind}_${eventId}`;
     if (eventDetails[cacheKey]) {
       return eventDetails[cacheKey];
     }
 
-    try {
-      let endpoint = '';
-      let responseKey = '';
-      
-      switch (kind) {
-        case 'workshop':
-          endpoint = `/api/workshops/${eventId}`;
-          responseKey = 'workshop';
-          break;
-        case 'trip':
-          endpoint = `/api/events/trips/${eventId}`;
-          responseKey = 'trip';
-          break;
-        case 'bazaar':
-          endpoint = `/api/events/bazaars/${eventId}`;
-          responseKey = 'bazaar';
-          break;
-        case 'conference':
-          endpoint = `/api/events/conferences/${eventId}`;
-          responseKey = 'conference';
-          break;
-        case 'gymSession':
-        case 'gym':
-          endpoint = `/api/events/gym-sessions/${eventId}`;
-          responseKey = 'session';
-          break;
-        default:
-          console.warn(`Unknown event kind: ${kind}`);
-          return null;
-      }
-
-      console.log(`🔍 Fetching ${kind} details from ${endpoint}`);
-      const response = await fetch(`${API_ROOT}${endpoint}`, {
-        headers: getAuthHeaders(),
-        credentials: 'include'
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Try multiple possible response keys
-        const event = data[responseKey] || data.workshop || data.trip || data.bazaar || data.conference || data.session || data.event || data;
-        
-        if (!event || (!event.name && !event._id)) {
-          console.warn(`⚠️ Invalid event data for ${kind} ${eventId}:`, data);
-          return null;
-        }
-        
-        const eventData = {
-          startDate: event.startDate || event.date || event.startTime || event.createdAt,
-          name: event.name || event.title || `Event ${eventId}`,
-          location: event.location || event.venue || 'TBA',
-          endDate: event.endDate || event.endTime,
-          price: event.price || event.fee || 0
-        };
-        
-        console.log(`✅ Fetched ${kind} details:`, eventData);
-        setEventDetails(prev => ({ ...prev, [cacheKey]: eventData }));
-        return eventData;
-      } else {
-        const errorText = await response.text();
-        console.error(`❌ Failed to fetch ${kind} ${eventId}: ${response.status} - ${errorText}`);
-      }
-    } catch (err) {
-      console.error(`❌ Error fetching ${kind} details:`, err);
-    }
+    // Skip fetching if we don't have proper endpoints - use registration data instead
+    // Individual event endpoints don't exist, so we'll use the registration's eventName
     return null;
   };
 
@@ -112,18 +50,14 @@ const MyRegistrations = () => {
       const data = await response.json();
       const regs = data.registrations || [];
       
-      // Fetch event details for all registrations
-      const regsWithDetails = await Promise.all(
-        regs.map(async (reg) => {
-          const details = await fetchEventDetails(reg.kind, reg.eventId);
-          return {
-            ...reg,
-            eventStartDate: details?.startDate,
-            eventName: details?.name || reg.eventName,
-            eventLocation: details?.location
-          };
-        })
-      );
+      // Use registration data directly - individual event endpoints don't exist
+      // The registration already has eventName, so we don't need to fetch individual events
+      const regsWithDetails = regs.map(reg => ({
+        ...reg,
+        eventName: reg.eventName || `Event ${reg.eventId}`,
+        // Try to extract date from createdAt if no startDate available
+        eventStartDate: reg.eventStartDate || reg.createdAt
+      }));
       
       setRegistrations(regsWithDetails);
     } catch (err) {
@@ -227,13 +161,13 @@ const MyRegistrations = () => {
 
   const getEventIcon = (kind) => {
     const icons = {
-      workshop: '🔧',
-      trip: '🚌',
-      bazaar: '🛍️',
-      conference: '🎪',
-      gymSession: '💪'
+      workshop: Icons.workshop,
+      trip: Icons.trip,
+      bazaar: Icons.bazaar,
+      conference: Icons.conference,
+      gymSession: Icons.gym
     };
-    return icons[kind] || '📅';
+    return icons[kind] || Icons.calendar;
   };
 
   const getEventTypeColor = (kind) => {
@@ -260,11 +194,11 @@ const MyRegistrations = () => {
     <div className="my-registrations-container">
       <div className="registrations-header">
         <div>
-          <h2 className="registrations-title">🎫 My Registrations</h2>
+          <h2 className="registrations-title"><Icon name="ticket" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />My Registrations</h2>
           <p className="registrations-subtitle">Manage your event registrations</p>
         </div>
         <div className="wallet-badge">
-          <span className="wallet-icon">💰</span>
+          <span className="wallet-icon"><Icon name="wallet" size={20} /></span>
           <div>
             <div className="wallet-label">Wallet Balance</div>
             <div className="wallet-amount">EGP {walletBalance.toFixed(2)}</div>
@@ -302,7 +236,10 @@ const MyRegistrations = () => {
                   <div className="event-icon-large" style={{ 
                     background: `linear-gradient(135deg, ${getEventTypeColor(reg.kind)} 0%, ${getEventTypeColor(reg.kind)}80 100%)` 
                   }}>
-                    {getEventIcon(reg.kind)}
+                    {(() => {
+                      const IconComponent = getEventIcon(reg.kind);
+                      return typeof IconComponent === 'function' ? <IconComponent size={32} /> : IconComponent;
+                    })()}
                   </div>
                   <div className="registration-info">
                     <h3 className="event-name">{reg.eventName || `Event ${reg.eventId}`}</h3>
@@ -311,10 +248,10 @@ const MyRegistrations = () => {
                         background: `${getEventTypeColor(reg.kind)}20`,
                         color: getEventTypeColor(reg.kind)
                       }}>
-                        {reg.kind.charAt(0).toUpperCase() + reg.kind.slice(1)}
+                        {reg.kind ? (reg.kind.charAt(0).toUpperCase() + reg.kind.slice(1)) : 'Event'}
                       </span>
                       {reg.eventLocation && (
-                        <span className="event-location">📍 {reg.eventLocation}</span>
+                        <span className="event-location"><Icon name="location" size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />{reg.eventLocation}</span>
                       )}
                     </div>
                   </div>
@@ -360,8 +297,8 @@ const MyRegistrations = () => {
                   )}
                   <div className="detail-row">
                     <span className="detail-label">Payment Status:</span>
-                    <span className={`payment-status payment-${reg.paymentStatus}`}>
-                      {reg.paymentStatus.charAt(0).toUpperCase() + reg.paymentStatus.slice(1)}
+                    <span className={`payment-status payment-${reg.paymentStatus || 'unknown'}`}>
+                      {reg.paymentStatus ? (reg.paymentStatus.charAt(0).toUpperCase() + reg.paymentStatus.slice(1)) : 'Unknown'}
                     </span>
                   </div>
                 </div>

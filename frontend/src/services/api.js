@@ -1633,8 +1633,26 @@ export const vendorApplicationsAPI = {
 export const registrationAPI = {
   register: async ({ kind, eventId, fullName, email, schoolId, eventName }) => {
     const sessionId = getSessionId();
+    
+    // Ensure kind is properly normalized (backend expects camelCase)
+    let normalizedKind = kind;
+    if (kind) {
+      // If already correct, keep it
+      if (kind === 'gymSession') {
+        normalizedKind = 'gymSession';
+      } else {
+        // Otherwise normalize
+        const lowerKind = String(kind).toLowerCase().trim();
+        if (lowerKind === 'gymsession' || lowerKind === 'gym-session' || lowerKind === 'gym_session' || lowerKind === 'gym') {
+          normalizedKind = 'gymSession';
+        }
+        // Other types (bazaar, trip, workshop, conference) are already correct
+      }
+    }
+    
     console.log('📝 [REGISTER API] Calling registration with:', {
-      kind,
+      originalKind: kind,
+      normalizedKind: normalizedKind,
       eventId,
       fullName,
       email,
@@ -1653,7 +1671,7 @@ export const registrationAPI = {
           'Authorization': `Session ${sessionId || ''}`
         },
         credentials: 'include',
-        body: JSON.stringify({ kind, eventId, fullName, email, schoolId: schoolId || '', eventName }),
+        body: JSON.stringify({ kind: normalizedKind, eventId, fullName, email, schoolId: schoolId || '', eventName }),
       });
       
       console.log('📝 [REGISTER API] Response status:', res.status, res.statusText);

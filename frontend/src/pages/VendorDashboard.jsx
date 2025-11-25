@@ -130,14 +130,14 @@ const VendorDashboard = () => {
   };
 
   const menuItems = [
-    { id: 'home', label: 'Home', icon: <HomeIcon />, onClick: () => setActiveTab('home') },
+    { id: 'home', label: 'Home', icon: HomeIcon, onClick: () => setActiveTab('home') },
     { divider: true, label: 'Bazaars' },
-    { id: 'bazaars', label: 'Upcoming Bazaars', icon: <CalendarIcon />, onClick: () => setActiveTab('bazaars') },
-    { id: 'applications', label: 'My Applications', icon: <FileIcon />, onClick: () => setActiveTab('applications'), badge: myApplications.length || null },
-    { id: 'booths', label: 'My Booths', icon: <GridIcon />, onClick: () => setActiveTab('booths') },
+    { id: 'bazaars', label: 'Upcoming Bazaars', icon: CalendarIcon, onClick: () => setActiveTab('bazaars') },
+    { id: 'applications', label: 'My Applications', icon: FileIcon, onClick: () => setActiveTab('applications'), badge: myApplications.length || null },
+    { id: 'booths', label: 'My Booths', icon: GridIcon, onClick: () => setActiveTab('booths') },
     { divider: true, label: 'More' },
-    { id: 'loyalty', label: 'Loyalty Program', icon: <StarIcon />, onClick: () => setActiveTab('loyalty') },
-    { id: 'notifications', label: 'Notifications', icon: <BellIcon />, onClick: () => setActiveTab('notifications') },
+    { id: 'loyalty', label: 'Loyalty Program', icon: StarIcon, onClick: () => setActiveTab('loyalty') },
+    { id: 'notifications', label: 'Notifications', icon: BellIcon, onClick: () => setActiveTab('notifications') },
   ];
 
   const formatDate = (date) => {

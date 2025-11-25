@@ -77,15 +77,21 @@ exports.createNotificationsForRoles = async (roles, type, title, message, relate
  */
 exports.createNotificationsForAllUsers = async (type, title, message, relatedEntityType = null, relatedEntityId = null, metadata = {}) => {
   try {
+    console.log(`🔔 [createNotificationsForAllUsers] Creating notifications for all users:`, { type, title });
     const users = await User.find({ status: 'active' }).select('_id');
     const userIds = users.map(user => user._id);
     
+    console.log(`🔔 [createNotificationsForAllUsers] Found ${userIds.length} active users`);
+    
     if (userIds.length > 0) {
-      return await this.createNotificationsForUsers(userIds, type, title, message, relatedEntityType, relatedEntityId, metadata);
+      const result = await exports.createNotificationsForUsers(userIds, type, title, message, relatedEntityType, relatedEntityId, metadata);
+      console.log(`✅ [createNotificationsForAllUsers] Created ${result.length} notifications`);
+      return result;
     }
+    console.log('⚠️ [createNotificationsForAllUsers] No active users found');
     return [];
   } catch (error) {
-    console.error('Error creating notifications for all users:', error);
+    console.error('❌ [createNotificationsForAllUsers] Error creating notifications for all users:', error);
     throw error;
   }
 };
@@ -95,7 +101,14 @@ exports.createNotificationsForAllUsers = async (type, title, message, relatedEnt
  */
 exports.getUserNotifications = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = req.user?._id;
+    
+    if (!userId) {
+      console.error('❌ [getUserNotifications] No user ID found in request');
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    
+    console.log('🔔 [getUserNotifications] Fetching notifications for user:', userId);
     const { limit = 50, skip = 0, unreadOnly = false } = req.query;
     
     const query = { userId };
@@ -111,13 +124,15 @@ exports.getUserNotifications = async (req, res) => {
     
     const unreadCount = await Notification.countDocuments({ userId, isRead: false });
     
+    console.log(`✅ [getUserNotifications] Found ${notifications.length} notifications, ${unreadCount} unread for user ${userId}`);
+    
     res.json({
       notifications,
       unreadCount,
       total: notifications.length
     });
   } catch (error) {
-    console.error('Error fetching notifications:', error);
+    console.error('❌ [getUserNotifications] Error fetching notifications:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -192,11 +207,20 @@ exports.deleteNotification = async (req, res) => {
  */
 exports.getUnreadCount = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = req.user?._id;
+    
+    if (!userId) {
+      console.error('❌ [getUnreadCount] No user ID found in request');
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    
+    console.log('🔔 [getUnreadCount] Getting unread count for user:', userId);
     const count = await Notification.countDocuments({ userId, isRead: false });
+    console.log(`✅ [getUnreadCount] User ${userId} has ${count} unread notifications`);
+    
     res.json({ unreadCount: count });
   } catch (error) {
-    console.error('Error getting unread count:', error);
+    console.error('❌ [getUnreadCount] Error getting unread count:', error);
     res.status(500).json({ error: error.message });
   }
 };

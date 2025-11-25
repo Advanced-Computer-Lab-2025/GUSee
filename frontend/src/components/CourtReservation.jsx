@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Icon, Icons } from '../utils/icons';
 import './CourtReservation.css';
 
 const CourtReservation = () => {
@@ -160,14 +161,14 @@ const CourtReservation = () => {
 
   const getCourtIcon = (type) => {
     const icons = {
-      basketball: '🏀',
-      tennis: '🎾',
-      football: '⚽',
-      volleyball: '🏐',
-      badminton: '🏸',
-      squash: '🎯'
+      basketball: Icons.basketball,
+      tennis: Icons.tennis,
+      football: Icons.football,
+      volleyball: Icons.volleyball,
+      badminton: Icons.badminton,
+      squash: Icons.squash
     };
-    return icons[type?.toLowerCase()] || '🏟️';
+    return icons[type?.toLowerCase()] || Icons.court;
   };
 
   const getCourtColor = (type) => {
@@ -204,7 +205,7 @@ const CourtReservation = () => {
     <div className="court-reservation-container">
       <div className="court-header">
         <div className="court-header-content">
-          <h1 className="court-title">🏟️ Court Reservations</h1>
+          <h1 className="court-title"><Icon name="court" size={24} style={{ marginRight: 8, verticalAlign: 'middle' }} />Court Reservations</h1>
           <p className="court-subtitle">Reserve courts from 11:00 AM to 4:00 PM</p>
         </div>
         
@@ -230,21 +231,21 @@ const CourtReservation = () => {
       {/* Stats Cards */}
       <div className="court-stats">
         <div className="stat-card">
-          <div className="stat-icon">🏟️</div>
+          <div className="stat-icon"><Icon name="court" size={24} /></div>
           <div className="stat-content">
             <div className="stat-value">{courts.length}</div>
             <div className="stat-label">Available Courts</div>
           </div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon">⏰</div>
+          <div className="stat-icon"><Icon name="time" size={24} /></div>
           <div className="stat-content">
             <div className="stat-value">{availableSlotsCount}</div>
             <div className="stat-label">Available Slots</div>
           </div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon">📅</div>
+          <div className="stat-icon"><Icon name="date" size={24} /></div>
           <div className="stat-content">
             <div className="stat-value">{todaysReservations.length}</div>
             <div className="stat-label">My Reservations</div>
@@ -256,7 +257,7 @@ const CourtReservation = () => {
       {todaysReservations.length > 0 && (
         <div className="my-reservations-section">
           <h2 className="section-title">
-            <span className="title-icon">📋</span>
+            <Icon name="ticket" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
             My Reservations for {formatDate(selectedDate)}
           </h2>
           <div className="reservations-grid">
@@ -268,7 +269,10 @@ const CourtReservation = () => {
                     <div className="reservation-icon" style={{ 
                       background: `linear-gradient(135deg, ${getCourtColor(court?.type)} 0%, ${getCourtColor(court?.type)}80 100%)` 
                     }}>
-                      {getCourtIcon(court?.type)}
+                      {(() => {
+                        const CourtIcon = getCourtIcon(court?.type);
+                        return typeof CourtIcon === 'function' ? <CourtIcon size={32} /> : CourtIcon;
+                      })()}
                     </div>
                     <div className="reservation-info">
                       <h3 className="reservation-court-name">
@@ -278,7 +282,7 @@ const CourtReservation = () => {
                     </div>
                   </div>
                   <div className="reservation-time">
-                    <span className="time-icon">⏰</span>
+                    <Icon name="time" size={16} style={{ marginRight: 6 }} />
                     <span className="time-slot">{reservation.timeSlot}</span>
                   </div>
                   <button
@@ -298,7 +302,7 @@ const CourtReservation = () => {
       {/* Available Courts */}
       <div className="courts-section">
         <h2 className="section-title">
-          <span className="title-icon">🏟️</span>
+          <Icon name="court" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
           Available Courts
         </h2>
         
@@ -309,7 +313,7 @@ const CourtReservation = () => {
           </div>
         ) : courts.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-icon">🏟️</div>
+            <Icon name="court" size={48} />
             <h3>No courts available</h3>
             <p>Try selecting a different date</p>
           </div>
@@ -328,16 +332,21 @@ const CourtReservation = () => {
                   <div className="court-card-header" style={{
                     background: `linear-gradient(135deg, ${getCourtColor(court.type)} 0%, ${getCourtColor(court.type)}80 100%)`
                   }}>
-                    <div className="court-icon-large">{getCourtIcon(court.type)}</div>
+                    <div className="court-icon-large">
+                      {(() => {
+                        const CourtIcon = getCourtIcon(court.type);
+                        return typeof CourtIcon === 'function' ? <CourtIcon size={48} /> : CourtIcon;
+                      })()}
+                    </div>
                     <div className="court-header-info">
                       <h3 className="court-name">{court.name}</h3>
-                      <p className="court-location">📍 {court.location}</p>
+                      <p className="court-location"><Icon name="location" size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />{court.location}</p>
                     </div>
                   </div>
 
                   <div className="court-card-body">
                     <div className="court-availability-badge">
-                      <span className="badge-icon">✅</span>
+                      <Icon name="success" size={16} style={{ marginRight: 4 }} />
                       <span className="badge-text">
                         {availableCount} of {totalSlots} slots available
                       </span>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FaBell, FaTimes } from 'react-icons/fa';
+import { FaTimes } from 'react-icons/fa';
+import { Icon } from '../utils/icons';
+import { notificationAPI } from '../services/api';
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 
@@ -27,48 +29,45 @@ const NotificationBell = () => {
   const fetchNotifications = async () => {
     try {
       setLoading(true);
-      const headers = getHeaders();
+      console.log('🔔 NotificationBell: Fetching notifications...');
       
-      // Fetch notifications
-      const notificationsRes = await fetch(`${API_ROOT}/api/notifications`, {
-        method: 'GET',
-        headers,
-        credentials: 'include'
-      });
+      // Use notificationAPI service for consistency
+      const notificationsRes = await notificationAPI.getNotifications({ limit: 50 });
+      console.log('🔔 NotificationBell: API response:', notificationsRes);
       
-      let notificationsData = [];
-      if (notificationsRes.ok) {
-        const data = await notificationsRes.json();
-        // Handle different response formats
-        notificationsData = data.notifications || data.notification || data || [];
-        notificationsData = Array.isArray(notificationsData) ? notificationsData : [];
-        setNotifications(notificationsData);
-        console.log('🔔 NotificationBell: Loaded', notificationsData.length, 'notifications');
-      } else {
-        console.error('Failed to fetch notifications:', notificationsRes.status);
-        setNotifications([]);
-      }
+      // Handle different response formats
+      const notificationsData = notificationsRes?.notifications || notificationsRes?.notification || notificationsRes || [];
+      const notificationsArray = Array.isArray(notificationsData) ? notificationsData : [];
+      setNotifications(notificationsArray);
+      console.log('🔔 NotificationBell: Loaded', notificationsArray.length, 'notifications');
 
-      // Fetch unread count
-      const countRes = await fetch(`${API_ROOT}/api/notifications/unread-count`, {
-        method: 'GET',
-        headers,
-        credentials: 'include'
-      });
-      
-      if (countRes.ok) {
-        const countData = await countRes.json();
-        const count = countData.unreadCount || countData.count || 0;
-        setUnreadCount(count);
-        console.log('🔔 NotificationBell: Unread count:', count);
-      } else {
-        console.error('Failed to fetch unread count:', countRes.status);
-        // Calculate from notifications if API fails
-        const unread = notificationsData.filter(n => !n.isRead).length;
+      // Get unread count from response or calculate
+      const unread = notificationsRes?.unreadCount;
+      if (unread !== undefined && unread !== null) {
         setUnreadCount(unread);
+        console.log('🔔 NotificationBell: Unread count from API:', unread);
+      } else {
+        // Fallback: try to get unread count separately
+        try {
+          const countRes = await notificationAPI.getUnreadCount();
+          const count = countRes?.unreadCount || countRes?.count || 0;
+          setUnreadCount(count);
+          console.log('🔔 NotificationBell: Unread count from separate API:', count);
+        } catch (countError) {
+          console.warn('⚠️ NotificationBell: Failed to get unread count, calculating from notifications:', countError);
+          // Calculate from notifications if API fails
+          const calculatedUnread = notificationsArray.filter(n => !n.isRead).length;
+          setUnreadCount(calculatedUnread);
+          console.log('🔔 NotificationBell: Calculated unread count:', calculatedUnread);
+        }
       }
     } catch (error) {
-      console.error('Error fetching notifications:', error);
+      console.error('❌ NotificationBell: Error fetching notifications:', error);
+      console.error('❌ Error details:', {
+        message: error.message,
+        stack: error.stack,
+        name: error.name
+      });
       setNotifications([]);
       setUnreadCount(0);
     } finally {
@@ -106,75 +105,48 @@ const NotificationBell = () => {
   // Mark notification as read
   const handleMarkAsRead = async (notificationId) => {
     try {
-      const headers = getHeaders();
-      const res = await fetch(`${API_ROOT}/api/notifications/${notificationId}/read`, {
-        method: 'PUT',
-        headers,
-        credentials: 'include'
-      });
-      
-      if (res.ok) {
-        setNotifications(prev => 
-          prev.map(n => 
-            n._id === notificationId 
-              ? { ...n, isRead: true, readAt: new Date() }
-              : n
-          )
-        );
-        setUnreadCount(prev => Math.max(0, prev - 1));
-      } else {
-        console.error('Failed to mark notification as read:', res.status);
-      }
+      await notificationAPI.markAsRead(notificationId);
+      setNotifications(prev => 
+        prev.map(n => 
+          n._id === notificationId 
+            ? { ...n, isRead: true, readAt: new Date() }
+            : n
+        )
+      );
+      setUnreadCount(prev => Math.max(0, prev - 1));
+      console.log('✅ NotificationBell: Marked notification as read:', notificationId);
     } catch (error) {
-      console.error('Error marking notification as read:', error);
+      console.error('❌ NotificationBell: Error marking notification as read:', error);
     }
   };
 
   // Mark all as read
   const handleMarkAllAsRead = async () => {
     try {
-      const headers = getHeaders();
-      const res = await fetch(`${API_ROOT}/api/notifications/read-all`, {
-        method: 'PUT',
-        headers,
-        credentials: 'include'
-      });
-      
-      if (res.ok) {
-        setNotifications(prev => 
-          prev.map(n => ({ ...n, isRead: true, readAt: new Date() }))
-        );
-        setUnreadCount(0);
-      } else {
-        console.error('Failed to mark all as read:', res.status);
-      }
+      await notificationAPI.markAllAsRead();
+      setNotifications(prev => 
+        prev.map(n => ({ ...n, isRead: true, readAt: new Date() }))
+      );
+      setUnreadCount(0);
+      console.log('✅ NotificationBell: Marked all notifications as read');
     } catch (error) {
-      console.error('Error marking all as read:', error);
+      console.error('❌ NotificationBell: Error marking all as read:', error);
     }
   };
 
   // Delete notification
   const handleDelete = async (notificationId) => {
     try {
-      const headers = getHeaders();
-      const res = await fetch(`${API_ROOT}/api/notifications/${notificationId}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include'
-      });
-      
-      if (res.ok) {
-        const deletedNotif = notifications.find(n => n._id === notificationId);
-        setNotifications(prev => prev.filter(n => n._id !== notificationId));
-        // Update unread count if deleted notification was unread
-        if (deletedNotif && !deletedNotif.isRead) {
-          setUnreadCount(prev => Math.max(0, prev - 1));
-        }
-      } else {
-        console.error('Failed to delete notification:', res.status);
+      await notificationAPI.deleteNotification(notificationId);
+      const deletedNotif = notifications.find(n => n._id === notificationId);
+      setNotifications(prev => prev.filter(n => n._id !== notificationId));
+      // Update unread count if deleted notification was unread
+      if (deletedNotif && !deletedNotif.isRead) {
+        setUnreadCount(prev => Math.max(0, prev - 1));
       }
+      console.log('✅ NotificationBell: Deleted notification:', notificationId);
     } catch (error) {
-      console.error('Error deleting notification:', error);
+      console.error('❌ NotificationBell: Error deleting notification:', error);
     }
   };
 
@@ -281,7 +253,7 @@ const NotificationBell = () => {
           e.currentTarget.style.background = 'transparent';
         }}
       >
-        <FaBell />
+        <Icon name="bell" size={18} />
         {unreadCount > 0 && (
           <span
             style={{
@@ -394,7 +366,7 @@ const NotificationBell = () => {
               </div>
             ) : notifications.length === 0 ? (
               <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>
-                <FaBell style={{ fontSize: '32px', marginBottom: '8px', opacity: 0.3 }} />
+                <Icon name="bell" size={32} style={{ marginBottom: '8px', opacity: 0.3 }} />
                 <p style={{ margin: 0 }}>No notifications</p>
               </div>
             ) : (

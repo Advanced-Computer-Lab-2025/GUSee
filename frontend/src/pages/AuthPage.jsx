@@ -1,25 +1,20 @@
 import React, { useState } from 'react';
 import { authAPI } from '../services/api';
 import { Button, Input, Select, Card } from '../components/ui';
+import { Icons } from '../utils/icons';
 import './AuthPage.css';
 
 // Import assets
 import Logo from '../assets/images/gusee_final_logo_transparent.png';
-import StudentIcon from '../assets/icons/icons8-student-24.png';
-import StaffIcon from '../assets/icons/icons8-staff-24.png';
-import TeacherIcon from '../assets/icons/icons8-teacher-50.png';
-import VendorIcon from '../assets/icons/icons8-vendor-50.png';
-import AdminIcon from '../assets/icons/icons8-admin-32.png';
-import EventsIcon from '../assets/icons/icons8-events-50.png';
 
 const ROLES = [
-  { id: 'student', label: 'Student', icon: StudentIcon, description: 'Access events, gym & more' },
-  { id: 'staff', label: 'Staff', icon: StaffIcon, description: 'University staff member' },
-  { id: 'ta', label: 'TA', icon: StaffIcon, description: 'Teaching Assistant' }, // Will update when TA icon is uploaded
-  { id: 'professor', label: 'Professor', icon: TeacherIcon, description: 'Create & manage workshops' },
-  { id: 'vendor', label: 'Vendor', icon: VendorIcon, description: 'Apply for bazaars & booths' },
-  { id: 'admin', label: 'Admin', icon: AdminIcon, description: 'System administrator', loginOnly: true },
-  { id: 'event_office', label: 'Event Office', icon: EventsIcon, description: 'Manage all events', loginOnly: true },
+  { id: 'student', label: 'Student', icon: Icons.student, description: 'Access events, gym & more' },
+  { id: 'staff', label: 'Staff', icon: Icons.staff, description: 'University staff member' },
+  { id: 'ta', label: 'TA', icon: Icons.ta, description: 'Teaching Assistant' },
+  { id: 'professor', label: 'Professor', icon: Icons.professor, description: 'Create & manage workshops' },
+  { id: 'vendor', label: 'Vendor', icon: Icons.vendor, description: 'Apply for bazaars & booths' },
+  { id: 'admin', label: 'Admin', icon: Icons.admin, description: 'System administrator', loginOnly: true },
+  { id: 'event_office', label: 'Event Office', icon: Icons.eventOffice, description: 'Manage all events', loginOnly: true },
 ];
 
 const AuthPage = () => {
@@ -245,7 +240,10 @@ const AuthPage = () => {
                   onClick={() => handleRoleSelect(role)}
                 >
                   <div className="auth-role-icon">
-                    <img src={role.icon} alt={role.label} />
+                    {(() => {
+                      const IconComponent = role.icon;
+                      return typeof IconComponent === 'function' ? <IconComponent size={48} /> : <img src={role.icon} alt={role.label} />;
+                    })()}
                   </div>
                   <span className="auth-role-label">{role.label}</span>
                 </button>
@@ -269,7 +267,10 @@ const AuthPage = () => {
 
             <div className="auth-form-header">
               <div className="auth-selected-role">
-                <img src={roleData?.icon} alt={roleData?.label} />
+                {(() => {
+                  const IconComponent = roleData?.icon;
+                  return typeof IconComponent === 'function' ? <IconComponent size={48} /> : (roleData?.icon ? <img src={roleData.icon} alt={roleData.label} /> : null);
+                })()}
               </div>
               <h2 className="auth-form-title">
                 {isLogin ? 'Welcome Back' : 'Create Account'}

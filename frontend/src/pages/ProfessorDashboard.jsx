@@ -161,15 +161,15 @@ const [formData, setFormData] = useState({
   };
 
   const menuItems = [
-    { id: 'home', label: 'Home', icon: <HomeIcon />, onClick: () => setActiveTab('home') },
+    { id: 'home', label: 'Home', icon: HomeIcon, onClick: () => setActiveTab('home') },
     { divider: true, label: 'Workshops' },
-    { id: 'my-workshops', label: 'My Workshops', icon: <BookIcon />, onClick: () => setActiveTab('my-workshops'), badge: myWorkshops.length || null },
-    { id: 'create', label: 'Create Workshop', icon: <PlusIcon />, onClick: () => setShowCreateModal(true) },
+    { id: 'my-workshops', label: 'My Workshops', icon: BookIcon, onClick: () => setActiveTab('my-workshops'), badge: myWorkshops.length || null },
+    { id: 'create', label: 'Create Workshop', icon: PlusIcon, onClick: () => setShowCreateModal(true) },
     { divider: true, label: 'Events' },
-    { id: 'events', label: 'Browse Events', icon: <CalendarIcon />, onClick: () => setActiveTab('events') },
-    { id: 'registrations', label: 'My Registrations', icon: <TicketIcon />, onClick: () => setActiveTab('registrations') },
+    { id: 'events', label: 'Browse Events', icon: CalendarIcon, onClick: () => setActiveTab('events') },
+    { id: 'registrations', label: 'My Registrations', icon: TicketIcon, onClick: () => setActiveTab('registrations') },
     { divider: true, label: 'More' },
-    { id: 'notifications', label: 'Notifications', icon: <BellIcon />, onClick: () => setActiveTab('notifications'), badge: unreadCount || null },
+    { id: 'notifications', label: 'Notifications', icon: BellIcon, onClick: () => setActiveTab('notifications'), badge: unreadCount || null },
   ];
 
   const formatDate = (date) => {

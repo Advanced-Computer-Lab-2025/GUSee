@@ -54,7 +54,7 @@ const Sidebar = ({ menuItems = [], onLogout }) => {
                   title={item.label}
                 >
                   <span className="sidebar-menu-icon">
-                    {item.icon}
+                    {typeof item.icon === 'string' ? item.icon : (item.icon ? <item.icon size={20} /> : null)}
                   </span>
                   <span className="sidebar-menu-label">{item.label}</span>
                   {item.badge && (

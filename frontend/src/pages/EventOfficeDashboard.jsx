@@ -157,17 +157,17 @@ const EventOfficeDashboard = () => {
   };
 
   const menuItems = [
-    { id: 'home', label: 'Dashboard', icon: <HomeIcon />, onClick: () => setActiveTab('home') },
+    { id: 'home', label: 'Dashboard', icon: HomeIcon, onClick: () => setActiveTab('home') },
     { divider: true, label: 'Events' },
-    { id: 'bazaars', label: 'Bazaars', icon: <StoreIcon />, onClick: () => setActiveTab('bazaars'), badge: bazaars.length || null },
-    { id: 'trips', label: 'Trips', icon: <MapIcon />, onClick: () => setActiveTab('trips'), badge: trips.length || null },
-    { id: 'workshops', label: 'Workshops', icon: <BookIcon />, onClick: () => setActiveTab('workshops'), badge: workshops.filter(w => w.status === 'pending').length || null },
-    { id: 'conferences', label: 'Conferences', icon: <CalendarIcon />, onClick: () => setActiveTab('conferences') },
-    { id: 'gym', label: 'Gym Sessions', icon: <GymIcon />, onClick: () => setActiveTab('gym') },
+    { id: 'bazaars', label: 'Bazaars', icon: StoreIcon, onClick: () => setActiveTab('bazaars'), badge: bazaars.length || null },
+    { id: 'trips', label: 'Trips', icon: MapIcon, onClick: () => setActiveTab('trips'), badge: trips.length || null },
+    { id: 'workshops', label: 'Workshops', icon: BookIcon, onClick: () => setActiveTab('workshops'), badge: workshops.filter(w => w.status === 'pending').length || null },
+    { id: 'conferences', label: 'Conferences', icon: CalendarIcon, onClick: () => setActiveTab('conferences') },
+    { id: 'gym', label: 'Gym Sessions', icon: GymIcon, onClick: () => setActiveTab('gym') },
     { divider: true, label: 'Management' },
-    { id: 'vendors', label: 'Vendor Apps', icon: <UsersIcon />, onClick: () => setActiveTab('vendors'), badge: vendorApplications.filter(v => v.status === 'pending').length || null },
-    { id: 'reports', label: 'Reports', icon: <ChartIcon />, onClick: () => setActiveTab('reports') },
-    { id: 'polls', label: 'Vendor Polls', icon: <VoteIcon />, onClick: () => setActiveTab('polls') },
+    { id: 'vendors', label: 'Vendor Apps', icon: UsersIcon, onClick: () => setActiveTab('vendors'), badge: vendorApplications.filter(v => v.status === 'pending').length || null },
+    { id: 'reports', label: 'Reports', icon: ChartIcon, onClick: () => setActiveTab('reports') },
+    { id: 'polls', label: 'Vendor Polls', icon: VoteIcon, onClick: () => setActiveTab('polls') },
   ];
 
   const formatDate = (date) => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

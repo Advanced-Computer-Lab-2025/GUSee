@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Icon } from '../utils/icons';
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 const sessionId = localStorage.getItem("sessionId") || "";
@@ -94,7 +95,9 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
       const data = await res.json();
       if (res.ok) {
         alert(`✅ Wallet topped up by $${amount.toFixed(2)}!`);
-        fetchBalance();
+        await fetchBalance();
+        // Trigger wallet refresh event for other components
+        window.dispatchEvent(new CustomEvent('walletUpdated', { detail: { balance: data.balance || balance + amount } }));
       } else {
         alert(`❌ Top-up failed: ${data.message || "Unknown error"}`);
       }
@@ -161,7 +164,7 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
         color: "#fff",
         boxShadow: "0 4px 12px rgba(102, 126, 234, 0.3)"
       }}>
-        <div style={{ fontSize: 24 }}>💰</div>
+        <Icon name="wallet" size={24} />
         <div>
           <div style={{ fontSize: 12, opacity: 0.9 }}>Wallet Balance</div>
           <div style={{ fontSize: 20, fontWeight: "700" }}>
@@ -189,7 +192,7 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <div style={{ fontSize: 14, opacity: 0.9, marginBottom: 8 }}>
-              💰 Wallet Balance
+              <Icon name="wallet" size={18} style={{ marginRight: 8, verticalAlign: 'middle' }} />Wallet Balance
             </div>
             <div style={{ fontSize: 40, fontWeight: "800" }}>
               {loading ? "..." : `$${balance.toFixed(2)}`}
@@ -323,7 +326,7 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
                             gap: 6
                           }}>
                             {paymentInfo.isRefund ? "🔄 Refund" : 
-                             paymentInfo.isWalletTopup ? "💰 Top-up" : 
+                             paymentInfo.isWalletTopup ? <><Icon name="wallet" size={14} style={{ marginRight: 4 }} />Top-up</> : 
                              `🎟️ ${payment.eventName}`}
                             {paymentInfo.isRefund && (
                               <span style={{
@@ -408,7 +411,7 @@ const WalletDisplay = ({ compact = false, onRefresh }) => {
                               borderRadius: 4,
                               fontWeight: "500"
                             }}>
-                              💰 Wallet: ${payment.walletAmount.toFixed(2)}
+                              <><Icon name="wallet" size={14} style={{ marginRight: 4 }} />Wallet: ${payment.walletAmount.toFixed(2)}</>
                             </span>
                           )}
                           {payment.cardAmount > 0 && (

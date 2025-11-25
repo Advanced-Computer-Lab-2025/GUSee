@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Icon, Icons } from '../utils/icons';
 
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -18,14 +19,14 @@ const buildAuthHeaders = () => {
 };
 
 const categoryIcons = {
-  restaurant: '🍽️',
-  retail: '🛍️',
-  entertainment: '🎬',
-  services: '🔧',
-  travel: '✈️',
-  fitness: '💪',
-  education: '📚',
-  other: '🎯'
+  restaurant: Icons.bazaar, // Using shop icon as placeholder, can be customized
+  retail: Icons.bazaar,
+  entertainment: Icons.conference,
+  services: Icons.workshop,
+  travel: Icons.trip,
+  fitness: Icons.gym,
+  education: Icons.student,
+  other: Icons.star
 };
 
 const categoryColors = {
@@ -101,20 +102,24 @@ const LoyaltyPartners = ({ compact = false }) => {
         onClick={() => setSelectedPartner(partner)}
         style={{
           background: "#fff",
-          border: "1px solid #E5E7EB",
-          borderRadius: 12,
-          padding: 16,
+          border: "2px solid #E5E7EB",
+          borderRadius: 16,
+          padding: 20,
           cursor: "pointer",
-          transition: "all 0.2s",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.05)"
+          transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+          boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
+          position: "relative",
+          overflow: "hidden"
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.transform = "translateY(-4px)";
-          e.currentTarget.style.boxShadow = "0 8px 20px rgba(0,0,0,0.1)";
+          e.currentTarget.style.transform = "translateY(-6px)";
+          e.currentTarget.style.boxShadow = "0 12px 24px rgba(0,0,0,0.15)";
+          e.currentTarget.style.borderColor = categoryStyle.color;
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.transform = "translateY(0)";
           e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.05)";
+          e.currentTarget.style.borderColor = "#E5E7EB";
         }}
       >
         {/* Header */}
@@ -142,14 +147,19 @@ const LoyaltyPartners = ({ compact = false }) => {
         <div style={{
           background: "linear-gradient(135deg, #10B981 0%, #059669 100%)",
           color: "#fff",
-          padding: "8px 12px",
-          borderRadius: 8,
-          marginBottom: 12,
-          fontWeight: "700",
-          fontSize: 14,
-          textAlign: "center"
+          padding: "12px 16px",
+          borderRadius: 12,
+          marginBottom: 16,
+          fontWeight: "800",
+          fontSize: 16,
+          textAlign: "center",
+          boxShadow: "0 4px 12px rgba(16, 185, 129, 0.3)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8
         }}>
-          🎉 {partner.discount}
+          <Icon name="star" size={18} />{partner.discount}
         </div>
 
         {/* Description */}
@@ -168,7 +178,7 @@ const LoyaltyPartners = ({ compact = false }) => {
 
         {/* Location */}
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#9CA3AF" }}>
-          <span>📍</span>
+          <Icon name="location" size={14} />
           <span>{partner.location}</span>
         </div>
       </div>
@@ -244,7 +254,10 @@ const LoyaltyPartners = ({ compact = false }) => {
               fontWeight: "600",
               textTransform: "uppercase"
             }}>
-              {categoryIcons[partner.category]} {partner.category}
+              {(() => {
+                const CategoryIcon = categoryIcons[partner.category] || categoryIcons.other;
+                return typeof CategoryIcon === 'function' ? <><CategoryIcon size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />{partner.category}</> : <>{CategoryIcon} {partner.category}</>;
+              })()}
             </div>
           </div>
 
@@ -257,10 +270,13 @@ const LoyaltyPartners = ({ compact = false }) => {
               padding: "16px 20px",
               borderRadius: 12,
               marginBottom: 24,
-              textAlign: "center"
+              textAlign: "center",
+              boxShadow: "0 4px 12px rgba(16, 185, 129, 0.3)"
             }}>
-              <div style={{ fontSize: 14, opacity: 0.9, marginBottom: 4 }}>Special Offer</div>
-              <div style={{ fontSize: 28, fontWeight: "800" }}>{partner.discount}</div>
+              <div style={{ fontSize: 14, opacity: 0.95, marginBottom: 6, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                <Icon name="star" size={16} />Special Offer
+              </div>
+              <div style={{ fontSize: 32, fontWeight: "800", letterSpacing: "0.5px" }}>{partner.discount}</div>
             </div>
 
             {/* Description */}
@@ -283,7 +299,7 @@ const LoyaltyPartners = ({ compact = false }) => {
         color: "#111827",
       }}
     >
-      🎟️ Promo Code
+      <Icon name="ticket" size={16} style={{ marginRight: 6, verticalAlign: 'middle' }} />Promo Code
     </h4>
     <div
       style={{
@@ -305,7 +321,7 @@ const LoyaltyPartners = ({ compact = false }) => {
             {/* Location */}
             <div style={{ marginBottom: 20 }}>
               <h4 style={{ margin: "0 0 8px 0", fontSize: 14, fontWeight: "700", color: "#111827" }}>
-                📍 Location
+                <Icon name="location" size={16} style={{ marginRight: 6, verticalAlign: 'middle' }} />Location
               </h4>
               <p style={{ margin: 0, fontSize: 14, color: "#6B7280" }}>
                 {partner.location}
@@ -407,7 +423,7 @@ const LoyaltyPartners = ({ compact = false }) => {
       {/* Header */}
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ margin: "0 0 8px 0", fontSize: 28, fontWeight: "800", color: "#111827" }}>
-          🎁 GUC Loyalty Program
+          <Icon name="star" size={28} style={{ marginRight: 8, verticalAlign: 'middle' }} />GUC Loyalty Program
         </h2>
         <p style={{ margin: 0, fontSize: 16, color: "#6B7280" }}>
           Exclusive discounts and offers for GUC community
@@ -424,18 +440,28 @@ const LoyaltyPartners = ({ compact = false }) => {
       }}>
         <div style={{ display: "grid", gap: 16 }}>
           {/* Search */}
-          <div>
+          <div style={{ position: "relative" }}>
+            <Icon name="search" size={18} style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "#9CA3AF" }} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="🔍 Search partners..."
+              placeholder="Search partners..."
               style={{
                 width: "100%",
-                padding: "12px 16px",
+                padding: "12px 16px 12px 44px",
                 borderRadius: 10,
-                border: "1px solid #D1D5DB",
-                fontSize: "14px"
+                border: "2px solid #D1D5DB",
+                fontSize: "14px",
+                transition: "all 0.2s"
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = "#667eea";
+                e.target.style.boxShadow = "0 0 0 3px rgba(102, 126, 234, 0.1)";
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = "#D1D5DB";
+                e.target.style.boxShadow = "none";
               }}
             />
           </div>

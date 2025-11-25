@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Icons, Icon } from '../utils/icons';
 import './EventSearch.css';
 
 const EventSearch = () => {
@@ -19,12 +20,12 @@ const EventSearch = () => {
   const limit = 12;
 
   const eventTypes = [
-    { value: 'all', label: 'All Types', icon: '📅' },
-    { value: 'bazaar', label: 'Bazaars', icon: '🛍️' },
-    { value: 'trip', label: 'Trips', icon: '🚌' },
-    { value: 'workshop', label: 'Workshops', icon: '🔧' },
-    { value: 'conference', label: 'Conferences', icon: '🎪' },
-    { value: 'gymSession', label: 'Gym Sessions', icon: '💪' }
+    { value: 'all', label: 'All Types', icon: Icons.calendar },
+    { value: 'bazaar', label: 'Bazaars', icon: Icons.bazaar },
+    { value: 'trip', label: 'Trips', icon: Icons.trip },
+    { value: 'workshop', label: 'Workshops', icon: Icons.workshop },
+    { value: 'conference', label: 'Conferences', icon: Icons.conference },
+    { value: 'gymSession', label: 'Gym Sessions', icon: Icons.gym }
   ];
 
   const dateRanges = [
@@ -160,7 +161,58 @@ const EventSearch = () => {
       
       // Handle response structure
       if (data.success || data.events) {
-        const eventsData = data.events || data.results || [];
+        const rawEvents = data.events || data.results || [];
+        console.log('📦 EventSearch Raw events count:', rawEvents.length);
+        if (rawEvents.length > 0) {
+          console.log('📦 EventSearch First 3 raw events:', rawEvents.slice(0, 3).map(e => ({
+            name: e.name,
+            kind: e.kind,
+            type: e.type,
+            id: e.id,
+            _id: e._id,
+            allKeys: Object.keys(e)
+          })));
+        }
+        
+        const eventsData = rawEvents.map((event, index) => {
+          // Create a new object to avoid mutating the original
+          const processedEvent = { ...event };
+          
+          // Backend returns 'kind' field - ALWAYS preserve it!
+          // The backend's getAllEventsWithFilters sets kind: 'trip', 'bazaar', 'workshop', 'conference', 'gymSession'
+          // NEVER overwrite kind - it's the authoritative source from backend
+          
+          // Ensure _id is set (backend uses 'id' field, we need '_id' for React keys)
+          if (!processedEvent._id && processedEvent.id) {
+            processedEvent._id = processedEvent.id;
+          }
+          
+          // Set type to match kind (for compatibility with other parts of the app)
+          // But NEVER overwrite kind - it comes from the backend and is correct
+          if (processedEvent.kind) {
+            // Backend provides kind - use it as source of truth
+            processedEvent.type = processedEvent.kind; // type = kind for compatibility
+          } else if (processedEvent.type && !processedEvent.kind) {
+            // Fallback: if only type exists (shouldn't happen with new backend), use it
+            processedEvent.kind = processedEvent.type;
+          }
+          
+          if (index < 3) {
+            console.log('📋 [EventSearch] Processed event:', { 
+              index,
+              _id: processedEvent._id, 
+              id: processedEvent.id,
+              name: processedEvent.name, 
+              kind: processedEvent.kind, 
+              type: processedEvent.type,
+              originalKind: event.kind,
+              originalType: event.type,
+              originalId: event.id,
+              original_id: event._id
+            });
+          }
+          return processedEvent;
+        });
         const totalCount = data.total || data.count || 0;
         
         setEvents(eventsData);
@@ -213,27 +265,41 @@ const EventSearch = () => {
   };
 
   const getEventIcon = (kind) => {
+    if (!kind) return Icons.calendar;
+    
+    // Normalize the kind/type to handle variations
+    const normalized = String(kind).toLowerCase().trim();
     const icons = {
-      bazaar: '🛍️',
-      trip: '🚌',
-      workshop: '🔧',
-      conference: '🎪',
-      gymSession: '💪',
-      gym: '💪'
+      bazaar: Icons.bazaar,
+      trip: Icons.trip,
+      workshop: Icons.workshop,
+      conference: Icons.conference,
+      gymsession: Icons.gym,
+      'gym-session': Icons.gym,
+      gym_session: Icons.gym,
+      gym: Icons.gym
     };
-    return icons[kind] || '📅';
+    const icon = icons[normalized];
+    console.log('🎨 [EventSearch] getEventIcon:', { kind, normalized, found: !!icon, iconName: icon?.name || 'none' });
+    return icon || Icons.calendar;
   };
 
   const getEventGradient = (type) => {
+    if (!type) return 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)';
+    
+    // Normalize type to handle variations (same as getEventIcon)
+    const normalized = String(type).toLowerCase().trim();
     const gradients = {
       bazaar: 'linear-gradient(135deg, #8B5CF6 0%, #C4B5FD 100%)',
       trip: 'linear-gradient(135deg, #F59E0B 0%, #FCD34D 100%)',
       conference: 'linear-gradient(135deg, #3B82F6 0%, #93C5FD 100%)',
       workshop: 'linear-gradient(135deg, #10B981 0%, #6EE7B7 100%)',
-      gymSession: 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)',
+      gymsession: 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)',
+      'gym-session': 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)',
+      gym_session: 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)',
       gym: 'linear-gradient(135deg, #EF4444 0%, #FCA5A5 100%)'
     };
-    return gradients[type] || 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)';
+    return gradients[normalized] || 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)';
   };
 
   return (
@@ -286,7 +352,7 @@ const EventSearch = () => {
 
             <div className="search-field-modern">
               <label className="field-label">
-                <span className="label-icon">📍</span>
+                <span className="label-icon"><Icon name="location" size={16} /></span>
                 Location
               </label>
               <input
@@ -328,7 +394,7 @@ const EventSearch = () => {
               >
                 {eventTypes.map(type => (
                   <option key={type.value} value={type.value}>
-                    {type.icon} {type.label}
+                    {type.label}
                   </option>
                 ))}
               </select>
@@ -336,7 +402,7 @@ const EventSearch = () => {
 
             <div className="filter-field-modern">
               <label className="field-label">
-                <span className="label-icon">📅</span>
+                <span className="label-icon"><Icon name="date" size={16} /></span>
                 Date Range
               </label>
               <select
@@ -352,7 +418,7 @@ const EventSearch = () => {
 
             <div className="filter-field-modern">
               <label className="field-label">
-                <span className="label-icon">📆</span>
+                <span className="label-icon"><Icon name="date" size={16} /></span>
                 Specific Date
               </label>
               <input
@@ -405,13 +471,13 @@ const EventSearch = () => {
                 </>
               ) : (
                 <>
-                  <span>🔍</span>
+                  <Icon name="search" size={16} style={{ marginRight: 6 }} />
                   Search Events
                 </>
               )}
             </button>
             <button type="button" onClick={clearSearch} className="btn-clear-modern">
-              <span>🗑️</span>
+              <Icon name="delete" size={16} style={{ marginRight: 6 }} />
               Clear All
             </button>
           </div>
@@ -438,8 +504,8 @@ const EventSearch = () => {
         <div className="results-section-modern">
           <div className="results-header-modern">
             <div className="results-stats">
-              <span className="stat-badge">📊 {events.length} events found</span>
-              <span className="stat-badge">📄 Page {page} of {totalPages}</span>
+              <span className="stat-badge"><Icon name="calendar" size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />{events.length} events found</span>
+              <span className="stat-badge"><Icon name="date" size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />Page {page} of {totalPages}</span>
             </div>
             <div className="pagination-modern">
               <button 
@@ -468,11 +534,45 @@ const EventSearch = () => {
                   style={{ background: getEventGradient(event.kind || event.type) }}
                 >
                   <div className="card-type-badge">
-                    {getEventIcon(event.kind || event.type)} {event.kind || event.type}
+                    {(() => {
+                      // Determine event type - check both kind and type, prefer kind
+                      let eventType = event.kind || event.type || 'unknown';
+                      
+                      // Normalize event type for display (capitalize first letter)
+                      const normalizedType = eventType.toLowerCase().trim();
+                      let displayType = eventType;
+                      
+                      // Map to proper display names
+                      const typeMap = {
+                        'bazaar': 'Bazaar',
+                        'trip': 'Trip',
+                        'workshop': 'Workshop',
+                        'conference': 'Conference',
+                        'gymsession': 'Gym Session',
+                        'gym-session': 'Gym Session',
+                        'gym_session': 'Gym Session',
+                        'gym': 'Gym Session'
+                      };
+                      
+                      displayType = typeMap[normalizedType] || eventType.charAt(0).toUpperCase() + eventType.slice(1);
+                      
+                      console.log('🎨 [EventSearch] Rendering event card:', { 
+                        _id: event._id, 
+                        name: event.name, 
+                        kind: event.kind, 
+                        type: event.type, 
+                        eventType,
+                        normalizedType,
+                        displayType
+                      });
+                      
+                      const EventIcon = getEventIcon(eventType);
+                      return typeof EventIcon === 'function' ? <><EventIcon size={16} style={{ marginRight: 4, verticalAlign: 'middle' }} />{displayType}</> : <>{EventIcon} {displayType}</>;
+                    })()}
                   </div>
                   {event.averageRating > 0 && (
                     <div className="card-rating">
-                      ⭐ {event.averageRating.toFixed(1)}
+                      <Icon name="star" size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />{event.averageRating.toFixed(1)}
                     </div>
                   )}
                 </div>
@@ -491,21 +591,21 @@ const EventSearch = () => {
                   <div className="card-details">
                     {event.location && (
                       <div className="detail-item">
-                        <span className="detail-icon">📍</span>
+                        <span className="detail-icon"><Icon name="location" size={14} /></span>
                         <span className="detail-text">{event.location}</span>
                       </div>
                     )}
                     
                     {event.startDate && (
                       <div className="detail-item">
-                        <span className="detail-icon">📅</span>
+                        <span className="detail-icon"><Icon name="date" size={14} /></span>
                         <span className="detail-text">{formatDate(event.startDate)}</span>
                       </div>
                     )}
                     
                     {event.registrationDeadline && (
                       <div className="detail-item">
-                        <span className="detail-icon">⏰</span>
+                        <span className="detail-icon"><Icon name="time" size={14} /></span>
                         <span className="detail-text">Register by {formatDate(event.registrationDeadline)}</span>
                       </div>
                     )}
