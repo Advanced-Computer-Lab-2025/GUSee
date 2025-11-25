@@ -3,6 +3,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const router = express.Router();
 
+
 const Registration = require("../models/Registration");
 const User = require("../models/User");
 // === ADD THIS LINE ===
@@ -211,6 +212,28 @@ router.post("/", async (req, res, next) => {
 );
 
     console.log('✅ [REGISTER] Registration created successfully:', reg._id);
+     // Add user to workshop's registeredUsers array
+    if (KIND === 'workshop') {
+      try {
+        const Workshop = require('../models/Workshop');
+        const workshop = await Workshop.findById(eventObjId);
+        if (workshop) {
+          const userIdStr = userId.toString();
+          console.log('👥 [REGISTER] Current workshop registeredUsers:', workshop.registeredUsers);
+          if (!workshop.registeredUsers.includes(userIdStr)) {
+            console.log('➕ [REGISTER] Adding user to workshop registeredUsers');
+            workshop.registeredUsers.push(userIdStr);
+            await workshop.save();
+            console.log('✅ [REGISTER] User added to workshop. New registeredUsers:', workshop.registeredUsers);
+          } else {
+            console.log('ℹ️ [REGISTER] User already in workshop registeredUsers');
+          }
+        }
+      } catch (workshopErr) {
+        console.error('❌ [REGISTER] Error updating workshop registeredUsers:', workshopErr);
+        // Don't fail the registration if workshop update fails
+      }
+    }
     return res.status(201).json({ ok: true, registration: reg });
   } catch (err) {
     console.error('❌ [REGISTER] Error:', err);
@@ -344,6 +367,21 @@ router.post("/cancel/:registrationId", async (req, res) => {
 
     // Delete the registration
     await Registration.findByIdAndDelete(registrationId);
+     // Remove user from workshop's registeredUsers
+    if (registration.kind === 'workshop') {
+      try {
+        const Workshop = require('../models/Workshop');
+        const workshop = await Workshop.findById(registration.eventId);
+        if (workshop && workshop.registeredUsers) {
+          const userIdStr = registration.userId.toString();
+          workshop.registeredUsers = workshop.registeredUsers.filter(id => id !== userIdStr);
+          await workshop.save();
+          console.log('➖ [UNREGISTER] Removed user from workshop registeredUsers');
+        }
+      } catch (workshopErr) {
+        console.error('❌ [UNREGISTER] Error removing user from workshop:', workshopErr);
+      }
+    }
     console.log("Registration deleted");
 
     res.json({

@@ -16,6 +16,7 @@ const paymentRoutes = require('./server/routes/paymentRoutes');
 const loyaltyRoutes = require('./server/routes/loyaltyRoutes');
 const vendorPollRoutes = require('./server/routes/vendorPollRoutes');
 const adminGymRoutes = require('./server/routes/adminGymRoutes');
+const { setupCertificateCronJob } = require('./server/cron/certificateCron');
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -59,6 +60,9 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/loyalty', loyaltyRoutes);
 app.use('/api/polls', vendorPollRoutes);
 app.use('/api/admin', adminGymRoutes);
+
+setupCertificateCronJob();
+console.log('🕐 Certificate cron job started');
 
 app.get('/', (req, res) => {
   res.send('Backend is running!');

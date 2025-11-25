@@ -118,6 +118,10 @@ const workshopSchema = new mongoose.Schema({
   deletedAt: {
     type: Date
   },
+  certificateSent: {
+    type: Boolean,
+    default: false
+  },
   registeredUsers: [{
     type: String,
     default: []

@@ -60,15 +60,22 @@ const ProfessorDashboard = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    location: '',
-    startDate: '',
-    endDate: '',
-    capacity: '',
-    price: ''
-  });
+  // Add these to your formData state:
+const [formData, setFormData] = useState({
+  name: '',
+  description: '',
+  location: '',
+  startDate: '',
+  endDate: '',
+  capacity: '',
+  price: '',
+  // ADD THESE REQUIRED FIELDS:
+  registrationDeadline: '',
+  faculty: '',
+  agenda: '',
+  requiredBudget: '',
+  fundingSource: ''
+});
 
   useEffect(() => {
     const stored = localStorage.getItem('userData');
@@ -415,13 +422,19 @@ const ProfessorDashboard = () => {
               required
             />
           </div>
-          <Input
-            label="Location"
-            value={formData.location}
-            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-            placeholder="e.g., Room C5.101"
-            required
-          />
+             <div className="form-group">
+               <label className="form-label">Location *</label>
+               <select 
+                 value={formData.location}
+                 onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                 className="form-input"
+                 required
+               >
+                 <option value="">Select Location</option>
+                 <option value="GUC Cairo">GUC Cairo</option>
+                 <option value="GUC Berlin">GUC Berlin</option>
+               </select>
+             </div>
           <div className="form-row">
             <Input
               label="Capacity"
@@ -438,6 +451,63 @@ const ProfessorDashboard = () => {
               onChange={(e) => setFormData({ ...formData, price: e.target.value })}
               placeholder="0 for free"
             />
+          </div>
+           {/* === ADD THE MISSING FIELDS HERE === */}
+          <Input
+            label="Registration Deadline"
+            type="datetime-local"
+            value={formData.registrationDeadline}
+            onChange={(e) => setFormData({ ...formData, registrationDeadline: e.target.value })}
+            required
+          />
+            <div className="form-group">
+            <label className="form-label">Faculty *</label>
+            <select 
+              value={formData.faculty}
+              onChange={(e) => setFormData({ ...formData, faculty: e.target.value })}
+              className="form-input"
+              required
+            >
+              <option value="">Select Faculty</option>
+              <option value="Engineering">Engineering</option>
+              <option value="Business">Business</option>
+              <option value="Arts">Arts</option>
+              <option value="Science">Science</option>
+              {/* Add other valid faculties */}
+            </select>
+            </div>
+
+
+          <Input
+            label="Agenda"
+            value={formData.agenda}
+            onChange={(e) => setFormData({ ...formData, agenda: e.target.value })}
+            placeholder="Workshop agenda and topics"
+            required
+          />
+
+          <div className="form-row">
+            <Input
+              label="Required Budget (EGP)"
+              type="number"
+              value={formData.requiredBudget}
+              onChange={(e) => setFormData({ ...formData, requiredBudget: e.target.value })}
+              placeholder="Budget amount"
+              required
+            />
+             <div className="form-group">
+               <label className="form-label">Funding Source *</label>
+               <select 
+                 value={formData.fundingSource}
+                 onChange={(e) => setFormData({ ...formData, fundingSource: e.target.value })}
+                 className="form-input"
+                 required
+               >
+                 <option value="">Select Funding Source</option>
+             <option value="GUC">GUC</option>
+                 <option value="external">External</option>
+               </select>
+             </div>
           </div>
           <div className="form-group">
             <label className="form-label">Description</label>

@@ -213,10 +213,51 @@ Events Office`;
   }
 };
 
+// Send certificate of attendance email
+const sendCertificateEmail = async (email, userName, workshopName, startDate, endDate) => {
+  const formattedStartDate = new Date(startDate).toLocaleDateString('en-US');
+  const formattedEndDate = new Date(endDate).toLocaleDateString('en-US');
+  
+  const subject = `🎓 Certificate of Attendance - ${workshopName}`;
+  
+  const text = `Dear ${userName},
+
+Congratulations! You have successfully completed the workshop:
+
+"${workshopName}"
+
+Workshop Period: ${formattedStartDate} to ${formattedEndDate}
+
+This certificate acknowledges your participation and completion of the workshop requirements.
+
+You can download your certificate from your dashboard or keep this email as proof of attendance.
+
+Best regards,
+GUC Events Team`;
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: subject,
+    text: text
+  };
+
+  try {
+    console.log('🔧 Sending certificate email to:', email);
+    const result = await transporter.sendMail(mailOptions);
+    console.log('✅ Certificate email sent successfully to:', email);
+    return true;
+  } catch (error) {
+    console.error('❌ Error sending certificate email:', error);
+    return false;
+  }
+};
+
 module.exports = {
   sendVerificationEmail,
   sendPaymentReceiptEmail,
   sendCommentWarningEmail,
   sendVendorApplicationAcceptedEmail,
-  sendVendorApplicationRejectedEmail
+  sendVendorApplicationRejectedEmail,
+  sendCertificateEmail
 };
