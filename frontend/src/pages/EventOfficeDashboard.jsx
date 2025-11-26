@@ -4,6 +4,7 @@ import { Card, Button, Input, Modal } from '../components/ui';
 import { eventAPI, vendorAPI, registrationAPI, notificationAPI } from '../services/api';
 import './StudentDashboard.css';
 import './EventOfficeDashboard.css';
+import GymSessionManagement from '../components/GymSessionManagement';
 
 // Icons
 const HomeIcon = () => (
@@ -367,27 +368,10 @@ const EventOfficeDashboard = () => {
 
           {/* GYM */}
           {activeTab === 'gym' && (
-            <div className="events-page">
-              <div className="section-header">
-                <h2 className="page-title">Gym Sessions</h2>
-                <Button variant="primary" icon={<PlusIcon />} onClick={() => openCreateModal('gym')}>Create Session</Button>
-              </div>
-              <div className="events-grid large">
-                {gymSessions.map((session, i) => (
-                  <Card key={session._id} className={`event-card stagger-${(i % 6) + 1}`} hover>
-                    <h3 className="event-title">{session.name}</h3>
-                    <div className="event-meta">
-                      <span>{session.type}</span>
-                      <span>{formatDate(session.date)}</span>
-                      <span>{session.startTime} - {session.endTime}</span>
-                    </div>
-                    <div className="event-footer">
-                      <span>{session.registeredUsers?.length || 0}/{session.maxParticipants}</span>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </div>
+            <GymSessionManagement 
+              refreshTrigger={Date.now()} 
+              onRefresh={loadData}
+            />
           )}
 
           {/* VENDORS */}

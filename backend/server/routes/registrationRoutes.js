@@ -179,10 +179,10 @@ router.post("/", async (req, res, next) => {
     let KIND = String(kind).toLowerCase();
     // Map common variations
     if (KIND === 'gymsession' || KIND === 'gym-session' || KIND === 'gym_session') {
-      KIND = 'gymsession';
+      KIND = 'gymSession';
     }
     
-    const validKinds = ["workshop", "trip", "gymsession", "bazaar", "conference"];
+    const validKinds = ["workshop", "trip", "gymSession", "bazaar", "conference"];
     if (!validKinds.includes(KIND)) {
       console.log('❌ [REGISTER] Invalid kind:', KIND);
       return res.status(400).json({ 
@@ -275,6 +275,27 @@ router.post("/", async (req, res, next) => {
         // Don't fail the registration if workshop update fails
       }
     }
+    if (KIND === 'gymSession') {
+  try {
+    const GymSession = require('../models/GymSession');
+    const gymSession = await GymSession.findById(eventObjId);
+    if (gymSession) {
+      const userIdStr = userId.toString();
+      console.log('👥 [REGISTER] Current gym session registeredUsers:', gymSession.registeredUsers);
+      if (!gymSession.registeredUsers.includes(userIdStr)) {
+        console.log('➕ [REGISTER] Adding user to gym session registeredUsers');
+        gymSession.registeredUsers.push(userIdStr);
+        await gymSession.save();
+        console.log('✅ [REGISTER] User added to gym session. New registeredUsers:', gymSession.registeredUsers);
+      } else {
+        console.log('ℹ️ [REGISTER] User already in gym session registeredUsers');
+      }
+    }
+  } catch (gymErr) {
+    console.error('❌ [REGISTER] Error updating gym session registeredUsers:', gymErr);
+    // Don't fail the registration if gym session update fails
+  }
+}
     return res.status(201).json({ ok: true, registration: reg });
   } catch (err) {
     console.error('❌ [REGISTER] Error:', err);

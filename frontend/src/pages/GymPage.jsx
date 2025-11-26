@@ -6,14 +6,19 @@ const API = (import.meta.env?.VITE_API_URL || "http://localhost:4000").replace(/
 
 function getUserFromStorage() {
   try {
-    const userStr = localStorage.getItem('user');
+    const userStr = localStorage.getItem('userData'); 
     if (!userStr) return null;
-    return JSON.parse(userStr);
+    const userData = JSON.parse(userStr);
+    return {
+      fullName: `${userData.firstName} ${userData.lastName}`,
+      email: userData.email,
+      schoolId: userData.idNumber || userData.schoolId || '',
+      roles: userData.roles || []
+    };
   } catch {
     return null;
   }
 }
-
 
 export default function GymPage() {
   const navigate = useNavigate(); // ← ADD THIS LINE
@@ -27,6 +32,7 @@ export default function GymPage() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [registeringSessionId, setRegisteringSessionId] = useState(null);
+  const [myRegistrations, setMyRegistrations] = useState([]);
 
   const user = getUserFromStorage();
   const userRoles = user?.roles || [];
@@ -34,6 +40,23 @@ export default function GymPage() {
 
   // Temporarily override canRegister to always true to show Register button for testing
   const canRegister = () => true;
+
+  // Load user's registrations
+useEffect(() => {
+  const loadMyRegistrations = async () => {
+    try {
+      const response = await registrationAPI.mine();
+      setMyRegistrations(response.registrations || []);
+    } catch (error) {
+      console.error('Failed to load registrations:', error);
+    }
+  };
+  loadMyRegistrations();
+}, []);
+
+const isAlreadyRegistered = (sessionId) => {
+  return myRegistrations.some(reg => reg.eventId === sessionId);
+};
 
   useEffect(() => {
     let cancelled = false;
@@ -81,44 +104,47 @@ export default function GymPage() {
   const typeLabel = (t) => (t || "").replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
   const handleRegisterSession = async (session) => {
-    if (!canRegister()) {
-      alert('You are not authorized to register for gym sessions.');
-      return;
-    }
-    if (!user) {
-      alert('Please log in to register.');
-      return;
-    }
-    if (registeringSessionId === session._id) {
-      // Prevent double click during processing
-      return;
-    }
+  if (!canRegister()) {
+    alert('You are not authorized to register for gym sessions.');
+    return;
+  }
+  if (!user) {
+    alert('Please log in to register.');
+    return;
+  }
+  if (registeringSessionId === session._id) {
+    return;
+  }
 
-    try {
-      setRegisteringSessionId(session._id);
-      const regData = {
-        kind: 'gymSession',
-        eventId: session._id,
-        fullName: user.fullName || '',
-        email: user.email || '',
-        schoolId: user.schoolId || '',
-        eventName: session.name || ''
-      };
-      const response = await registrationAPI.register(regData);
-      if (response.ok) {
-        alert(`Successfully registered for ${session.name}`);
-      } else if (response.message) {
-        alert(response.message);
-      } else {
-        alert('Registration failed');
-      }
-    } catch (err) {
-      console.error('Registration error', err);
-      alert('Error during registration: ' + (err.message || 'Unknown error'));
-    } finally {
-      setRegisteringSessionId(null);
+  try {
+    setRegisteringSessionId(session._id);
+    
+    const regData = {
+      kind: 'gymSession', // Make sure this matches backend
+      eventId: session._id,
+      fullName: user.fullName,
+      email: user.email,
+      schoolId: user.schoolId,
+      eventName: session.name
+    };
+
+    console.log('Registering for gym session:', regData);
+    
+    const response = await registrationAPI.register(regData);
+    
+    if (response.success !== false) {
+      alert(`✅ Successfully registered for ${session.name}`);
+      // Optional: Refresh sessions to update capacity/status
+    } else {
+      alert(response.message || 'Registration failed');
     }
-  };
+  } catch (err) {
+    console.error('Registration error', err);
+    alert('Error during registration: ' + (err.message || 'Unknown error'));
+  } finally {
+    setRegisteringSessionId(null);
+  }
+};
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
@@ -280,16 +306,20 @@ export default function GymPage() {
                       </span>
                     )}
                   </div>
-                  {canRegister() && (
-                    <button
-                      className="register-btn"
-                      disabled={registeringSessionId === s._id}
-                      onClick={() => handleRegisterSession(s)}
-                      title="Register to attend this gym session"
-                    >
-                      {registeringSessionId === s._id ? 'Registering...' : 'Register'}
-                    </button>
-                  )}
+                   {canRegister() && !isAlreadyRegistered(s._id) && (
+                      <button
+                        className="register-btn"
+                        disabled={registeringSessionId === s._id}
+                        onClick={() => handleRegisterSession(s)}
+                      >
+                        {registeringSessionId === s._id ? 'Registering...' : 'Register'}
+                      </button>
+                    )}
+                    {isAlreadyRegistered(s._id) && (
+                      <button className="register-btn" disabled style={{background: '#28a745'}}>
+                        ✓ Registered
+                      </button>
+                    )}
                 </div>
               </div>
             );

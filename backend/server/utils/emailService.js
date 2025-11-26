@@ -253,11 +253,76 @@ GUC Events Team`;
   }
 };
 
+// Send gym session update notification email
+const sendGymSessionUpdateEmail = async (email, username, sessionName, updateType, oldDate, newDate, oldTime, newTime) => {
+  
+  let subject, text;
+  
+  if (updateType === 'cancelled') {
+    subject = '❌ Gym Session Cancelled';
+    text = `Dear ${username},
+
+We regret to inform you that the gym session "${sessionName}" has been cancelled.
+
+Session Details:
+- Session: ${sessionName}
+- Original Date: ${oldDate ? new Date(oldDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}
+- Original Time: ${oldTime || 'N/A'}
+
+Your registration has been automatically cancelled. If you have any questions, please contact the events office.
+
+We apologize for any inconvenience this may cause.
+
+Best regards,
+GUC Events Office`;
+  } else if (updateType === 'edited') {
+    subject = '📝 Gym Session Updated';
+    text = `Dear ${username},
+
+The gym session "${sessionName}" has been updated with the following changes:
+
+Session: ${sessionName}
+
+Previous Schedule:
+- Date: ${oldDate ? new Date(oldDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}
+- Time: ${oldTime || 'N/A'}
+
+Updated Schedule:
+- Date: ${newDate ? new Date(newDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}
+- Time: ${newTime || 'N/A'}
+
+Your registration remains valid for the updated session. If the new schedule no longer works for you, you can cancel your registration from your dashboard.
+
+If you have any questions, please contact the events office.
+
+Best regards,
+GUC Events Office`;
+  }
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: subject,
+    text: text
+  };
+
+  try {
+    console.log(`🔧 Sending gym session ${updateType} email to:`, email);
+    const result = await transporter.sendMail(mailOptions);
+    console.log(`✅ Gym session ${updateType} email sent successfully to:`, email);
+    return true;
+  } catch (error) {
+    console.error(`❌ Error sending gym session ${updateType} email:`, error);
+    return false;
+  }
+};
+
 module.exports = {
   sendVerificationEmail,
   sendPaymentReceiptEmail,
   sendCommentWarningEmail,
   sendVendorApplicationAcceptedEmail,
   sendVendorApplicationRejectedEmail,
-  sendCertificateEmail
+  sendCertificateEmail,
+  sendGymSessionUpdateEmail
 };

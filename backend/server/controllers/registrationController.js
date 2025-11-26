@@ -2,15 +2,17 @@
 import mongoose from "mongoose";
 import Registration from "../models/Registration.js";
 import Bazaar from "../models/Bazaar.js"; // you already have this
- import Workshop from "../models/Workshop.js"
-  import Trip from "../models/Trip.js"
- import Conference from "../models/Conference.js"
+import Workshop from "../models/Workshop.js"
+import Trip from "../models/Trip.js"
+import Conference from "../models/Conference.js"
+import GymSession from "../models/GymSession.js";
 
 const KIND_TO_MODEL = {
   bazaar:     Bazaar,
    trip:       Trip,
    conference: Conference,
    workshop:   Workshop,
+   gymSession: GymSession
 };
 
 // controllers/registrationController.js
@@ -39,17 +41,24 @@ export async function registerEvent(req, res, next) {
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
 
-    // If document already existed (same user/event), it returns the doc; we can say "Already registered"
+      // ADD THIS CODE AFTER SUCCESSFUL REGISTRATION:
+    if (normalizedKind === 'gymSession') {
+      await GymSession.findByIdAndUpdate(
+        eventId,
+        { $addToSet: { registeredUsers: userId } },
+        { new: true }
+      );
+      console.log('✅ Added user to gym session registeredUsers');
+    }
+
     return res.status(201).json({ message: "Registered", registration: reg });
   } catch (err) {
     if (err?.code === 11000) {
-      // Either same user-event or (if you enabled it) same email-event
       return res.status(200).json({ message: "Already registered" });
     }
     next(err);
   }
 }
-
 
 // DELETE /api/secure/registrations/:kind/:eventId
 export async function unregisterEvent(req, res, next) {

@@ -485,7 +485,7 @@ const GymSessionManagement = ({ refreshTrigger, onRefresh }) => {
                   </div>
                   <div className="session-detail-item-new">
                     <span>👥</span>
-                    <span>{session.currentParticipants || 0} / {session.maxParticipants}</span>
+                    <span>{session.registeredUsers?.length || 0} / {session.maxParticipants}</span>
                   </div>
                   {session.instructor && (
                     <div className="session-detail-item-new">

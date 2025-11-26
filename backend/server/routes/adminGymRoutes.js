@@ -4,6 +4,8 @@ const router = express.Router();
 
 const GymSession = require('../models/GymSession');
 const requireAdmin = require('../middleware/requireAdmin');
+const User = require('../models/User');
+const { sendGymSessionUpdateEmail } = require('../utils/emailService');
 
 // GET /api/admin/gym/sessions - list all gym sessions for admin management
 router.get('/gym/sessions', requireAdmin, async (req, res) => {
@@ -25,17 +27,60 @@ router.get('/gym/sessions', requireAdmin, async (req, res) => {
 // PUT /api/admin/gym/sessions/:id - update gym session (admin)
 router.put('/gym/sessions/:id', requireAdmin, async (req, res) => {
   try {
+    const oldSession = await GymSession.findById(req.params.id);
+    if (!oldSession) {
+      return res.status(404).json({
+        success: false,
+        message: 'Gym session not found',
+      });
+    }
+
     const session = await GymSession.findByIdAndUpdate(
       req.params.id,
       req.body,
       { new: true, runValidators: true }
     );
+    
+    // Check if important details changed
+    const importantChanges = 
+      (req.body.date && new Date(req.body.date).toDateString() !== oldSession.date.toDateString()) ||
+      (req.body.startTime && req.body.startTime !== oldSession.startTime) ||
+      (req.body.endTime && req.body.endTime !== oldSession.endTime) ||
+      (req.body.location && req.body.location !== oldSession.location);
 
-    if (!session) {
-      return res.status(404).json({
-        success: false,
-        message: 'Gym session not found',
-      });
+    if (importantChanges && oldSession.registeredUsers && oldSession.registeredUsers.length > 0) {
+      try {
+        // Get user details
+        const users = await User.find({ 
+          _id: { $in: oldSession.registeredUsers } 
+        }).select('email firstName lastName');
+
+        // Send emails
+        let emailCount = 0;
+        for (const user of users) {
+          if (user.email) {
+            const emailSent = await sendGymSessionUpdateEmail(
+              user.email,
+              `${user.firstName} ${user.lastName}`,
+              session.name,
+              'edited',
+              oldSession.date,
+              session.date,
+              `${oldSession.startTime} - ${oldSession.endTime}`,
+              `${session.startTime} - ${session.endTime}`
+            );
+            if (emailSent) {
+              emailCount++;
+              console.log(`✅ [ADMIN GYM DEBUG] Email sent to: ${user.email}`);
+            } else {
+              console.log(`❌ [ADMIN GYM DEBUG] Failed to send email to: ${user.email}`);
+            }
+          }
+        }
+        console.log(`✅ [ADMIN GYM DEBUG] Total emails sent: ${emailCount}`);
+      } catch (emailError) {
+        console.error('❌ [ADMIN GYM DEBUG] Error in email sending:', emailError);
+      }
     }
 
     res.json({
@@ -73,6 +118,44 @@ router.patch('/gym/sessions/:id/cancel', requireAdmin, async (req, res) => {
 
     session.status = 'cancelled';
     await session.save();
+
+    // === ADD EMAIL NOTIFICATION HERE ===
+    if (session.registeredUsers && session.registeredUsers.length > 0) {
+      try {
+
+        // Get user details
+        const users = await User.find({ 
+          _id: { $in: session.registeredUsers } 
+        }).select('email firstName lastName');
+
+        // Send cancellation emails
+        let emailCount = 0;
+        for (const user of users) {
+          if (user.email) {
+            const emailSent = await sendGymSessionUpdateEmail(
+              user.email,
+              `${user.firstName} ${user.lastName}`,
+              session.name,
+              'cancelled',
+              session.date,
+              null,
+              `${session.startTime} - ${session.endTime}`,
+              null
+            );
+            if (emailSent) {
+              emailCount++;
+              console.log(`✅ [ADMIN GYM DEBUG] Cancellation email sent to: ${user.email}`);
+            } else {
+              console.log(`❌ [ADMIN GYM DEBUG] Failed to send cancellation email to: ${user.email}`);
+            }
+          }
+        }
+        console.log(`✅ [ADMIN GYM DEBUG] Total cancellation emails sent: ${emailCount}`);
+      } catch (emailError) {
+        console.error('❌ [ADMIN GYM DEBUG] Error in cancellation email sending:', emailError);
+      }
+    }
+    // === END EMAIL NOTIFICATION ===
 
     res.json({
       success: true,
