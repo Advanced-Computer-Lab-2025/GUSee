@@ -458,7 +458,226 @@ const getSalesReport = async (req, res) => {
   }
 };
 
+/**
+ * Build user engagement report showing user activity, registrations, and participation.
+ */
+const getUserEngagementReport = async (req, res) => {
+  try {
+    const { role, dateFrom, dateTo, sortBy } = req.query;
+    const User = require('../models/User');
+    const Registration = require('../models/Registration');
+    const Payment = require('../models/Payment');
+
+    const createdFrom = parseDate(dateFrom);
+    const createdTo = parseDate(dateTo);
+
+    if (dateFrom && !createdFrom) {
+      return res.status(400).json({ message: `Invalid dateFrom value "${dateFrom}"` });
+    }
+
+    if (dateTo && !createdTo) {
+      return res.status(400).json({ message: `Invalid dateTo value "${dateTo}"` });
+    }
+
+    // Build user filter
+    const userFilter = {};
+    if (role) {
+      userFilter.role = role;
+    }
+
+    // Get all users matching filter
+    const users = await User.find(userFilter)
+      .select('firstName lastName email role status createdAt')
+      .lean();
+
+    // Build date filter for registrations and payments
+    const regDateFilter = {};
+    const payDateFilter = {};
+    if (createdFrom || createdTo) {
+      if (createdFrom) {
+        regDateFilter.createdAt = { $gte: createdFrom };
+        payDateFilter.createdAt = { $gte: createdFrom };
+      }
+      if (createdTo) {
+        regDateFilter.createdAt = { ...regDateFilter.createdAt, $lte: createdTo };
+        payDateFilter.createdAt = { ...payDateFilter.createdAt, $lte: createdTo };
+      }
+    }
+
+    // Get registration stats per user
+    const registrationStats = await Registration.aggregate([
+      { $match: regDateFilter },
+      {
+        $group: {
+          _id: '$userId',
+          totalRegistrations: { $sum: 1 },
+          completedRegistrations: {
+            $sum: { $cond: [{ $eq: ['$paymentStatus', 'completed'] }, 1, 0] }
+          },
+          pendingRegistrations: {
+            $sum: { $cond: [{ $eq: ['$paymentStatus', 'pending'] }, 1, 0] }
+          },
+          uniqueEventTypes: { $addToSet: '$kind' },
+          firstRegistration: { $min: '$createdAt' },
+          lastRegistration: { $max: '$createdAt' }
+        }
+      }
+    ]);
+
+    // Get payment stats per user
+    const paymentStats = await Payment.aggregate([
+      { 
+        $match: { 
+          ...payDateFilter,
+          status: 'completed',
+          eventType: { $ne: 'wallet_topup' }
+        } 
+      },
+      {
+        $group: {
+          _id: '$userId',
+          totalSpent: { $sum: '$amount' },
+          totalTransactions: { $sum: 1 },
+          walletPayments: { $sum: { $cond: [{ $gt: ['$walletAmount', 0] }, 1, 0] } },
+          cardPayments: { $sum: { $cond: [{ $gt: ['$cardAmount', 0] }, 1, 0] } },
+          firstPayment: { $min: '$createdAt' },
+          lastPayment: { $max: '$createdAt' }
+        }
+      }
+    ]);
+
+    // Create lookup maps
+    const regMap = new Map();
+    registrationStats.forEach(stat => {
+      regMap.set(stat._id.toString(), stat);
+    });
+
+    const payMap = new Map();
+    paymentStats.forEach(stat => {
+      payMap.set(stat._id.toString(), stat);
+    });
+
+    // Build engagement report
+    const engagementReport = users.map(user => {
+      const userId = user._id.toString();
+      const regStat = regMap.get(userId);
+      const payStat = payMap.get(userId);
+
+      return {
+        userId,
+        userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        accountCreated: user.createdAt,
+        // Registration metrics
+        totalRegistrations: regStat?.totalRegistrations || 0,
+        completedRegistrations: regStat?.completedRegistrations || 0,
+        pendingRegistrations: regStat?.pendingRegistrations || 0,
+        uniqueEventTypes: regStat?.uniqueEventTypes?.length || 0,
+        eventTypes: regStat?.uniqueEventTypes || [],
+        firstRegistration: regStat?.firstRegistration || null,
+        lastRegistration: regStat?.lastRegistration || null,
+        // Payment metrics
+        totalSpent: formatCurrency(payStat?.totalSpent || 0),
+        totalTransactions: payStat?.totalTransactions || 0,
+        walletPayments: payStat?.walletPayments || 0,
+        cardPayments: payStat?.cardPayments || 0,
+        firstPayment: payStat?.firstPayment || null,
+        lastPayment: payStat?.lastPayment || null,
+        // Engagement score (simple calculation)
+        engagementScore: calculateEngagementScore(regStat, payStat)
+      };
+    });
+
+    // Apply sorting
+    if (sortBy === 'registrations') {
+      engagementReport.sort((a, b) => b.totalRegistrations - a.totalRegistrations);
+    } else if (sortBy === 'spending') {
+      engagementReport.sort((a, b) => parseFloat(b.totalSpent) - parseFloat(a.totalSpent));
+    } else if (sortBy === 'engagement') {
+      engagementReport.sort((a, b) => b.engagementScore - a.engagementScore);
+    } else {
+      // Default: sort by account creation date (newest first)
+      engagementReport.sort((a, b) => new Date(b.accountCreated) - new Date(a.accountCreated));
+    }
+
+    // Calculate summary statistics
+    const summary = {
+      totalUsers: engagementReport.length,
+      totalRegistrations: engagementReport.reduce((sum, u) => sum + u.totalRegistrations, 0),
+      totalSpent: formatCurrency(engagementReport.reduce((sum, u) => sum + parseFloat(u.totalSpent), 0)),
+      totalTransactions: engagementReport.reduce((sum, u) => sum + u.totalTransactions, 0),
+      activeUsers: engagementReport.filter(u => u.totalRegistrations > 0).length,
+      payingUsers: engagementReport.filter(u => u.totalTransactions > 0).length,
+      byRole: {}
+    };
+
+    // Group by role
+    engagementReport.forEach(user => {
+      if (!summary.byRole[user.role]) {
+        summary.byRole[user.role] = {
+          count: 0,
+          totalRegistrations: 0,
+          totalSpent: 0,
+          activeUsers: 0
+        };
+      }
+      summary.byRole[user.role].count++;
+      summary.byRole[user.role].totalRegistrations += user.totalRegistrations;
+      summary.byRole[user.role].totalSpent += parseFloat(user.totalSpent);
+      if (user.totalRegistrations > 0) {
+        summary.byRole[user.role].activeUsers++;
+      }
+    });
+
+    // Format role summaries
+    Object.keys(summary.byRole).forEach(role => {
+      summary.byRole[role].totalSpent = formatCurrency(summary.byRole[role].totalSpent);
+    });
+
+    const response = {
+      generatedAt: new Date().toISOString(),
+      summary,
+      users: engagementReport
+    };
+
+    return res.json(response);
+  } catch (error) {
+    console.error('❌ Error generating user engagement report:', error);
+    return res.status(500).json({
+      message: 'Failed to generate user engagement report',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Calculate a simple engagement score based on registrations and payments
+ */
+const calculateEngagementScore = (regStat, payStat) => {
+  let score = 0;
+  
+  // Registration points
+  if (regStat) {
+    score += regStat.totalRegistrations * 10;
+    score += regStat.completedRegistrations * 5;
+    score += regStat.uniqueEventTypes?.length * 15;
+  }
+  
+  // Payment points
+  if (payStat) {
+    score += payStat.totalTransactions * 20;
+    if (payStat.totalSpent > 0) {
+      score += Math.min(Math.floor(payStat.totalSpent / 10), 100); // Cap at 100 points for spending
+    }
+  }
+  
+  return score;
+};
+
 module.exports = {
   getAttendanceReport,
-  getSalesReport
+  getSalesReport,
+  getUserEngagementReport
 };

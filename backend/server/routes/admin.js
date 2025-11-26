@@ -10,7 +10,7 @@ const requireAdmin = require('../middleware/requireAdmin');
 const crypto = require('crypto');
 const { sendVerificationEmail } = require('../utils/emailService');
 const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop, deleteComment, deleteRatingComment } = require('../controllers/eventController');
-const { getAttendanceReport, getSalesReport } = require('../controllers/reportController');
+const { getAttendanceReport, getSalesReport, getUserEngagementReport } = require('../controllers/reportController');
 
 // Generate verification token
 const generateVerificationToken = () => {
@@ -73,6 +73,9 @@ router.get('/reports/attendance', requireAdmin, getAttendanceReport);
 
 // Sales report for admins
 router.get('/reports/sales', requireAdmin, getSalesReport);
+
+// User engagement report for admins
+router.get('/reports/engagement', requireAdmin, getUserEngagementReport);
 
 // Approve registration request
 router.post('/registration-requests/:id/approve', requireAdmin, async (req, res) => {
@@ -205,7 +208,10 @@ router.get('/bazaar-applications', requireAdmin, async (req, res) => {
   try {
     const { status } = req.query;
     const filter = status ? { status } : {};
-    const apps = await BazaarApplication.find(filter).populate('bazaarId', 'name startDate').populate('vendorId','companyName email').lean();
+    const apps = await BazaarApplication.find(filter)
+      .populate('bazaarId', 'name startDate endDate location description')
+      .populate('vendorId', 'companyName email taxCard logo status')
+      .lean();
     res.json({ count: apps.length, results: apps });
   } catch (e) {
     console.error('List bazaar applications error:', e);
@@ -246,11 +252,255 @@ router.get('/booth-applications', requireAdmin, async (req, res) => {
   try {
     const { status } = req.query;
     const filter = status ? { status } : {};
-    const apps = await BoothApplication.find(filter).populate('vendorId','companyName email').lean();
+    const apps = await BoothApplication.find(filter)
+      .populate('vendorId', 'companyName email taxCard logo status')
+      .lean();
     res.json({ count: apps.length, results: apps });
   } catch (e) {
     console.error('List booth applications error:', e);
     res.status(500).json({ message: 'Server error listing booth applications' });
+  }
+});
+
+// Loyalty applications admin APIs
+const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+const LoyaltyPartner = require('../models/LoyaltyPartner');
+const { createNotificationsForAllUsers } = require('../controllers/notificationController');
+const mongoose = require('mongoose');
+
+router.get('/loyalty-applications', requireAdmin, async (req, res) => {
+  try {
+    const { status } = req.query;
+    const filter = status ? { status } : {};
+    const apps = await VendorLoyaltyApplication.find(filter)
+      .populate('vendorId', 'companyName email')
+      .populate('reviewedBy', 'firstName lastName email')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json({ count: apps.length, results: apps });
+  } catch (e) {
+    console.error('List loyalty applications error:', e);
+    res.status(500).json({ message: 'Server error listing loyalty applications' });
+  }
+});
+
+router.put('/loyalty-applications/:id/approve', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const application = await VendorLoyaltyApplication.findById(id)
+      .populate('vendorId', 'companyName email');
+    
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({ message: 'Application is not pending approval' });
+    }
+
+    // Get vendor info - handle both populated and non-populated cases
+    let vendorId = application.vendorId?._id || application.vendorId;
+    const vendorCompanyName = application.vendorId?.companyName || 'Vendor';
+    const vendorEmail = application.vendorId?.email || '';
+
+    if (!vendorId) {
+      return res.status(400).json({ message: 'Vendor information not found' });
+    }
+
+    // Ensure vendorId is an ObjectId
+    if (typeof vendorId === 'string') {
+      try {
+        vendorId = new mongoose.Types.ObjectId(vendorId);
+      } catch (e) {
+        return res.status(400).json({ message: 'Invalid vendor ID format' });
+      }
+    }
+
+    // Handle admin user ID - could be string for hardcoded admins or ObjectId for DB users
+    let reviewedById = req.user._id;
+    let addedById = req.user._id;
+    
+    // Convert string IDs to ObjectId if needed (for hardcoded admins)
+    if (typeof reviewedById === 'string' && reviewedById !== 'admin-user') {
+      try {
+        reviewedById = new mongoose.Types.ObjectId(reviewedById);
+      } catch (e) {
+        // If it's not a valid ObjectId string, set to null
+        reviewedById = null;
+      }
+    } else if (reviewedById === 'admin-user') {
+      // For hardcoded admins, set to null or skip the field
+      reviewedById = null;
+    }
+    
+    if (typeof addedById === 'string' && addedById !== 'admin-user') {
+      try {
+        addedById = new mongoose.Types.ObjectId(addedById);
+      } catch (e) {
+        addedById = null;
+      }
+    } else if (addedById === 'admin-user') {
+      addedById = null;
+    }
+
+    // Update application status
+    application.status = 'approved';
+    if (reviewedById) {
+      application.reviewedBy = reviewedById;
+    }
+    application.reviewedAt = new Date();
+    application.rejectionReason = undefined;
+    await application.save();
+
+    // Create loyalty partner entry from approved application
+    const partner = new LoyaltyPartner({
+      name: vendorCompanyName,
+      description: `Loyalty partner offering ${application.discountRate}% discount with promo code: ${application.promoCode}`,
+      category: 'other',
+      discount: `${application.discountRate}%`,
+      promoCode: application.promoCode,
+      location: 'GUC Campus',
+      contactInfo: {
+        email: vendorEmail
+      },
+      terms: application.termsAndConditions,
+      addedBy: addedById,
+      isActive: true
+    });
+
+    await partner.save();
+
+    // Notify the vendor about approval
+    try {
+      const Notification = require('../models/Notification');
+      await Notification.create({
+        userId: vendorId, // Already converted to ObjectId above
+        type: 'loyalty_application_approved',
+        title: 'Loyalty Program Application Approved',
+        message: `Your loyalty program application has been approved! Your discount of ${application.discountRate}% with promo code ${application.promoCode} is now active.`,
+        relatedEntityType: 'loyaltyPartner',
+        relatedEntityId: partner._id.toString(),
+        metadata: {
+          partnerName: partner.name,
+          discount: partner.discount,
+          promoCode: application.promoCode
+        }
+      });
+    } catch (notifError) {
+      console.error('Error sending vendor notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
+    // Notify all users about new loyalty program partner
+    try {
+      await createNotificationsForAllUsers(
+        'new_loyalty_partner',
+        'New Loyalty Program Partner',
+        `A new loyalty program partner "${partner.name}" has been added. Check out their ${partner.discount} discount!`,
+        'loyaltyPartner',
+        partner._id.toString(),
+        { partnerName: partner.name, discount: partner.discount }
+      );
+    } catch (notifError) {
+      console.error('Error sending new loyalty partner notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
+    res.json({
+      message: 'Vendor loyalty application approved successfully',
+      application,
+      partner
+    });
+  } catch (e) {
+    console.error('Approve loyalty application error:', e);
+    res.status(500).json({ message: 'Server error approving application', error: e.message });
+  }
+});
+
+router.put('/loyalty-applications/:id/reject', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { rejectionReason } = req.body;
+
+    if (!rejectionReason || rejectionReason.trim().length === 0) {
+      return res.status(400).json({ message: 'Rejection reason is required' });
+    }
+
+    const application = await VendorLoyaltyApplication.findById(id)
+      .populate('vendorId', 'companyName email');
+    
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({ message: 'Application is not pending approval' });
+    }
+
+    // Get vendor ID - handle both populated and non-populated cases
+    let vendorId = application.vendorId?._id || application.vendorId;
+    
+    if (!vendorId) {
+      return res.status(400).json({ message: 'Vendor information not found' });
+    }
+
+    // Ensure vendorId is an ObjectId
+    if (typeof vendorId === 'string') {
+      try {
+        vendorId = new mongoose.Types.ObjectId(vendorId);
+      } catch (e) {
+        return res.status(400).json({ message: 'Invalid vendor ID format' });
+      }
+    }
+
+    // Handle admin user ID - could be string for hardcoded admins or ObjectId for DB users
+    let reviewedById = req.user._id;
+    
+    // Convert string IDs to ObjectId if needed (for hardcoded admins)
+    if (typeof reviewedById === 'string' && reviewedById !== 'admin-user') {
+      try {
+        reviewedById = new mongoose.Types.ObjectId(reviewedById);
+      } catch (e) {
+        reviewedById = null;
+      }
+    } else if (reviewedById === 'admin-user') {
+      reviewedById = null;
+    }
+
+    application.status = 'rejected';
+    application.rejectionReason = rejectionReason.trim();
+    if (reviewedById) {
+      application.reviewedBy = reviewedById;
+    }
+    application.reviewedAt = new Date();
+    await application.save();
+
+    // Notify the vendor about rejection
+    try {
+      const Notification = require('../models/Notification');
+      await Notification.create({
+        userId: vendorId, // Already converted to ObjectId above
+        type: 'loyalty_application_rejected',
+        title: 'Loyalty Program Application Rejected',
+        message: `Your loyalty program application has been rejected. Reason: ${rejectionReason.trim()}`,
+        relatedEntityType: 'loyaltyApplication',
+        relatedEntityId: application._id.toString(),
+        metadata: {
+          rejectionReason: rejectionReason.trim()
+        }
+      });
+    } catch (notifError) {
+      console.error('Error sending vendor notification:', notifError);
+      // Don't fail the request if notification fails
+    }
+
+    res.json({
+      message: 'Vendor loyalty application rejected successfully',
+      application
+    });
+  } catch (e) {
+    console.error('Reject loyalty application error:', e);
+    res.status(500).json({ message: 'Server error rejecting application', error: e.message });
   }
 });
 

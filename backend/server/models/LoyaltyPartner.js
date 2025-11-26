@@ -55,7 +55,8 @@ const loyaltyPartnerSchema = new mongoose.Schema({
   addedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: false,
+    default: null
   },
   notificationSent: {
     type: Boolean,

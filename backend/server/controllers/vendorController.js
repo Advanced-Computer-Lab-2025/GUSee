@@ -113,9 +113,25 @@ exports.applyToBazaar = async (req, res) => {
       return res.status(400).json({ message: 'Bazaar already ended' });
     }
 
-    // Prevent duplicate application by same vendor for same bazaar
-    const existing = await BazaarApplication.findOne({ bazaarId: bazaar._id, vendorId: req.user._id });
-    if (existing) {
+    // Prevent duplicate application by same vendor for same bazaar (exclude cancelled applications)
+    const existing = await BazaarApplication.findOne({ 
+      bazaarId: bazaar._id, 
+      vendorId: req.user._id,
+      $or: [
+        { cancelled: { $ne: true } },
+        { cancelled: { $exists: false } }
+      ]
+    });
+    
+    console.log('🔍 [applyToBazaar] Checking for existing application:', {
+      bazaarId: bazaar._id,
+      vendorId: req.user._id,
+      found: existing ? 'YES' : 'NO',
+      existingStatus: existing?.status,
+      existingCancelled: existing?.cancelled
+    });
+    
+    if (existing && !existing.cancelled) {
       return res.status(400).json({ message: 'You have already applied to this bazaar.' });
     }
 
@@ -351,17 +367,28 @@ exports.getAllMyApplications = async (req, res) => {
   try {
     const vendorId = req.user._id;
 
-    // Get all bazaar applications with bazaar details
+    // Get all bazaar applications with bazaar details (exclude cancelled)
     const bazaarApplications = await BazaarApplication.find({
-      vendorId: vendorId
+      vendorId: vendorId,
+      cancelled: { $ne: true } // Exclude cancelled applications
     })
     .populate('bazaarId', 'name location startDate endDate description')
     .sort({ createdAt: -1 })
     .lean();
 
-    // Get all booth applications
+    // Get all booth applications (exclude cancelled)
     const boothApplications = await BoothApplication.find({
-      vendorId: vendorId
+      vendorId: vendorId,
+      cancelled: { $ne: true } // Exclude cancelled applications
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+
+    // Get all loyalty applications (exclude cancelled)
+    const VendorLoyaltyApplication = require('../models/VendorLoyaltyApplication');
+    const loyaltyApplications = await VendorLoyaltyApplication.find({
+      vendorId: vendorId,
+      cancelled: { $ne: true } // Exclude cancelled applications
     })
     .sort({ createdAt: -1 })
     .lean();
@@ -370,6 +397,7 @@ exports.getAllMyApplications = async (req, res) => {
     const formattedBazaarApps = bazaarApplications.map(app => ({
       id: app._id,
       type: 'bazaar',
+      bazaarId: app.bazaarId?._id || app.bazaarId || null, // Include bazaarId for matching
       bazaarName: app.bazaarId?.name || 'Unknown Bazaar',
       location: app.bazaarId?.location || 'TBD',
       startDate: app.bazaarId?.startDate,
@@ -404,7 +432,20 @@ exports.getAllMyApplications = async (req, res) => {
       paymentId: app.paymentId
     }));
 
-    const allApplications = [...formattedBazaarApps, ...formattedBoothApps]
+    const formattedLoyaltyApps = loyaltyApplications.map(app => ({
+      id: app._id,
+      type: 'loyalty',
+      bazaarName: 'GUC Loyalty Program',
+      discountRate: app.discountRate,
+      promoCode: app.promoCode,
+      termsAndConditions: app.termsAndConditions,
+      status: app.status,
+      appliedAt: app.createdAt,
+      reviewedAt: app.reviewedAt || app.updatedAt,
+      rejectionReason: app.rejectionReason || null
+    }));
+
+    const allApplications = [...formattedBazaarApps, ...formattedBoothApps, ...formattedLoyaltyApps]
       .sort((a, b) => new Date(b.appliedAt) - new Date(a.appliedAt));
 
     // Group by status for easier filtering
@@ -418,6 +459,9 @@ exports.getAllMyApplications = async (req, res) => {
       message: 'All applications retrieved successfully',
       count: allApplications.length,
       applications: allApplications,
+      bazaarApplications: formattedBazaarApps,
+      boothApplications: formattedBoothApps,
+      loyaltyApplications: formattedLoyaltyApps,
       byStatus: applicationsByStatus
     });
 

@@ -1520,14 +1520,21 @@ export const vendorAPI = {
   },
   applyToBazaar: async (bazaarId, payload) => {
     const sessionId = getSessionId();
+    console.log('📤 [vendorAPI.applyToBazaar] Calling:', `${API_BASE}/vendor/bazaars/${bazaarId}/apply`);
+    console.log('📤 [vendorAPI.applyToBazaar] Payload:', { ...payload, attendees: payload.attendees?.map(a => ({ ...a, idImage: a.idImage ? '[IMAGE_DATA]' : null })) });
+    
     const response = await fetch(`${API_BASE}/vendor/bazaars/${bazaarId}/apply`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
+        'x-session-id': sessionId || 'test-session',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
       },
       body: JSON.stringify(payload)
     });
+    
+    console.log('📥 [vendorAPI.applyToBazaar] Response status:', response.status);
     return handleResponse(response);
   }
 };
@@ -1600,7 +1607,9 @@ export const vendorApplicationsAPI = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
+        'x-session-id': sessionId || 'test-session',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
       },
       body: JSON.stringify(formData)
     });
@@ -1840,6 +1849,138 @@ export const adminAPI = {
         'Content-Type': 'application/json',
         'session-id': sessionId || 'test-session',
         'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  getBoothApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/booth-applications`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  getLoyaltyApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/loyalty-applications`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  approveLoyaltyApplication: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/loyalty-applications/${id}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  rejectLoyaltyApplication: async (id, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/loyalty-applications/${id}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ rejectionReason })
+    });
+    return handleResponse(response);
+  },
+
+  getAttendanceReport: async (filters = {}) => {
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      throw new Error('No session ID found. Please log in again.');
+    }
+    const params = new URLSearchParams();
+    if (filters.kind) params.append('kind', filters.kind);
+    if (filters.search) params.append('search', filters.search);
+    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.append('dateTo', filters.dateTo);
+    
+    const url = `${API_BASE}/admin/reports/attendance${params.toString() ? `?${params.toString()}` : ''}`;
+    console.log('📊 Fetching attendance report:', url);
+    console.log('🔑 Using session ID:', sessionId);
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId,
+        'Authorization': `Session ${sessionId}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  getSalesReport: async (filters = {}) => {
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      throw new Error('No session ID found. Please log in again.');
+    }
+    const params = new URLSearchParams();
+    if (filters.kind) params.append('kind', filters.kind);
+    if (filters.search) params.append('search', filters.search);
+    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.append('dateTo', filters.dateTo);
+    if (filters.sortByRevenue) params.append('sortByRevenue', filters.sortByRevenue);
+    
+    const url = `${API_BASE}/admin/reports/sales${params.toString() ? `?${params.toString()}` : ''}`;
+    console.log('📊 Fetching sales report:', url);
+    console.log('🔑 Using session ID:', sessionId);
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId,
+        'Authorization': `Session ${sessionId}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  getEngagementReport: async (filters = {}) => {
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      throw new Error('No session ID found. Please log in again.');
+    }
+    const params = new URLSearchParams();
+    if (filters.role) params.append('role', filters.role);
+    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.append('dateTo', filters.dateTo);
+    if (filters.sortBy) params.append('sortBy', filters.sortBy);
+    
+    const url = `${API_BASE}/admin/reports/engagement${params.toString() ? `?${params.toString()}` : ''}`;
+    console.log('📊 Fetching engagement report:', url);
+    console.log('🔑 Using session ID:', sessionId);
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId,
+        'Authorization': `Session ${sessionId}`
       }
     });
     return handleResponse(response);

@@ -26,9 +26,15 @@ const requireAdmin = async function(req, res, next) {
 
     console.log('Extracted sessionId:', sessionId);
     console.log('SessionId length:', sessionId ? sessionId.length : 0);
+    console.log('SessionId type:', typeof sessionId);
+    console.log('All headers:', {
+      'authorization': req.headers.authorization?.substring(0, 50),
+      'session-id': req.headers['session-id']?.substring(0, 50),
+      'x-session-id': req.headers['x-session-id']?.substring(0, 50)
+    });
 
-    if (!sessionId || sessionId === '') {
-      console.log('No sessionId found - all headers:', JSON.stringify(req.headers, null, 2));
+    if (!sessionId || sessionId === '' || sessionId === 'test-session') {
+      console.log('No valid sessionId found - all headers:', JSON.stringify(req.headers, null, 2));
       return res.status(401).json({ message: 'Missing Authorization token or session id' });
     }
 

@@ -111,7 +111,31 @@ exports.getUserNotifications = async (req, res) => {
     console.log('🔔 [getUserNotifications] Fetching notifications for user:', userId);
     const { limit = 50, skip = 0, unreadOnly = false } = req.query;
     
-    const query = { userId };
+    // Handle hardcoded admin IDs (strings) vs database user IDs (ObjectIds)
+    const mongoose = require('mongoose');
+    let queryUserId;
+    
+    if (typeof userId === 'string' && (userId === 'admin-user' || userId === 'event-office-user')) {
+      // Hardcoded admin - return empty notifications since they don't have notifications in DB
+      console.log('⚠️ [getUserNotifications] Hardcoded admin user, returning empty notifications');
+      return res.json({
+        notifications: [],
+        unreadCount: 0,
+        total: 0
+      });
+    } else {
+      // Database user - convert to ObjectId if needed
+      try {
+        queryUserId = mongoose.Types.ObjectId.isValid(userId) 
+          ? mongoose.Types.ObjectId(userId) 
+          : userId;
+      } catch (err) {
+        console.error('❌ [getUserNotifications] Invalid userId format:', userId);
+        return res.status(400).json({ error: 'Invalid user ID format' });
+      }
+    }
+    
+    const query = { userId: queryUserId };
     if (unreadOnly === 'true') {
       query.isRead = false;
     }
@@ -122,7 +146,7 @@ exports.getUserNotifications = async (req, res) => {
       .skip(parseInt(skip))
       .lean();
     
-    const unreadCount = await Notification.countDocuments({ userId, isRead: false });
+    const unreadCount = await Notification.countDocuments({ userId: queryUserId, isRead: false });
     
     console.log(`✅ [getUserNotifications] Found ${notifications.length} notifications, ${unreadCount} unread for user ${userId}`);
     
@@ -214,8 +238,19 @@ exports.getUnreadCount = async (req, res) => {
       return res.status(401).json({ error: 'User not authenticated' });
     }
     
+    // Handle hardcoded admin IDs (strings) vs database user IDs (ObjectIds)
+    if (typeof userId === 'string' && (userId === 'admin-user' || userId === 'event-office-user')) {
+      // Hardcoded admin - return 0
+      return res.json({ unreadCount: 0 });
+    }
+    
+    const mongoose = require('mongoose');
+    const queryUserId = mongoose.Types.ObjectId.isValid(userId) 
+      ? mongoose.Types.ObjectId(userId) 
+      : userId;
+    
     console.log('🔔 [getUnreadCount] Getting unread count for user:', userId);
-    const count = await Notification.countDocuments({ userId, isRead: false });
+    const count = await Notification.countDocuments({ userId: queryUserId, isRead: false });
     console.log(`✅ [getUnreadCount] User ${userId} has ${count} unread notifications`);
     
     res.json({ unreadCount: count });

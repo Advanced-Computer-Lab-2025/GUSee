@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { Icon } from '../../utils/icons';
 import './Sidebar.css';
 
 // Import logo
@@ -54,7 +55,20 @@ const Sidebar = ({ menuItems = [], onLogout }) => {
                   title={item.label}
                 >
                   <span className="sidebar-menu-icon">
-                    {typeof item.icon === 'string' ? item.icon : (item.icon ? <item.icon size={20} /> : null)}
+                    {item.icon ? (
+                      typeof item.icon === 'string' ? (
+                        <Icon name={item.icon} size={20} />
+                      ) : React.isValidElement(item.icon) ? (
+                        item.icon
+                      ) : typeof item.icon === 'function' ? (
+                        React.createElement(item.icon, { size: 20 })
+                      ) : item.icon && typeof item.icon === 'object' && item.icon.$$typeof ? (
+                        // Handle React component references (like Icons.plus)
+                        React.createElement(item.icon, { size: 20 })
+                      ) : null
+                    ) : (
+                      <div style={{ width: 20, height: 20 }} />
+                    )}
                   </span>
                   <span className="sidebar-menu-label">{item.label}</span>
                   {item.badge && (

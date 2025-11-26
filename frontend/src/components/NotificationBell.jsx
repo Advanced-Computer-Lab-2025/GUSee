@@ -9,6 +9,7 @@ const NotificationBell = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
+  const [hasAuthError, setHasAuthError] = useState(false);
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -62,12 +63,25 @@ const NotificationBell = () => {
         }
       }
     } catch (error) {
+      // Check if it's a 401/auth error
+      const isAuthError = error.message && (
+        error.message.includes('401') || 
+        error.message.includes('Invalid or expired session') ||
+        error.message.includes('Unauthorized') ||
+        error.status === 401
+      );
+      
+      if (isAuthError) {
+        // Set flag to stop polling
+        setHasAuthError(true);
+        // Silently handle expired sessions - user will need to re-login
+        setNotifications([]);
+        setUnreadCount(0);
+        return;
+      }
+      
+      // Only log non-auth errors
       console.error('❌ NotificationBell: Error fetching notifications:', error);
-      console.error('❌ Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name
-      });
       setNotifications([]);
       setUnreadCount(0);
     } finally {
@@ -77,10 +91,26 @@ const NotificationBell = () => {
 
   // Initial fetch and set up polling
   useEffect(() => {
+    // Only fetch if we have a session ID and haven't had auth errors
+    const sessionId = localStorage.getItem('sessionId');
+    if (!sessionId) {
+      console.log('🔔 NotificationBell: No session ID, skipping fetch');
+      return;
+    }
+
+    if (hasAuthError) {
+      console.log('🔔 NotificationBell: Auth error detected, skipping fetch');
+      return;
+    }
+
     fetchNotifications();
     
-    // Poll for new notifications every 30 seconds
-    const interval = setInterval(fetchNotifications, 30000);
+    // Poll for new notifications every 30 seconds (only if no auth error)
+    const interval = setInterval(() => {
+      if (!hasAuthError && localStorage.getItem('sessionId')) {
+        fetchNotifications();
+      }
+    }, 30000);
     
     return () => clearInterval(interval);
   }, []);

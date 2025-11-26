@@ -50,6 +50,7 @@ import {
   IoInformationCircle,
   IoFootball,
   IoBaseball,
+  IoDownload,
 } from 'react-icons/io5';
 import {
   FaBasketballBall,
@@ -126,6 +127,7 @@ export const Icons = {
   close: IoClose,
   cancel: IoClose,
   save: IoCheckmark,
+  download: IoDownload,
   
   // Navigation arrows
   chevronLeft: IoChevronBack,
