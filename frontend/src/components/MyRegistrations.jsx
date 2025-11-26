@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Icons, Icon } from '../utils/icons';
+import ConfirmationModal from './ConfirmationModal';
+import Toast from './Toast';
 import './MyRegistrations.css';
 
 const MyRegistrations = () => {
@@ -8,6 +10,21 @@ const MyRegistrations = () => {
   const [error, setError] = useState('');
   const [walletBalance, setWalletBalance] = useState(0);
   const [eventDetails, setEventDetails] = useState({}); // Cache event details
+  
+  // Modal and Toast states
+  const [confirmationModal, setConfirmationModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    details: null,
+    type: 'warning',
+    onConfirm: null
+  });
+  const [toast, setToast] = useState({
+    isVisible: false,
+    message: '',
+    type: 'info'
+  });
 
   const API_ROOT = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -50,13 +67,12 @@ const MyRegistrations = () => {
       const data = await response.json();
       const regs = data.registrations || [];
       
-      // Use registration data directly - individual event endpoints don't exist
-      // The registration already has eventName, so we don't need to fetch individual events
+      // Backend now includes eventStartDate and eventLocation
       const regsWithDetails = regs.map(reg => ({
         ...reg,
         eventName: reg.eventName || `Event ${reg.eventId}`,
-        // Try to extract date from createdAt if no startDate available
-        eventStartDate: reg.eventStartDate || reg.createdAt
+        eventStartDate: reg.eventStartDate || null,
+        eventLocation: reg.eventLocation || null
       }));
       
       setRegistrations(regsWithDetails);
@@ -85,31 +101,64 @@ const MyRegistrations = () => {
     }
   };
 
+  // Show toast notification
+  const showToast = (message, type = 'info') => {
+    setToast({ isVisible: true, message, type });
+  };
+
   // Cancel/Unregister from event
   const handleCancelRegistration = async (registrationId, eventName, startDate, kind) => {
     if (!startDate) {
-      alert('⚠️ Unable to determine event date. You can still try to cancel, but refund eligibility may vary.');
-      if (!window.confirm(`Continue with cancellation for "${eventName}"?`)) {
-        return;
-      }
+      // Show warning toast and confirmation modal
+      showToast('Unable to determine event date. You can still try to cancel, but refund eligibility may vary.', 'warning');
+      
+      setConfirmationModal({
+        isOpen: true,
+        title: 'Continue with Cancellation?',
+        message: `The event date for "${eventName}" could not be determined.`,
+        details: ['You can still proceed with cancellation', 'Refund eligibility may vary', 'This action cannot be undone'],
+        type: 'warning',
+        onConfirm: () => proceedWithCancellation(registrationId, eventName)
+      });
+      return;
     } else {
       // Check if cancellation is allowed (2 weeks before event)
-      const twoWeeksBefore = new Date(startDate);
-      twoWeeksBefore.setDate(twoWeeksBefore.getDate() - 14);
+      const eventDate = new Date(startDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
       
-      if (new Date() > twoWeeksBefore) {
-        const daysUntil = Math.ceil((new Date(startDate) - new Date()) / (1000 * 60 * 60 * 24));
-        if (daysUntil > 0) {
-          alert(`⚠️ Cancellation period has ended. The event is in ${daysUntil} day(s). Cancellation can only be accepted if there are still 2 weeks before the event.`);
-          return;
+      // Calculate days until event
+      const daysUntilEvent = Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24));
+      
+      // Can only cancel if there are at least 14 days (2 weeks) remaining
+      if (daysUntilEvent < 14) {
+        if (daysUntilEvent < 0) {
+          showToast('This event has already passed. Cancellation is not possible.', 'error');
+        } else {
+          showToast(`Cancellation period has ended. The event is in ${daysUntilEvent} day(s). Cancellation can only be accepted if there are still 2 weeks (14 days) before the event.`, 'error');
         }
+        return;
       }
     }
 
-    if (!window.confirm(`Are you sure you want to cancel your registration for "${eventName}"?\n\nThis will:\n- Cancel your registration\n- Process a refund if eligible\n- Update your wallet balance\n\nThis action cannot be undone.`)) {
-      return;
-    }
+    // Show confirmation modal
+    setConfirmationModal({
+      isOpen: true,
+      title: 'Cancel Registration?',
+      message: `Are you sure you want to cancel your registration for "${eventName}"?`,
+      details: [
+        'Cancel your registration',
+        'Process a refund if eligible',
+        'Update your wallet balance'
+      ],
+      type: 'warning',
+      confirmText: 'Yes, Cancel',
+      onConfirm: () => proceedWithCancellation(registrationId, eventName)
+    });
+  };
 
+  // Proceed with cancellation after confirmation
+  const proceedWithCancellation = async (registrationId, eventName) => {
     try {
       setLoading(true);
       const response = await fetch(`${API_ROOT}/api/secure/registrations/cancel/${registrationId}`, {
@@ -124,13 +173,28 @@ const MyRegistrations = () => {
         throw new Error(data.message || data.error || 'Failed to cancel registration');
       }
 
-      alert(`✅ ${data.message || 'Registration cancelled successfully'}\n\n${data.walletBalance !== undefined ? `Your wallet balance: EGP ${data.walletBalance.toFixed(2)}` : ''}`);
+      const walletMsg = data.walletBalance !== undefined 
+        ? ` Your wallet balance: EGP ${data.walletBalance.toFixed(2)}`
+        : '';
+      
+      showToast(`${data.message || 'Registration cancelled successfully'}${walletMsg}`, 'success');
       
       // Reload both registrations and wallet balance
-      await Promise.all([loadRegistrations(), loadWalletBalance()]);
+      await loadRegistrations();
+      await loadWalletBalance();
+      
+      // Trigger wallet update event for dashboard header to refresh top-right wallet icon
+      // Include the balance from the response if available, otherwise dashboards will refresh
+      const balanceToDispatch = data.walletBalance !== undefined 
+        ? data.walletBalance 
+        : walletBalance;
+      
+      window.dispatchEvent(new CustomEvent('walletUpdated', { 
+        detail: { balance: balanceToDispatch } 
+      }));
     } catch (err) {
       console.error('Cancel registration error:', err);
-      alert(`❌ ${err.message || 'Failed to cancel registration. Please try again.'}`);
+      showToast(err.message || 'Failed to cancel registration. Please try again.', 'error');
     } finally {
       setLoading(false);
     }
@@ -154,9 +218,16 @@ const MyRegistrations = () => {
 
   const canCancelRegistration = (startDate) => {
     if (!startDate) return false; // Can't cancel if we don't know the date
-    const twoWeeksBefore = new Date(startDate);
-    twoWeeksBefore.setDate(twoWeeksBefore.getDate() - 14);
-    return new Date() <= twoWeeksBefore;
+    
+    const eventDate = new Date(startDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Reset time to start of day for accurate comparison
+    
+    // Calculate days until event
+    const daysUntilEvent = Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24));
+    
+    // Can cancel if there are at least 14 days (2 weeks) remaining
+    return daysUntilEvent >= 14;
   };
 
   const getEventIcon = (kind) => {
@@ -343,6 +414,27 @@ const MyRegistrations = () => {
           })}
         </div>
       )}
+
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={confirmationModal.isOpen}
+        onClose={() => setConfirmationModal({ ...confirmationModal, isOpen: false })}
+        onConfirm={confirmationModal.onConfirm || (() => {})}
+        title={confirmationModal.title}
+        message={confirmationModal.message}
+        details={confirmationModal.details}
+        type={confirmationModal.type}
+        confirmText={confirmationModal.confirmText}
+      />
+
+      {/* Toast Notification */}
+      <Toast
+        isVisible={toast.isVisible}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast({ ...toast, isVisible: false })}
+        duration={toast.type === 'error' ? 6000 : 5000}
+      />
     </div>
   );
 };

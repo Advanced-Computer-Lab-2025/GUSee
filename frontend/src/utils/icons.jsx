@@ -120,6 +120,7 @@ export const Icons = {
   edit: IoCreate,
   delete: IoTrash,
   add: IoAdd,
+  plus: IoAdd,
   remove: IoRemove,
   check: IoCheckmark,
   close: IoClose,

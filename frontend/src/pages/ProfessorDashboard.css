@@ -47,11 +47,23 @@
   padding: var(--space-8);
 }
 
+/* Create Workshop Modal */
+.create-workshop-modal {
+  max-height: 85vh;
+}
+
+.create-workshop-modal .modal-content {
+  max-height: calc(85vh - 120px);
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-5);
+}
+
 /* Create Form */
-.create-form {
+.create-workshop-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding: 0;
 }
 
 .form-row {
@@ -63,13 +75,32 @@
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .form-label {
   font-size: var(--text-sm);
-  font-weight: var(--font-medium);
+  font-weight: var(--font-semibold);
   color: var(--text-primary);
+  margin-bottom: var(--space-1);
+}
+
+.form-input {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-family);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--color-white);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-lg);
+  transition: all var(--transition-fast);
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
 }
 
 .form-textarea {
@@ -83,12 +114,20 @@
   border-radius: var(--radius-lg);
   resize: vertical;
   transition: all var(--transition-fast);
+  min-height: 80px;
 }
 
 .form-textarea:focus {
   outline: none;
   border-color: var(--color-teal);
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
+}
+
+.form-hint {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  margin-top: var(--space-1);
+  font-style: italic;
 }
 
 @media (max-width: 640px) {

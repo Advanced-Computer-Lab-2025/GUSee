@@ -6,9 +6,11 @@ const router = express.Router();
 
 const Registration = require("../models/Registration");
 const User = require("../models/User");
-// === ADD THIS LINE ===
 const Workshop = require("../models/Workshop");
-// =====================
+const Trip = require("../models/Trip");
+const Bazaar = require("../models/Bazaar");
+const Conference = require("../models/Conference");
+const GymSession = require("../models/GymSession");
 let Vendor;
 
 try {
@@ -86,7 +88,46 @@ router.get("/mine", async (req, res, next) => {
     if (!userId) return res.status(401).json({ message: "Unauthorized" });
 
     const regs = await Registration.find({ userId }).sort({ createdAt: -1 }).lean();
-    return res.json({ registrations: regs });
+    
+    // Enrich registrations with event start dates
+    const enrichedRegs = await Promise.all(regs.map(async (reg) => {
+      try {
+        let EventModel;
+        switch (reg.kind) {
+          case 'workshop':
+            EventModel = require('../models/Workshop');
+            break;
+          case 'trip':
+            EventModel = require('../models/Trip');
+            break;
+          case 'bazaar':
+            EventModel = require('../models/Bazaar');
+            break;
+          case 'conference':
+            EventModel = require('../models/Conference');
+            break;
+          case 'gymSession':
+            EventModel = require('../models/GymSession');
+            break;
+          default:
+            return reg;
+        }
+        
+        const event = await EventModel.findById(reg.eventId).select('startDate date location').lean();
+        if (event) {
+          return {
+            ...reg,
+            eventStartDate: event.startDate || event.date || null,
+            eventLocation: event.location || null
+          };
+        }
+      } catch (err) {
+        console.error(`Error fetching event ${reg.kind} ${reg.eventId}:`, err);
+      }
+      return reg;
+    }));
+    
+    return res.json({ registrations: enrichedRegs });
   } catch (err) {
     next(err);
   }
@@ -309,24 +350,57 @@ router.post("/cancel/:registrationId", async (req, res) => {
     }
 
     // Check if there are still 2 weeks for the event
-    const workshop = await Workshop.findById(registration.eventId);
-    console.log("Workshop found:", workshop);
+    // Get the correct event model based on registration kind
+    let EventModel;
+    let event;
     
-    if (!workshop) {
-      return res.status(404).json({ message: "Workshop not found" });
+    switch (registration.kind) {
+      case 'workshop':
+        EventModel = Workshop;
+        break;
+      case 'trip':
+        EventModel = Trip;
+        break;
+      case 'bazaar':
+        EventModel = Bazaar;
+        break;
+      case 'conference':
+        EventModel = Conference;
+        break;
+      case 'gymSession':
+        EventModel = GymSession;
+        break;
+      default:
+        return res.status(400).json({ message: `Unsupported event type: ${registration.kind}` });
+    }
+    
+    event = await EventModel.findById(registration.eventId);
+    console.log(`${registration.kind} found:`, event);
+    
+    if (!event) {
+      return res.status(404).json({ message: `${registration.kind.charAt(0).toUpperCase() + registration.kind.slice(1)} not found` });
     }
 
-    const twoWeeksBefore = new Date(workshop.startDate);
-    twoWeeksBefore.setDate(twoWeeksBefore.getDate() - 14);
+    // Get start date - different models may have different field names
+    const eventStartDate = event.startDate || event.date;
     
-    console.log("Workshop start date:", workshop.startDate);
-    console.log("Two weeks before:", twoWeeksBefore);
-    console.log("Current date:", new Date());
-    
-    if (new Date() > twoWeeksBefore) {
-      return res.status(400).json({ 
-        message: "Cancellation can only be accepted if there are still 2 weeks for the event" 
-      });
+    if (!eventStartDate) {
+      console.warn(`Event ${registration.kind} ${registration.eventId} has no start date`);
+      // Allow cancellation if date is missing (frontend already handles this case)
+    } else {
+      const twoWeeksBefore = new Date(eventStartDate);
+      twoWeeksBefore.setDate(twoWeeksBefore.getDate() - 14);
+      
+      console.log("Event start date:", eventStartDate);
+      console.log("Two weeks before:", twoWeeksBefore);
+      console.log("Current date:", new Date());
+      
+      if (new Date() > twoWeeksBefore) {
+        const daysUntil = Math.ceil((new Date(eventStartDate) - new Date()) / (1000 * 60 * 60 * 24));
+        return res.status(400).json({ 
+          message: `Cancellation can only be accepted if there are still 2 weeks for the event. The event is in ${daysUntil} day(s).` 
+        });
+      }
     }
 
     // Refund process: add amount back to user wallet
@@ -367,29 +441,61 @@ router.post("/cancel/:registrationId", async (req, res) => {
 
     // Delete the registration
     await Registration.findByIdAndDelete(registrationId);
-     // Remove user from workshop's registeredUsers
-    if (registration.kind === 'workshop') {
-      try {
-        const Workshop = require('../models/Workshop');
-        const workshop = await Workshop.findById(registration.eventId);
-        if (workshop && workshop.registeredUsers) {
-          const userIdStr = registration.userId.toString();
-          workshop.registeredUsers = workshop.registeredUsers.filter(id => id !== userIdStr);
-          await workshop.save();
-          console.log('➖ [UNREGISTER] Removed user from workshop registeredUsers');
-        }
-      } catch (workshopErr) {
-        console.error('❌ [UNREGISTER] Error removing user from workshop:', workshopErr);
+    
+    // Remove user from event's registeredUsers/attendees/participants array
+    try {
+      const userIdStr = userId.toString();
+      
+      // Remove from registeredUsers (workshops, gym sessions)
+      if (event && event.registeredUsers && Array.isArray(event.registeredUsers)) {
+        event.registeredUsers = event.registeredUsers.filter(id => {
+          const idStr = id.toString ? id.toString() : String(id);
+          return idStr !== userIdStr;
+        });
+        await event.save();
+        console.log(`➖ [CANCEL] Removed user from ${registration.kind} registeredUsers`);
       }
+      
+      // Remove from attendees (bazaars, conferences)
+      if (event && event.attendees && Array.isArray(event.attendees)) {
+        event.attendees = event.attendees.filter(id => {
+          const idStr = id.toString ? id.toString() : String(id);
+          return idStr !== userIdStr;
+        });
+        await event.save();
+        console.log(`➖ [CANCEL] Removed user from ${registration.kind} attendees`);
+      }
+      
+      // Remove from participants (trips)
+      if (event && event.participants && Array.isArray(event.participants)) {
+        event.participants = event.participants.filter(id => {
+          const idStr = id.toString ? id.toString() : String(id);
+          return idStr !== userIdStr;
+        });
+        await event.save();
+        console.log(`➖ [CANCEL] Removed user from ${registration.kind} participants`);
+      }
+    } catch (eventUpdateErr) {
+      console.error(`❌ [CANCEL] Error removing user from ${registration.kind}:`, eventUpdateErr);
+      // Don't fail the cancellation if event update fails
     }
+    
     console.log("Registration deleted");
 
+    // Get wallet balance for response
+    let walletBalance = 0;
+    if (typeof user.wallet === 'number') {
+      walletBalance = user.wallet;
+    } else if (user.wallet && typeof user.wallet === 'object') {
+      walletBalance = user.wallet.balance || 0;
+    }
+    
     res.json({
       ok: true,
       message: refundAmount > 0 
         ? "Registration cancelled and amount refunded to wallet" 
         : "Registration cancelled successfully",
-      wallet: user.wallet,
+      walletBalance: walletBalance,
       refundedAmount: refundAmount
     });
     
