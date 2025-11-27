@@ -1048,10 +1048,15 @@ const ProfessorDashboard = () => {
         extraResources: formData.extraResources?.trim() || '',
       };
 
-      // If status is needs_revision, change it back to pending after edit
+      // Handle status changes based on current status
+      // Always preserve the current status unless it's 'needs_revision'
       if (editingWorkshop.status === 'needs_revision') {
+        // If workshop needs revision, change it back to pending after edit
         payload.status = 'pending';
         payload.revisionNotes = undefined; // Clear revision notes
+      } else {
+        // Preserve the existing status (approved, pending, rejected, etc.)
+        payload.status = editingWorkshop.status;
       }
 
       console.log('📤 Updating workshop with payload:', payload);
@@ -1060,7 +1065,14 @@ const ProfessorDashboard = () => {
 
       console.log('✅ Workshop updated:', response);
 
-      setEditMessage({ type: 'success', text: 'Workshop updated successfully! It has been resubmitted for Events Office approval.' });
+      // Show appropriate message based on status
+      if (editingWorkshop.status === 'needs_revision') {
+        setEditMessage({ type: 'success', text: 'Workshop updated successfully! It has been resubmitted for Events Office approval.' });
+      } else if (editingWorkshop.status === 'approved') {
+        setEditMessage({ type: 'success', text: 'Workshop updated successfully! Changes have been saved.' });
+      } else {
+        setEditMessage({ type: 'success', text: 'Workshop updated successfully!' });
+      }
       
       // Reload data after a short delay
       setTimeout(() => {
@@ -1147,19 +1159,17 @@ const ProfessorDashboard = () => {
         )}
       </div>
 
-      {/* Edit button - only show if not approved */}
-      {workshop.status !== 'approved' && (
-        <div className="event-actions-new" style={{ marginTop: '12px' }}>
-          <button 
-            className="btn-primary"
-            onClick={() => openEditModal(workshop)}
-            style={{ width: '100%' }}
-          >
-            <Icon name="edit" size={16} style={{ marginRight: 6 }} />
-            {workshop.status === 'needs_revision' ? 'Edit & Resubmit' : 'Edit Workshop'}
-          </button>
-        </div>
-      )}
+      {/* Edit button - always show, editable at any time */}
+      <div className="event-actions-new" style={{ marginTop: '12px' }}>
+        <button 
+          className="btn-primary"
+          onClick={() => openEditModal(workshop)}
+          style={{ width: '100%' }}
+        >
+          <Icon name="edit" size={16} style={{ marginRight: 6 }} />
+          {workshop.status === 'needs_revision' ? 'Edit & Resubmit' : 'Edit Workshop'}
+        </button>
+      </div>
     </div>
   );
 
