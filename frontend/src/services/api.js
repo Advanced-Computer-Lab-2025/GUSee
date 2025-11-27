@@ -1988,6 +1988,52 @@ export const adminAPI = {
     });
     return handleResponse(response);
   },
+
+  // Delete a standalone comment from an event (Admin only)
+  deleteComment: async (eventType, eventId, commentId) => {
+    console.log('🔄 Admin deleting comment:', commentId, 'from', eventType, eventId);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/comments/${commentId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session',
+          'Authorization': `Session ${sessionId || 'test-session'}`
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error deleting comment:', error);
+      throw error;
+    }
+  },
+
+  // Delete comment from a rating (keeps the rating) - Admin only
+  deleteRatingComment: async (eventType, eventId, ratingId) => {
+    console.log('🔄 Admin deleting comment from rating:', ratingId, 'on', eventType, eventId);
+    
+    const sessionId = getSessionId();
+    
+    try {
+      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/ratings/${ratingId}/comment`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'session-id': sessionId || 'test-session',
+          'Authorization': `Session ${sessionId || 'test-session'}`
+        },
+      });
+
+      return handleResponse(response);
+    } catch (error) {
+      console.error('❌ Network error deleting rating comment:', error);
+      throw error;
+    }
+  },
 };
 
 // Events Office API
