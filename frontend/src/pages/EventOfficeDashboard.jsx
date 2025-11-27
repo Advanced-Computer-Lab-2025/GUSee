@@ -8,6 +8,8 @@ import Toast from '../components/Toast';
 import GymSessionManagement from '../components/GymSessionManagement';
 import EventOfficeVendorPollsView from '../components/EventOfficeVendorPollsView';
 import AllEventsView from '../components/AllEventsView';
+import EditBazaarForm from '../components/EditBazaarForm';
+import EditTripForm from '../components/EditTripForm';
 import { Icon, Icons } from '../utils/icons';
 import './StudentDashboard.css';
 import './EventOfficeDashboard.css';
@@ -71,6 +73,10 @@ const EventOfficeDashboard = () => {
   const [showEditRequestModal, setShowEditRequestModal] = useState(false);
   const [editRequestItem, setEditRequestItem] = useState(null);
   const [revisionNotes, setRevisionNotes] = useState('');
+  const [showEditBazaarModal, setShowEditBazaarModal] = useState(false);
+  const [editingBazaar, setEditingBazaar] = useState(null);
+  const [showEditTripModal, setShowEditTripModal] = useState(false);
+  const [editingTrip, setEditingTrip] = useState(null);
   
   // Toast and Confirmation
   const [toast, setToast] = useState({ isVisible: false, message: '', type: 'info' });
@@ -769,6 +775,60 @@ const EventOfficeDashboard = () => {
                             No vendors registered yet
                           </div>
                         )}
+                        
+                        {/* Edit Button - Only show if start date has not passed */}
+                        {(() => {
+                          if (!bazaar.startDate) {
+                            return null; // Don't show button if no start date
+                          }
+                          const bazaarStartDate = new Date(bazaar.startDate);
+                          const now = new Date();
+                          // Can edit only if start date is in the future (has not passed yet)
+                          const canEdit = bazaarStartDate > now;
+                          
+                          return (
+                            <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB' }}>
+                              <button 
+                                className="btn-primary"
+                                onClick={() => {
+                                  // Double-check that editing is allowed before opening modal
+                                  const bazaarStartDate = new Date(bazaar.startDate);
+                                  const now = new Date();
+                                  if (bazaarStartDate <= now) {
+                                    showToast('Cannot edit bazaar that has already started', 'error');
+                                    return;
+                                  }
+                                  setEditingBazaar(bazaar);
+                                  setShowEditBazaarModal(true);
+                                }}
+                                disabled={!canEdit}
+                                style={{
+                                  width: '100%',
+                                  padding: '10px 16px',
+                                  background: canEdit ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#9CA3AF',
+                                  color: 'white',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  fontWeight: 600,
+                                  fontSize: '14px',
+                                  cursor: canEdit ? 'pointer' : 'not-allowed',
+                                  transition: 'all 0.2s',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '8px',
+                                  opacity: canEdit ? 1 : 0.6
+                                }}
+                                onMouseEnter={(e) => canEdit && (e.target.style.opacity = '0.9')}
+                                onMouseLeave={(e) => canEdit && (e.target.style.opacity = '1')}
+                                title={!canEdit ? 'Cannot edit bazaar that has already started' : 'Edit bazaar details'}
+                              >
+                                <Icon name="edit" size={16} />
+                                {canEdit ? 'Edit Bazaar' : 'Bazaar Started'}
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}
@@ -825,6 +885,60 @@ const EventOfficeDashboard = () => {
                           <span>{trip.participants?.length || 0}/{trip.capacity || 'N/A'}</span>
                         </div>
                       </div>
+                      
+                      {/* Edit Button - Only show if start date has not passed */}
+                      {(() => {
+                        if (!trip.startDate) {
+                          return null; // Don't show button if no start date
+                        }
+                        const tripStartDate = new Date(trip.startDate);
+                        const now = new Date();
+                        // Can edit only if start date is in the future (has not passed yet)
+                        const canEdit = tripStartDate > now;
+                        
+                        return (
+                          <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB' }}>
+                            <button 
+                              className="btn-primary"
+                              onClick={() => {
+                                // Double-check that editing is allowed before opening modal
+                                const tripStartDate = new Date(trip.startDate);
+                                const now = new Date();
+                                if (tripStartDate <= now) {
+                                  showToast('Cannot edit trip that has already started', 'error');
+                                  return;
+                                }
+                                setEditingTrip(trip);
+                                setShowEditTripModal(true);
+                              }}
+                              disabled={!canEdit}
+                              style={{
+                                width: '100%',
+                                padding: '10px 16px',
+                                background: canEdit ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#9CA3AF',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '8px',
+                                fontWeight: 600,
+                                fontSize: '14px',
+                                cursor: canEdit ? 'pointer' : 'not-allowed',
+                                transition: 'all 0.2s',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '8px',
+                                opacity: canEdit ? 1 : 0.6
+                              }}
+                              onMouseEnter={(e) => canEdit && (e.target.style.opacity = '0.9')}
+                              onMouseLeave={(e) => canEdit && (e.target.style.opacity = '1')}
+                              title={!canEdit ? 'Cannot edit trip that has already started' : 'Edit trip details'}
+                            >
+                              <Icon name="edit" size={16} />
+                              {canEdit ? 'Edit Trip' : 'Trip Started'}
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>
@@ -1434,6 +1548,60 @@ const EventOfficeDashboard = () => {
           }}>Cancel</Button>
           <Button variant="primary" onClick={proceedWithEditRequest}>Send Request</Button>
         </Modal.Footer>
+      </Modal>
+
+      {/* EDIT BAZAAR MODAL */}
+      <Modal
+        isOpen={showEditBazaarModal}
+        onClose={() => {
+          setShowEditBazaarModal(false);
+          setEditingBazaar(null);
+        }}
+        title="Edit Bazaar"
+        size="lg"
+      >
+        {editingBazaar && (
+          <EditBazaarForm
+            bazaar={editingBazaar}
+            onSuccess={() => {
+              setShowEditBazaarModal(false);
+              setEditingBazaar(null);
+              showToast('Bazaar updated successfully!', 'success');
+              loadData();
+            }}
+            onCancel={() => {
+              setShowEditBazaarModal(false);
+              setEditingBazaar(null);
+            }}
+          />
+        )}
+      </Modal>
+
+      {/* EDIT TRIP MODAL */}
+      <Modal
+        isOpen={showEditTripModal}
+        onClose={() => {
+          setShowEditTripModal(false);
+          setEditingTrip(null);
+        }}
+        title="Edit Trip"
+        size="lg"
+      >
+        {editingTrip && (
+          <EditTripForm
+            trip={editingTrip}
+            onSuccess={() => {
+              setShowEditTripModal(false);
+              setEditingTrip(null);
+              showToast('Trip updated successfully!', 'success');
+              loadData();
+            }}
+            onCancel={() => {
+              setShowEditTripModal(false);
+              setEditingTrip(null);
+            }}
+          />
+        )}
       </Modal>
 
       {/* TOAST */}
