@@ -7,6 +7,7 @@ import WalletDisplay from '../components/WalletDisplay';
 import CourtReservation from '../components/CourtReservation';
 import LoyaltyPartners from '../components/LoyaltyPartners';
 import VendorPollCard from '../components/VendorPollCard';
+import PaymentModal from '../components/PaymentModal';
 import MyRegistrations from '../components/MyRegistrations';
 import EventSearch from '../components/EventSearch';
 import { Icon, Icons } from '../utils/icons';
@@ -54,8 +55,20 @@ const ProfessorDashboard = () => {
   const [showCommentsModal, setShowCommentsModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [pendingRegistration, setPendingRegistration] = useState(null);
+  const [paymentAmount, setPaymentAmount] = useState(0);
+  const [paymentEventName, setPaymentEventName] = useState('');
   const [registering, setRegistering] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
+  
+  // Registration form state
+  const [showRegistrationForm, setShowRegistrationForm] = useState(false);
+  const [regEvent, setRegEvent] = useState(null);
+  const [regForm, setRegForm] = useState({
+    fullName: '',
+    email: '',
+    schoolId: ''
+  });
+  const [regFormError, setRegFormError] = useState('');
   
   // Comments & Rating
   const [comments, setComments] = useState([]);
@@ -127,25 +140,48 @@ const ProfessorDashboard = () => {
     if (activeTab === 'events') {
       const loadBrowsableEvents = async () => {
         try {
-          const url = `${API_ROOT}/api/secure/events/filter?limit=100`;
-          const response = await fetch(url, {
-            headers: getAuthHeaders(),
-            credentials: 'include'
-          });
+          // Fetch all events by using a high limit and fetching all pages
+          let allEvents = [];
+          let currentPage = 1;
+          let hasMorePages = true;
+          const pageSize = 100; // Fetch 100 events per page
           
-          if (response.ok) {
-            const data = await response.json();
-            if (data && data.events) {
-              // Transform events to match local format
-              const transformedEvents = data.events.map(event => ({
-                ...event,
-                _id: event._id || event.id,
-                type: event.type || event.kind,
-                kind: event.kind || event.type
-              }));
-              setEvents(transformedEvents);
+          while (hasMorePages) {
+            const url = `${API_ROOT}/api/secure/events/filter?page=${currentPage}&limit=${pageSize}`;
+            const response = await fetch(url, {
+              headers: getAuthHeaders(),
+              credentials: 'include'
+            });
+            
+            if (response.ok) {
+              const data = await response.json();
+              if (data && data.events && data.events.length > 0) {
+                // Transform events to match local format
+                const transformedEvents = data.events.map(event => ({
+                  ...event,
+                  _id: event._id || event.id,
+                  type: event.type || event.kind,
+                  kind: event.kind || event.type
+                }));
+                allEvents.push(...transformedEvents);
+                
+                // Check if there are more pages
+                if (currentPage < (data.totalPages || 1)) {
+                  currentPage++;
+                } else {
+                  hasMorePages = false;
+                }
+              } else {
+                hasMorePages = false;
+              }
+            } else {
+              console.error('Error loading browsable events page:', currentPage, response.status);
+              hasMorePages = false;
             }
           }
+          
+          console.log(`✅ Loaded ${allEvents.length} events across ${currentPage} page(s)`);
+          setEvents(allEvents);
         } catch (error) {
           console.error('Error loading browsable events:', error);
           // Fall back to existing events if filter fails
@@ -412,12 +448,71 @@ const ProfessorDashboard = () => {
     }
   };
 
-  const handleRegister = async (event) => {
+  // Open registration form modal
+  const handleRegister = (event) => {
+    console.log('🔵 [ProfessorDashboard] handleRegister called with event:', event);
+    
     if (!userData) {
       setMessage({ type: 'error', text: 'Please log in to register' });
       return;
     }
 
+    // Check registration deadline
+    const registrationDeadline = event.registrationDeadline;
+    if (registrationDeadline && new Date(registrationDeadline) < new Date()) {
+      alert("❌ Registration deadline has passed. You cannot register for this event.");
+      return;
+    }
+
+    // Only show form for workshops and trips
+    const eventKind = (event.kind || event.type || '').toLowerCase();
+    console.log('🔵 [ProfessorDashboard] Event kind detected:', eventKind);
+    
+    if (!['workshop', 'trip'].includes(eventKind)) {
+      console.log('🔵 [ProfessorDashboard] Not workshop/trip, registering directly');
+      // For other event types (gym sessions, etc.), register directly
+      handleDirectRegister(event);
+      return;
+    }
+
+    console.log('🔵 [ProfessorDashboard] Opening registration form for:', eventKind);
+    console.log('🔵 [ProfessorDashboard] Full event object:', event);
+
+    // Close the event modal first
+    setShowEventModal(false);
+
+    // Set the event for registration
+    const registrationEvent = {
+      ...event,
+      kind: eventKind,
+      eventId: event._id || event.id,
+      name: event.name || event.title || 'Event',
+      price: event.price || 0
+    };
+    
+    console.log('🔵 [ProfessorDashboard] Setting regEvent to:', registrationEvent);
+    setRegEvent(registrationEvent);
+
+    // Pre-fill form with user data
+    const formData = {
+      fullName: `${userData.firstName || ''} ${userData.lastName || ''}`.trim(),
+      email: userData.email || '',
+      schoolId: userData.idNumber || userData.schoolId || ''
+    };
+    console.log('🔵 [ProfessorDashboard] Pre-filling form with:', formData);
+    setRegForm(formData);
+
+    setRegFormError('');
+    
+    // Use setTimeout to ensure state updates complete before showing modal
+    setTimeout(() => {
+      console.log('🔵 [ProfessorDashboard] Setting showRegistrationForm to true');
+      setShowRegistrationForm(true);
+    }, 100);
+  };
+
+  // Direct registration (for non-workshop/trip events)
+  const handleDirectRegister = async (event) => {
     setRegistering(true);
     setMessage({ type: '', text: '' });
 
@@ -453,6 +548,173 @@ const ProfessorDashboard = () => {
     } catch (error) {
       console.error('Registration error:', error);
       setMessage({ type: 'error', text: error.message || 'Failed to register' });
+    } finally {
+      setRegistering(false);
+    }
+  };
+
+  // Submit registration form
+  const submitRegistration = async (e) => {
+    e?.preventDefault?.();
+    if (!regEvent) return;
+
+    // Validate form
+    if (!regForm.fullName.trim()) {
+      setRegFormError('Full name is required');
+      return;
+    }
+    if (!regForm.email.trim()) {
+      setRegFormError('Email is required');
+      return;
+    }
+    if (!regForm.schoolId.trim()) {
+      setRegFormError('Student/Staff ID is required');
+      return;
+    }
+
+    setRegistering(true);
+    setRegFormError('');
+
+    try {
+      let eventKind = regEvent.kind || regEvent.type || '';
+      const normalized = (eventKind || '').toLowerCase().trim();
+      if (normalized === 'gymsession' || normalized === 'gym-session' || normalized === 'gym_session' || normalized === 'gym') {
+        eventKind = 'gymSession';
+      }
+      
+      const eventId = regEvent.eventId || regEvent._id;
+      console.log('🔵 [ProfessorDashboard] Submitting registration with eventId:', eventId);
+      
+      const regRes = await registrationAPI.register({
+        kind: eventKind,
+        eventId: eventId,
+        fullName: regForm.fullName.trim(),
+        email: regForm.email.trim(),
+        schoolId: regForm.schoolId.trim(),
+        eventName: regEvent.name
+      });
+
+      // Extract registration from response - handle different response structures
+      let registrationData = null;
+      if (regRes?.registration) {
+        registrationData = regRes.registration;
+      } else if (regRes?._id) {
+        registrationData = regRes;
+      } else if (regRes?.data) {
+        registrationData = regRes.data;
+      } else {
+        registrationData = regRes;
+      }
+
+      // Get event price - try multiple sources with better parsing
+      let eventPrice = 0;
+      
+      // Try regEvent.price first (from original event)
+      if (regEvent.price !== undefined && regEvent.price !== null && regEvent.price !== '') {
+        const parsed = parseFloat(String(regEvent.price));
+        if (!isNaN(parsed) && parsed >= 0) {
+          eventPrice = parsed;
+        }
+      }
+      
+      // Fallback to registrationData.amount (from backend response)
+      if (registrationData?.amount !== undefined && registrationData?.amount !== null) {
+        const parsed = parseFloat(String(registrationData.amount));
+        if (!isNaN(parsed) && parsed >= 0) {
+          eventPrice = parsed; // Use backend amount if available (more reliable)
+        }
+      }
+      
+      // Final fallback: try to get from saved event
+      if (eventPrice === 0 && regEvent && regEvent.price) {
+        const parsed = parseFloat(String(regEvent.price));
+        if (!isNaN(parsed) && parsed >= 0) {
+          eventPrice = parsed;
+        }
+      }
+      
+      const eventName = regEvent.name || registrationData?.eventName || 'Event';
+
+      console.log('🔵 [ProfessorDashboard] ===== REGISTRATION COMPLETE =====');
+      console.log('🔵 [ProfessorDashboard] regEvent.price:', regEvent.price, 'Type:', typeof regEvent.price);
+      console.log('🔵 [ProfessorDashboard] registrationData.amount:', registrationData?.amount, 'Type:', typeof registrationData?.amount);
+      console.log('🔵 [ProfessorDashboard] Final eventPrice:', eventPrice, 'Is > 0?', eventPrice > 0);
+      console.log('🔵 [ProfessorDashboard] Full registration response:', JSON.stringify(regRes, null, 2));
+      console.log('🔵 [ProfessorDashboard] Extracted registration data:', JSON.stringify(registrationData, null, 2));
+      console.log('🔵 [ProfessorDashboard] Registration has _id?', !!registrationData?._id, 'ID:', registrationData?._id);
+      console.log('🔵 [ProfessorDashboard] Payment condition check:', {
+        priceGreaterThanZero: eventPrice > 0,
+        hasRegistrationId: !!registrationData?._id,
+        shouldShowPayment: eventPrice > 0 && !!registrationData?._id
+      });
+
+      // Close registration form
+      setShowRegistrationForm(false);
+      
+      // Store event data before clearing
+      const savedEvent = { ...regEvent };
+
+      // Check if payment is needed (price > 0 and registration has _id)
+      // Also check paymentStatus to see if backend marked it as pending payment
+      const needsPayment = (eventPrice > 0 && registrationData?._id) || 
+                          (registrationData?.paymentStatus === 'pending' && registrationData?._id);
+      
+      if (needsPayment) {
+        console.log('✅ [ProfessorDashboard] PAYMENT REQUIRED - Opening payment modal');
+        console.log('✅ [ProfessorDashboard] Amount:', eventPrice, 'Registration ID:', registrationData._id);
+        console.log('✅ [ProfessorDashboard] Payment Status:', registrationData?.paymentStatus);
+        
+        // Ensure we have a valid price
+        if (eventPrice === 0 && registrationData?.amount) {
+          eventPrice = parseFloat(String(registrationData.amount)) || 0;
+          console.log('✅ [ProfessorDashboard] Using amount from registration:', eventPrice);
+        }
+        
+        // Set payment details in dedicated state variables
+        setPaymentAmount(eventPrice);
+        setPaymentEventName(eventName);
+        
+        // Set selected event with price (for other uses)
+        setSelectedEvent({
+          ...savedEvent,
+          name: eventName,
+          price: eventPrice
+        });
+        
+        // Set pending registration (must have _id for PaymentModal)
+        setPendingRegistration(registrationData);
+        
+        // Close event modal and registration form
+        setShowEventModal(false);
+        setShowRegistrationForm(false);
+        
+        // Clear regEvent
+        setRegEvent(null);
+        
+        // Use setTimeout to ensure all state updates complete before opening modal
+        // React batches state updates, so we need to wait for them to complete
+        setTimeout(() => {
+          console.log('✅ [ProfessorDashboard] Setting showPaymentModal to TRUE');
+          console.log('✅ [ProfessorDashboard] About to open payment modal with amount:', eventPrice);
+          console.log('✅ [ProfessorDashboard] Registration data:', registrationData);
+          setShowPaymentModal(true);
+        }, 500);
+      } else {
+        console.log('ℹ️ [ProfessorDashboard] FREE EVENT OR MISSING DATA - Showing success message');
+        console.log('ℹ️ [ProfessorDashboard] Price:', eventPrice, 'Has ID:', !!registrationData?._id);
+        
+        setRegEvent(null);
+        setMessage({ type: 'success', text: 'Successfully registered! 🎉' });
+        const regsRes = await registrationAPI.mine().catch(() => ({ registrations: [] }));
+        setRegistrations(regsRes?.registrations || []);
+        setShowEventModal(false);
+        setTimeout(() => {
+          setSelectedEvent(null);
+        }, 2000);
+      }
+    } catch (error) {
+      console.error('❌ Registration error:', error);
+      setRegFormError(error.message || 'Failed to register. Please try again.');
     } finally {
       setRegistering(false);
     }
@@ -1811,20 +2073,150 @@ const ProfessorDashboard = () => {
         </div>
       </Modal>
 
+      {/* Registration Form Modal */}
+      <Modal 
+        isOpen={showRegistrationForm} 
+        onClose={() => { setShowRegistrationForm(false); setRegEvent(null); setRegFormError(''); }} 
+        title={`Register for ${regEvent?.name || 'Event'}`}
+        description="Please fill in your details to complete the registration"
+      >
+        <form onSubmit={submitRegistration} style={{ display: "grid", gap: 16 }}>
+          <div style={{ display: "grid", gap: 8 }}>
+            <label style={{ fontSize: 14, fontWeight: "600", color: "#374151" }}>Full name</label>
+            <input
+              value={regForm.fullName}
+              onChange={(e) => setRegForm(f => ({ ...f, fullName: e.target.value }))}
+              required
+              placeholder="Enter your full name"
+              style={{ 
+                padding: "12px 16px", 
+                borderRadius: 10, 
+                border: "1px solid #D1D5DB",
+                background: "#fff",
+                fontSize: "14px",
+                transition: "all 0.2s"
+              }}
+              onFocus={(e) => e.target.style.borderColor = "#667eea"}
+              onBlur={(e) => e.target.style.borderColor = "#D1D5DB"}
+            />
+          </div>
+          <div style={{ display: "grid", gap: 8 }}>
+            <label style={{ fontSize: 14, fontWeight: "600", color: "#374151" }}>Email</label>
+            <input
+              type="email"
+              value={regForm.email}
+              onChange={(e) => setRegForm(f => ({ ...f, email: e.target.value }))}
+              required
+              placeholder="Enter your email"
+              style={{ 
+                padding: "12px 16px", 
+                borderRadius: 10, 
+                border: "1px solid #D1D5DB",
+                background: "#fff",
+                fontSize: "14px"
+              }}
+              onFocus={(e) => e.target.style.borderColor = "#667eea"}
+              onBlur={(e) => e.target.style.borderColor = "#D1D5DB"}
+            />
+          </div>
+          <div style={{ display: "grid", gap: 8 }}>
+            <label style={{ fontSize: 14, fontWeight: "600", color: "#374151" }}>Student/Staff ID</label>
+            <input
+              value={regForm.schoolId}
+              onChange={(e) => setRegForm(f => ({ ...f, schoolId: e.target.value }))}
+              required
+              placeholder="Enter your student/staff ID"
+              style={{ 
+                padding: "12px 16px", 
+                borderRadius: 10, 
+                border: "1px solid #D1D5DB",
+                background: "#fff",
+                fontSize: "14px"
+              }}
+              onFocus={(e) => e.target.style.borderColor = "#667eea"}
+              onBlur={(e) => e.target.style.borderColor = "#D1D5DB"}
+            />
+          </div>
+
+          {regFormError && (
+            <div style={{ 
+              background: "#FEF2F2",
+              border: "1px solid #FECACA",
+              color: "#DC2626", 
+              padding: 12, 
+              borderRadius: 8,
+              fontSize: 14
+            }}>
+              {regFormError}
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 8 }}>
+            <button
+              type="button"
+              onClick={() => { setShowRegistrationForm(false); setRegEvent(null); setRegFormError(''); }}
+              disabled={registering}
+              style={{ 
+                padding: "12px 20px", 
+                borderRadius: 10, 
+                border: "1px solid #D1D5DB",
+                background: "#fff",
+                color: "#374151",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: registering ? "not-allowed" : "pointer",
+                transition: "all 0.2s"
+              }}
+              onMouseEnter={(e) => !registering && (e.target.style.background = "#F9FAFB")}
+              onMouseLeave={(e) => !registering && (e.target.style.background = "#fff")}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={registering}
+              style={{ 
+                padding: "12px 20px", 
+                borderRadius: 10, 
+                border: "none",
+                background: registering ? "#9ca3af" : "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                color: "#fff",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: registering ? "not-allowed" : "pointer",
+                transition: "all 0.2s"
+              }}
+            >
+              {registering ? 'Registering...' : regEvent?.price > 0 ? `Confirm & Pay (EGP ${regEvent.price})` : 'Confirm Registration'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       {/* PAYMENT MODAL */}
-      {showPaymentModal && pendingRegistration && (
-        <PaymentModal
-          registration={pendingRegistration}
-          onClose={() => { setShowPaymentModal(false); setPendingRegistration(null); }}
-          onSuccess={() => {
-            setShowPaymentModal(false);
-            setPendingRegistration(null);
-            loadData();
-            setMessage({ type: 'success', text: 'Payment successful! 🎉' });
-            setTimeout(() => setMessage({ type: '', text: '' }), 3000);
-          }}
-        />
-      )}
+      <PaymentModal
+        open={showPaymentModal}
+        onClose={() => { 
+          setShowPaymentModal(false); 
+          setPendingRegistration(null);
+          setPaymentAmount(0);
+          setPaymentEventName('');
+        }}
+        registration={pendingRegistration}
+        amount={paymentAmount || selectedEvent?.price || 0}
+        eventName={paymentEventName || selectedEvent?.name || ''}
+        onPaymentSuccess={async () => {
+          setShowPaymentModal(false);
+          setPendingRegistration(null);
+          setPaymentAmount(0);
+          setPaymentEventName('');
+          const regsRes = await registrationAPI.mine().catch(() => ({ registrations: [] }));
+          setRegistrations(regsRes?.registrations || []);
+          setWalletRefresh(prev => prev + 1);
+          setMessage({ type: 'success', text: 'Payment successful! 🎉' });
+          setTimeout(() => setMessage({ type: '', text: '' }), 3000);
+        }}
+      />
     </DashboardLayout>
   );
 };
