@@ -74,6 +74,39 @@ const StudentDashboard = () => {
     loadData();
   }, []);
 
+  // Load events from filter endpoint when Browse Events tab is active (includes booths)
+  useEffect(() => {
+    if (activeTab === 'events') {
+      const loadBrowsableEvents = async () => {
+        try {
+          const url = `${API_ROOT}/api/secure/events/filter?limit=100`;
+          const response = await fetch(url, {
+            headers: getAuthHeaders(),
+            credentials: 'include'
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            if (data && data.events) {
+              // Transform events to match local format
+              const transformedEvents = data.events.map(event => ({
+                ...event,
+                _id: event._id || event.id,
+                type: event.type || event.kind,
+                kind: event.kind || event.type
+              }));
+              setEvents(transformedEvents);
+            }
+          }
+        } catch (error) {
+          console.error('Error loading browsable events:', error);
+          // Fall back to existing events if filter fails
+        }
+      };
+      loadBrowsableEvents();
+    }
+  }, [activeTab]);
+
   // Refresh wallet when walletRefresh changes
   useEffect(() => {
     if (walletRefresh > 0) {
@@ -964,7 +997,37 @@ const StudentDashboard = () => {
             <span>{event.price > 0 ? `EGP ${event.price}` : 'Free'}</span>
           </div>
         )}
+        {(event.type === 'bazaar' || event.kind === 'bazaar') && (event.vendors || event.vendorCount > 0) && (
+          <div className="event-detail-item">
+            <Icon name="vendor" size={16} />
+            <span>{event.vendorCount || event.vendors?.length || 0} Vendor{(event.vendorCount || event.vendors?.length || 0) !== 1 ? 's' : ''}</span>
+          </div>
+        )}
       </div>
+
+      {/* Vendor List for Bazaars - Only Company Names */}
+      {(event.type === 'bazaar' || event.kind === 'bazaar') && event.vendors && Array.isArray(event.vendors) && event.vendors.length > 0 && (
+        <div style={{ marginTop: 8, padding: '8px 12px', background: '#F9FAFB', borderRadius: 6, fontSize: 12 }}>
+          <div style={{ fontWeight: 600, marginBottom: 6, color: '#374151' }}>Participating Vendors:</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {event.vendors.map((vendor, idx) => {
+              const companyName = vendor.companyName || vendor.name || 'Unknown Vendor';
+              return (
+                <span key={vendor._id || idx} style={{
+                  padding: '6px 12px',
+                  background: '#E5E7EB',
+                  borderRadius: 6,
+                  fontSize: 12,
+                  color: '#374151',
+                  fontWeight: 500
+                }}>
+                  {companyName}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {event.averageRating > 0 && (
         <div className="event-rating-new">

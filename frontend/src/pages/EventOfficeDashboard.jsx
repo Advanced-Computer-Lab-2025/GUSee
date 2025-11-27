@@ -7,9 +7,24 @@ import ConfirmationModal from '../components/ConfirmationModal';
 import Toast from '../components/Toast';
 import GymSessionManagement from '../components/GymSessionManagement';
 import EventOfficeVendorPollsView from '../components/EventOfficeVendorPollsView';
+import AllEventsView from '../components/AllEventsView';
 import { Icon, Icons } from '../utils/icons';
 import './StudentDashboard.css';
 import './EventOfficeDashboard.css';
+
+// API base for direct calls
+const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
+
+// Get auth headers helper
+const getAuthHeaders = () => {
+  const sessionId = localStorage.getItem("sessionId") || "";
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Session ${sessionId}`,
+    "x-session-id": sessionId,
+    "session-id": sessionId,
+  };
+};
 
 const EventOfficeDashboard = () => {
   const [activeTab, setActiveTab] = useState('home');
@@ -18,6 +33,7 @@ const EventOfficeDashboard = () => {
   
   // Data
   const [bazaars, setBazaars] = useState([]);
+  const [expandedBazaarVendors, setExpandedBazaarVendors] = useState({});
   const [trips, setTrips] = useState([]);
   const [workshops, setWorkshops] = useState([]);
   const [conferences, setConferences] = useState([]);
@@ -477,6 +493,7 @@ const EventOfficeDashboard = () => {
   const menuItems = [
     { id: 'home', label: 'Dashboard', icon: 'home', onClick: () => setActiveTab('home') },
     { divider: true, label: 'Events' },
+    { id: 'browse-events', label: 'Browse Events', icon: 'calendar', onClick: () => setActiveTab('browse-events') },
     { id: 'bazaars', label: 'Bazaars', icon: 'bazaar', onClick: () => setActiveTab('bazaars'), badge: (bazaars && bazaars.length) ? bazaars.length : null },
     { id: 'trips', label: 'Trips', icon: 'trip', onClick: () => setActiveTab('trips'), badge: (trips && trips.length) ? trips.length : null },
     { id: 'workshops', label: 'Workshops', icon: 'workshop', onClick: () => setActiveTab('workshops'), badge: (workshops && workshops.length) ? workshops.filter(w => w.status === 'pending').length : null },
@@ -644,30 +661,117 @@ const EventOfficeDashboard = () => {
               </div>
               {bazaars.length > 0 ? (
                 <div className="events-grid-new">
-                  {bazaars.map((bazaar, i) => (
-                    <div key={bazaar._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
-                      <div className="event-card-header-new">
-                        <span className="event-icon">
-                          <Icon name="bazaar" size={20} />
-                        </span>
-                        <span className="event-type-tag" style={{ background: getStatusColor(bazaar.status || 'active') }}>
-                          {bazaar.status || 'active'}
-                        </span>
-                      </div>
-                      <h3 className="event-title-new">{bazaar.name}</h3>
-                      <p className="event-desc-new">{bazaar.description || 'No description'}</p>
-                      <div className="event-details-new">
-                        <div className="event-detail-item">
-                          <Icon name="date" size={16} />
-                          <span>{formatDate(bazaar.startDate)}</span>
+                  {bazaars.map((bazaar, i) => {
+                    const vendors = bazaar.vendors || [];
+                    const vendorCount = bazaar.vendorCount || vendors.length || 0;
+                    const isExpanded = expandedBazaarVendors[bazaar._id] || false;
+                    
+                    return (
+                      <div key={bazaar._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
+                        <div className="event-card-header-new">
+                          <span className="event-icon">
+                            <Icon name="bazaar" size={20} />
+                          </span>
+                          <span className="event-type-tag" style={{ background: getStatusColor(bazaar.status || 'active') }}>
+                            {bazaar.status || 'active'}
+                          </span>
                         </div>
-                        <div className="event-detail-item">
-                          <Icon name="location" size={16} />
-                          <span>{bazaar.location || 'N/A'}</span>
+                        <h3 className="event-title-new">{bazaar.name}</h3>
+                        <p className="event-desc-new">{bazaar.description || 'No description'}</p>
+                        <div className="event-details-new">
+                          <div className="event-detail-item">
+                            <Icon name="date" size={16} />
+                            <span>{formatDate(bazaar.startDate)}</span>
+                          </div>
+                          <div className="event-detail-item">
+                            <Icon name="location" size={16} />
+                            <span>{bazaar.location || 'N/A'}</span>
+                          </div>
+                          <div className="event-detail-item">
+                            <Icon name="vendor" size={16} />
+                            <span>{vendorCount} Registered Vendor{vendorCount !== 1 ? 's' : ''}</span>
+                          </div>
                         </div>
+                        
+                        {/* Vendor List Section */}
+                        {vendorCount > 0 && (
+                          <div style={{ marginTop: 12, borderTop: '1px solid #E5E7EB', paddingTop: 12 }}>
+                            <button
+                              onClick={() => setExpandedBazaarVendors({
+                                ...expandedBazaarVendors,
+                                [bazaar._id]: !isExpanded
+                              })}
+                              style={{
+                                width: '100%',
+                                padding: '8px 12px',
+                                background: '#F9FAFB',
+                                border: '1px solid #E5E7EB',
+                                borderRadius: 6,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                fontSize: 14,
+                                fontWeight: 500,
+                                color: '#374151'
+                              }}
+                            >
+                              <span>
+                                <Icon name="vendor" size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+                                View Registered Vendors ({vendorCount})
+                              </span>
+                              <span>{isExpanded ? '▼' : '▶'}</span>
+                            </button>
+                            
+                            {isExpanded && (
+                              <div style={{ marginTop: 12, maxHeight: '300px', overflowY: 'auto' }}>
+                                {vendors.length > 0 ? (
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                    {vendors.map((vendor, idx) => {
+                                      const companyName = vendor.companyName || vendor.name || 'Unknown Vendor';
+                                      return (
+                                        <div
+                                          key={vendor._id || idx}
+                                          style={{
+                                            padding: '8px 12px',
+                                            background: '#F3F4F6',
+                                            borderRadius: 6,
+                                            fontSize: 14,
+                                            color: '#374151',
+                                            fontWeight: 500
+                                          }}
+                                        >
+                                          {companyName}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div style={{ textAlign: 'center', padding: 16, color: '#6B7280', fontSize: 14 }}>
+                                    No vendors found
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        
+                        {vendorCount === 0 && (
+                          <div style={{ 
+                            marginTop: 12, 
+                            padding: 12, 
+                            background: '#FEF3C7', 
+                            borderRadius: 6,
+                            fontSize: 13,
+                            color: '#92400E',
+                            textAlign: 'center'
+                          }}>
+                            No vendors registered yet
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="empty-state-new full">
@@ -1154,6 +1258,14 @@ const EventOfficeDashboard = () => {
                 </div>
               )}
             </div>
+          )}
+
+          {/* BROWSE EVENTS */}
+          {activeTab === 'browse-events' && (
+            <AllEventsView 
+              headers={getAuthHeaders()}
+              API_ROOT={API_ROOT}
+            />
           )}
         </>
       )}

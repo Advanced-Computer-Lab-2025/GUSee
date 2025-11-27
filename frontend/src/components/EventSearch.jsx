@@ -25,7 +25,8 @@ const EventSearch = () => {
     { value: 'trip', label: 'Trips', icon: Icons.trip },
     { value: 'workshop', label: 'Workshops', icon: Icons.workshop },
     { value: 'conference', label: 'Conferences', icon: Icons.conference },
-    { value: 'gymSession', label: 'Gym Sessions', icon: Icons.gym }
+    { value: 'gymSession', label: 'Gym Sessions', icon: Icons.gym },
+    { value: 'booth', label: 'Booths', icon: Icons.bazaar }
   ];
 
   const dateRanges = [

@@ -5,12 +5,24 @@ import { adminAPI, eventAPI } from '../services/api';
 import NotificationBell from '../components/NotificationBell';
 import ConfirmationModal from '../components/ConfirmationModal';
 import Toast from '../components/Toast';
+import AllEventsView from '../components/AllEventsView';
 import { Icon, Icons } from '../utils/icons';
 import './StudentDashboard.css';
 import './AdminDashboard.css';
 
 // API base for direct calls
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
+
+// Get auth headers helper
+const getAuthHeaders = () => {
+  const sessionId = localStorage.getItem("sessionId") || "";
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Session ${sessionId}`,
+    "x-session-id": sessionId,
+    "session-id": sessionId,
+  };
+};
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('home');
@@ -739,6 +751,8 @@ const AdminDashboard = () => {
 
   const menuItems = [
     { id: 'home', label: 'Dashboard', icon: Icons.home, onClick: () => setActiveTab('home') },
+    { divider: true, label: 'Events' },
+    { id: 'browse-events', label: 'Browse Events', icon: Icons.calendar, onClick: () => setActiveTab('browse-events') },
     { divider: true, label: 'User Management' },
     { id: 'users', label: 'All Users', icon: Icons.people, onClick: () => setActiveTab('users'), badge: users.length || null },
     { id: 'requests', label: 'Registration Requests', icon: Icons.ticket, onClick: () => setActiveTab('requests'), badge: pendingRequests || null },
@@ -1747,6 +1761,14 @@ const AdminDashboard = () => {
                 </div>
               )}
             </div>
+          )}
+
+          {/* BROWSE EVENTS */}
+          {activeTab === 'browse-events' && (
+            <AllEventsView 
+              headers={getAuthHeaders()}
+              API_ROOT={API_ROOT}
+            />
           )}
 
           {/* NOTIFICATIONS */}

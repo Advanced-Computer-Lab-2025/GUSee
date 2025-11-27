@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminAPI } from '../services/api';
+import BazaarVendorList from './BazaarVendorList';
 
 const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
 
@@ -13,6 +14,8 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
     location: '',
     dateFrom: '',
     dateTo: '',
+    sortBy: 'startDate',
+    sortOrder: 'asc',
     page: 1,
     limit: 20
   });
@@ -53,27 +56,50 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
       if (filters.location) params.set('location', filters.location);
       if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
       if (filters.dateTo) params.set('dateTo', filters.dateTo);
+      if (filters.sortBy) params.set('sortBy', filters.sortBy);
+      if (filters.sortOrder) params.set('sortOrder', filters.sortOrder);
 
       params.set('page', filters.page);
       params.set('limit', filters.limit);
 
-      const url = `${API_ROOT}/api/admin/events?${params.toString()}`;
-      console.log('🔍 Loading events with URL:', url);
+      // Use appropriate endpoint based on user role
+      let endpoint;
+      if (userRole === 'event_office') {
+        endpoint = '/api/events/filter'; // Events Office endpoint
+      } else if (userRole === 'admin') {
+        endpoint = '/api/admin/events'; // Admin endpoint
+      } else {
+        // Student, Staff, TA, Professor should use secure endpoint
+        endpoint = '/api/secure/events/filter';
+      }
+      
+      const url = `${API_ROOT}${endpoint}?${params.toString()}`;
+      console.log('🔍 Loading events with URL:', url, 'User role:', userRole);
       const res = await fetch(url, { headers, credentials: 'include' });
       
       if (!res.ok) {
+        const errorText = await res.text();
+        console.error('Error response:', errorText);
         throw new Error(`Failed to load events: ${res.status}`);
       }
       
       const data = await res.json();
-      setEvents(data.events || []);
+      
+      // Handle different response formats
+      // Events Office endpoint returns { success, events, total, ... }
+      // Admin endpoint returns { events, total, totalPages, hasNext, hasPrev, ... }
+      const eventsList = data.events || data.results || [];
+      const total = data.total || eventsList.length;
+      
+      setEvents(eventsList);
       setPagination({
-        total: data.total,
-        totalPages: data.totalPages,
-        hasNext: data.hasNext,
-        hasPrev: data.hasPrev
+        total: total,
+        totalPages: data.totalPages || Math.ceil(total / filters.limit),
+        hasNext: data.hasNext !== undefined ? data.hasNext : (eventsList.length >= filters.limit),
+        hasPrev: data.hasPrev !== undefined ? data.hasPrev : (filters.page > 1)
       });
     } catch (err) {
+      console.error('Error loading events:', err);
       setError(err?.message || 'Failed to load events');
       setEvents([]);
     } finally {
@@ -192,7 +218,8 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
       bazaar: '#4CAF50',
       trip: '#2196F3',
       conference: '#9C27B0',
-      workshop: '#FF9800'
+      workshop: '#FF9800',
+      booth: '#9E9E9E'
     };
     return colors[type] || '#666';
   };
@@ -418,6 +445,12 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
               <span style={{ color: '#666' }}>Registration Deadline:</span>
               <span style={{ fontWeight: 500 }}>{formatDate(event.registrationDeadline)}</span>
             </div>
+            {event.vendorCount > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                <span style={{ color: '#666' }}>Registered Vendors:</span>
+                <span style={{ fontWeight: 500 }}>{event.vendorCount}</span>
+              </div>
+            )}
           </>
         );
       
@@ -495,6 +528,30 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
           </>
         );
       
+      case 'booth':
+        return (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+              <span style={{ color: '#666' }}>Vendor:</span>
+              <span style={{ fontWeight: 500 }}>{event.vendor || 'N/A'}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+              <span style={{ color: '#666' }}>Booth Size:</span>
+              <span style={{ fontWeight: 500 }}>{event.boothSize || 'N/A'}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+              <span style={{ color: '#666' }}>Duration:</span>
+              <span style={{ fontWeight: 500 }}>{event.durationWeeks || 'N/A'} week(s)</span>
+            </div>
+            {event.attendees && event.attendees.length > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                <span style={{ color: '#666' }}>Attendees:</span>
+                <span style={{ fontWeight: 500 }}>{event.attendees.length}</span>
+              </div>
+            )}
+          </>
+        );
+      
       default:
         return null;
     }
@@ -528,7 +585,7 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
         borderRadius: 8,
         background: '#fafafa'
       }}>
-        {/* Single Row with essential filters */}
+        {/* First Row: Search and Filter Fields */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr 1fr auto', gap: 12, alignItems: 'end' }}>
           <div>
             <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Event Name</label>
@@ -553,6 +610,7 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
               <option value="trip">Trip</option>
               <option value="conference">Conference</option>
               <option value="workshop">Workshop</option>
+              <option value="booth">Booth</option>
             </select>
           </div>
 
@@ -607,6 +665,8 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
                 location: '',
                 dateFrom: '',
                 dateTo: '',
+                sortBy: 'startDate',
+                sortOrder: 'asc',
                 page: 1, 
                 limit: 20 
               })}
@@ -621,6 +681,46 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
             >
               Clear
             </button>
+          </div>
+        </div>
+
+        {/* Second Row: Sort Controls */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 12, alignItems: 'end' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Sort By</label>
+            <select
+              value={filters.sortBy}
+              onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            >
+              <option value="startDate">Start Date</option>
+              <option value="name">Event Name</option>
+              <option value="createdAt">Created Date</option>
+              <option value="averageRating">Rating</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Sort Order</label>
+            <select
+              value={filters.sortOrder}
+              onChange={(e) => handleFilterChange('sortOrder', e.target.value)}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #ddd' }}
+            >
+              <option value="asc">Ascending ↑</option>
+              <option value="desc">Descending ↓</option>
+            </select>
+          </div>
+
+          <div style={{ fontSize: 12, color: '#666', padding: '8px 0' }}>
+            {filters.sortBy === 'startDate' && filters.sortOrder === 'asc' && 'Earliest first'}
+            {filters.sortBy === 'startDate' && filters.sortOrder === 'desc' && 'Latest first'}
+            {filters.sortBy === 'name' && filters.sortOrder === 'asc' && 'A-Z'}
+            {filters.sortBy === 'name' && filters.sortOrder === 'desc' && 'Z-A'}
+            {filters.sortBy === 'createdAt' && filters.sortOrder === 'asc' && 'Oldest first'}
+            {filters.sortBy === 'createdAt' && filters.sortOrder === 'desc' && 'Newest first'}
+            {filters.sortBy === 'averageRating' && filters.sortOrder === 'asc' && 'Lowest rated first'}
+            {filters.sortBy === 'averageRating' && filters.sortOrder === 'desc' && 'Highest rated first'}
           </div>
         </div>
       </div>
@@ -725,6 +825,16 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
                   {/* Event-specific details */}
                   {renderEventDetails(event)}
 
+                  {/* Vendor List for Bazaars */}
+                  {event.kind === 'bazaar' && event.vendors && (
+                    <div style={{ marginTop: 12 }}>
+                      <BazaarVendorList 
+                        vendors={event.vendors} 
+                        vendorCount={event.vendorCount || event.vendors.length}
+                      />
+                    </div>
+                  )}
+
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14 }}>
                     <span style={{ color: '#666' }}>Status:</span>
                     <span 
@@ -812,24 +922,26 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
                     {event.updatedAt && ` • Updated: ${formatDate(event.updatedAt)}`}
                   </div>
                   
-                 {/* Delete Button - Bottom Right Corner */}
-                <button
-                  onClick={() => handleDeleteEvent(event._id, event.kind, event.name)}
-                  disabled={loading}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: 6,
-                    border: '1px solid #d32f2f',
-                    background: '#fff',
-                    color: '#d32f2f',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    opacity: loading ? 0.6 : 1
-                  }}
-                >
-                  {loading ? 'Deleting...' : 'Delete'}
-                </button>
+                 {/* Delete Button - Bottom Right Corner - Hide for booths */}
+                 {event.kind !== 'booth' && (
+                  <button
+                    onClick={() => handleDeleteEvent(event._id, event.kind, event.name)}
+                    disabled={loading}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 6,
+                      border: '1px solid #d32f2f',
+                      background: '#fff',
+                      color: '#d32f2f',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      opacity: loading ? 0.6 : 1
+                    }}
+                  >
+                    {loading ? 'Deleting...' : 'Delete'}
+                  </button>
+                 )}
                 </div>
               </div>
             ))}

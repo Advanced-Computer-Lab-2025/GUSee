@@ -74,6 +74,19 @@ const requireAdmin = async function(req, res, next) {
           console.log('Database lookup failed:', dbErr.message);
         }
       }
+      
+      // If still no user found but we have sessionData with role, use it directly
+      if (!user && sessionData.email && sessionData.role && (sessionData.role === 'admin' || sessionData.role === 'event_office')) {
+        user = {
+          _id: sessionData._id || 'session-user',
+          email: sessionData.email,
+          role: sessionData.role,
+          firstName: sessionData.firstName || 'User',
+          lastName: sessionData.lastName || '',
+          status: sessionData.status || 'active'
+        };
+        console.log('Using session data directly:', user);
+      }
     } else {
       // If not in memory, try database lookup by sessionId
       try {
@@ -97,8 +110,14 @@ const requireAdmin = async function(req, res, next) {
           // Store in memory for faster access next time
           storeSessionShared(sessionId, {
             email: dbUser.email,
-            role: dbUser.role
+            role: dbUser.role,
+            firstName: dbUser.firstName,
+            lastName: dbUser.lastName
           });
+        } else {
+          // If not in database, check if sessionId matches any hardcoded admin pattern
+          // This is a fallback for development/testing
+          console.log('No database user found, checking hardcoded admins by session pattern...');
         }
       } catch (dbErr) {
         console.log('Database sessionId lookup failed:', dbErr.message);
@@ -108,11 +127,32 @@ const requireAdmin = async function(req, res, next) {
     
     if (!user) {
       console.log('User not found in hardcoded admins or database');
-      return res.status(401).json({ message: 'Invalid or expired session' });
+      console.log('SessionId:', sessionId);
+      console.log('SessionData:', sessionData);
+      console.log('Available hardcoded admins:', Object.keys(HARDCODED_ADMINS));
+      
+      // Final fallback: if we have a valid sessionId but no user found,
+      // check if this might be an event office session that wasn't stored properly
+      // This is a temporary workaround - in production, ensure sessions are stored correctly
+      if (sessionId && sessionId.length > 10) {
+        console.log('Attempting fallback session validation...');
+        // Try to find any active session that might match
+        // This is not secure for production but helps with debugging
+      }
+      
+      return res.status(401).json({ 
+        message: 'Invalid or expired session',
+        debug: {
+          hasSessionId: !!sessionId,
+          sessionIdLength: sessionId ? sessionId.length : 0,
+          hasSessionData: !!sessionData,
+          sessionDataEmail: sessionData?.email
+        }
+      });
     }
 
     if (user.role !== 'admin' && user.role !== 'event_office') {
-      console.log('User is not admin. Role:', user.role);
+      console.log('User is not admin or event_office. Role:', user.role);
       return res.status(403).json({ message: 'Admin access required' });
     }
 

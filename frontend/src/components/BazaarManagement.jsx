@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { eventAPI } from '../services/api';
 import RatingsCommentsModal from './RatingsCommentsModal';
+import BazaarVendorList from './BazaarVendorList';
 
 const BazaarManagement = ({ refreshTrigger, onRefresh, onViewRatings }) => {
   const [bazaars, setBazaars] = useState([]);
@@ -112,6 +113,17 @@ const BazaarManagement = ({ refreshTrigger, onRefresh, onViewRatings }) => {
                   <p><strong>👥 Allowed Roles:</strong> {bazaar.allowedRoles.map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(', ')}</p>
                 )}
                 <p><strong>Status:</strong> <span className="status-badge">{bazaar.status || 'active'}</span></p>
+                
+                {/* Vendor List */}
+                {bazaar.vendors && (
+                  <div style={{ marginTop: 12 }}>
+                    <BazaarVendorList 
+                      vendors={bazaar.vendors} 
+                      vendorCount={bazaar.vendorCount || bazaar.vendors.length}
+                    />
+                  </div>
+                )}
+                
                 <button 
                   className="btn-secondary" 
                   onClick={() => {

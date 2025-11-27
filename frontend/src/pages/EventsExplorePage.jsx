@@ -509,6 +509,34 @@ const EventCard = ({ ev, onRegisterClick, onUnregisterClick, isMine, onViewRatin
                 {ev.description}
               </div>
             )}
+            
+            {/* Vendor List for Bazaars - Only Company Names */}
+            {k === 'bazaar' && (ev.vendors || ev.vendorCount > 0) && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB' }}>
+                <div style={{ fontSize: 13, color: '#6B7280', marginBottom: 8 }}>
+                  🏪 <strong>Participating Vendors:</strong> {ev.vendorCount || ev.vendors?.length || 0}
+                </div>
+                {ev.vendors && Array.isArray(ev.vendors) && ev.vendors.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {ev.vendors.map((vendor, idx) => {
+                      const companyName = vendor.companyName || vendor.name || 'Unknown Vendor';
+                      return (
+                        <span key={vendor._id || idx} style={{
+                          padding: '6px 12px',
+                          background: '#F3F4F6',
+                          borderRadius: 6,
+                          fontSize: 13,
+                          color: '#374151',
+                          fontWeight: 500
+                        }}>
+                          {companyName}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

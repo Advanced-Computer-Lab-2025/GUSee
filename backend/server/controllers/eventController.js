@@ -152,19 +152,19 @@ exports.getAllEventsWithFilters = async (req, res) => {
     }
 
     // Apply type filter
-    // Apply type filter - FIXED VERSION
-let eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
+    // Apply type filter - FIXED VERSION (includes booths)
+let eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession', 'booth'];
 if (type && type !== 'all') {
   console.log(`🎯 TYPE FILTER APPLIED: Filtering to only "${type}" events`);
   eventTypesToFetch = [type];
 } else if (type === '') {
   // When type is empty string (cleared filter), fetch all types
   console.log('🌐 TYPE FILTER CLEARED: Fetching all event types');
-  eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
+  eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession', 'booth'];
 } else {
   // When type is undefined or 'all', fetch all types
   console.log('🌐 NO TYPE FILTER: Fetching all event types');
-  eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession'];
+  eventTypesToFetch = ['bazaar', 'trip', 'workshop', 'conference', 'gymSession', 'booth'];
 }
 
 console.log('📋 Event types to fetch:', eventTypesToFetch);
@@ -218,25 +218,56 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
     
     // Process bazaars
     if (typeIndexMap['bazaar'] !== undefined && results[typeIndexMap['bazaar']]) {
-      results[typeIndexMap['bazaar']].forEach(event => {
-        allEvents.push({
-          id: event._id,
-          kind: 'bazaar',
-          name: event.name,
-          description: event.description,
-          location: event.location,
-          startDate: event.startDate,
-          endDate: event.endDate,
-          status: event.status,
-          capacity: event.capacity,
-          registrationDeadline: event.registrationDeadline,
-          createdBy: event.createdBy,
-          createdAt: event.createdAt,
-          updatedAt: event.updatedAt,
-          averageRating: event.averageRating || 0,
-          totalRatings: event.totalRatings || 0
-        });
-      });
+      const BazaarApplication = require('../models/BazaarApplication');
+      
+      // Fetch vendors for all bazaars
+      const bazaarsWithVendors = await Promise.all(
+        results[typeIndexMap['bazaar']].map(async (event) => {
+          // Get all approved applications for this bazaar
+          const approvedApplications = await BazaarApplication.find({
+            bazaarId: event._id,
+            status: 'approved',
+            cancelled: { $ne: true }
+          })
+            .populate('vendorId', 'companyName email logo status')
+            .select('vendorId boothSize attendees participationFee paymentStatus')
+            .lean();
+
+          // Format vendors list
+          const vendors = approvedApplications.map(app => ({
+            _id: app.vendorId?._id || app.vendorId,
+            companyName: app.vendorId?.companyName || 'Unknown Vendor',
+            email: app.vendorId?.email || '',
+            logo: app.vendorId?.logo || null,
+            boothSize: app.boothSize,
+            attendees: app.attendees || [],
+            participationFee: app.participationFee || 0,
+            paymentStatus: app.paymentStatus || 'pending'
+          }));
+
+          return {
+            id: event._id,
+            kind: 'bazaar',
+            name: event.name,
+            description: event.description,
+            location: event.location,
+            startDate: event.startDate,
+            endDate: event.endDate,
+            status: event.status,
+            capacity: event.capacity,
+            registrationDeadline: event.registrationDeadline,
+            createdBy: event.createdBy,
+            createdAt: event.createdAt,
+            updatedAt: event.updatedAt,
+            averageRating: event.averageRating || 0,
+            totalRatings: event.totalRatings || 0,
+            vendors: vendors,
+            vendorCount: vendors.length
+          };
+        })
+      );
+      
+      allEvents.push(...bazaarsWithVendors);
     }
 
     // Process trips
@@ -342,6 +373,76 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
           totalRatings: event.totalRatings || 0
         });
       });
+    }
+
+    // Process booths (approved booth applications)
+    if (eventTypesToFetch.includes('booth')) {
+      let boothFilter = { status: 'approved', cancelled: { $ne: true } };
+      
+      // Apply location filter if provided
+      if (location && location.trim() !== '') {
+        boothFilter.boothLocation = { $regex: location.trim(), $options: 'i' };
+      }
+      
+      // Apply search filter if provided (search by location or vendor name)
+      const nameSearch = name || search;
+      if (nameSearch && nameSearch.trim() !== '') {
+        boothFilter.$or = [
+          { boothLocation: { $regex: nameSearch.trim(), $options: 'i' } }
+        ];
+      }
+      
+      // Apply date range filter for booths
+      if (dateFrom || dateTo) {
+        boothFilter.createdAt = {};
+        if (dateFrom) {
+          boothFilter.createdAt.$gte = new Date(dateFrom);
+        }
+        if (dateTo) {
+          boothFilter.createdAt.$lte = new Date(dateTo);
+        }
+      }
+      
+      try {
+        const booths = await BoothApplication.find(boothFilter)
+          .populate('vendorId', 'companyName email')
+          .select('vendorId boothSize durationWeeks boothLocation status createdAt updatedAt attendees')
+          .lean();
+        
+        console.log(`🏪 Found ${booths.length} booths`);
+        
+        // Transform booth applications into event format
+        booths.forEach(booth => {
+          // Calculate start and end dates based on creation date and duration
+          const startDate = new Date(booth.createdAt);
+          const endDate = new Date(startDate);
+          endDate.setDate(endDate.getDate() + (booth.durationWeeks * 7));
+          
+          const companyName = booth.vendorId?.companyName || 'Unknown Vendor';
+          const boothName = `${companyName} - Booth at ${booth.boothLocation}`;
+          
+          allEvents.push({
+            id: booth._id.toString(),
+            kind: 'booth',
+            name: boothName,
+            description: `Standalone booth (${booth.boothSize}) at ${booth.boothLocation}. Duration: ${booth.durationWeeks} week(s).`,
+            startDate: startDate,
+            endDate: endDate,
+            location: booth.boothLocation,
+            status: booth.status,
+            boothSize: booth.boothSize,
+            durationWeeks: booth.durationWeeks,
+            vendor: companyName,
+            createdAt: booth.createdAt,
+            updatedAt: booth.updatedAt,
+            averageRating: 0,
+            totalRatings: 0,
+            attendees: booth.attendees || []
+          });
+        });
+      } catch (boothError) {
+        console.error('Error fetching booths:', boothError);
+      }
     }
 
     // ========== FIXED SORTING LOGIC ==========

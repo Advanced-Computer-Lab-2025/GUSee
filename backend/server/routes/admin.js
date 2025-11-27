@@ -704,6 +704,7 @@ router.get('/events', requireAdmin, async (req, res) => {
     const Trip = require('../models/Trip');
     const Conference = require('../models/Conference');
     const Workshop = require('../models/Workshop');
+    const BoothApplication = require('../models/BoothApplication');
     
     let events = [];
     const baseFilter = { deleted: { $ne: true } }; // Exclude deleted events
@@ -742,28 +743,63 @@ router.get('/events', requireAdmin, async (req, res) => {
 
     // If professor filter is applied, only fetch workshops and conferences
     const shouldFetchBazaars = !type || type === 'bazaar';
-const shouldFetchTrips = !type || type === 'trip';
-const shouldFetchConferences = !type || type === 'conference';
-const shouldFetchWorkshops = !type || type === 'workshop';
+    const shouldFetchTrips = !type || type === 'trip';
+    const shouldFetchConferences = !type || type === 'conference';
+    const shouldFetchWorkshops = !type || type === 'workshop';
+    const shouldFetchBooths = !type || type === 'booth';
     
-    console.log('📋 Fetch flags:', { shouldFetchBazaars, shouldFetchTrips, shouldFetchConferences, shouldFetchWorkshops });
+    console.log('📋 Fetch flags:', { shouldFetchBazaars, shouldFetchTrips, shouldFetchConferences, shouldFetchWorkshops, shouldFetchBooths });
 
     // Fetch events based on type filter - using your actual models
     if (shouldFetchBazaars) {
+      const BazaarApplication = require('../models/BazaarApplication');
+      
       const bazaars = await Bazaar.find(baseFilter)
         .select('name description startDate endDate location status createdAt updatedAt registrationDeadline averageRating totalRatings comments')
         .lean();
       console.log(`🎪 Found ${bazaars.length} bazaars`);
-      events.push(...bazaars.map(b => ({
-        ...b, 
-        kind: 'bazaar', 
-        _id: b._id.toString(),
-        location: b.location,
-        registrationDeadline: b.registrationDeadline,
-        averageRating: b.averageRating || 0,
-        totalRatings: b.totalRatings || 0,
-        totalComments: b.comments ? b.comments.length : 0
-      })));
+      
+      // Fetch vendors for each bazaar
+      const bazaarsWithVendors = await Promise.all(
+        bazaars.map(async (b) => {
+          // Get all approved applications for this bazaar
+          const approvedApplications = await BazaarApplication.find({
+            bazaarId: b._id,
+            status: 'approved',
+            cancelled: { $ne: true }
+          })
+            .populate('vendorId', 'companyName email logo status')
+            .select('vendorId boothSize attendees participationFee paymentStatus')
+            .lean();
+
+          // Format vendors list
+          const vendors = approvedApplications.map(app => ({
+            _id: app.vendorId?._id || app.vendorId,
+            companyName: app.vendorId?.companyName || 'Unknown Vendor',
+            email: app.vendorId?.email || '',
+            logo: app.vendorId?.logo || null,
+            boothSize: app.boothSize,
+            attendees: app.attendees || [],
+            participationFee: app.participationFee || 0,
+            paymentStatus: app.paymentStatus || 'pending'
+          }));
+
+          return {
+            ...b, 
+            kind: 'bazaar', 
+            _id: b._id.toString(),
+            location: b.location,
+            registrationDeadline: b.registrationDeadline,
+            averageRating: b.averageRating || 0,
+            totalRatings: b.totalRatings || 0,
+            totalComments: b.comments ? b.comments.length : 0,
+            vendors: vendors,
+            vendorCount: vendors.length
+          };
+        })
+      );
+      
+      events.push(...bazaarsWithVendors);
     }
 
     if (shouldFetchTrips) {
@@ -853,6 +889,79 @@ const shouldFetchWorkshops = !type || type === 'workshop';
       })));
     }
 
+    // Fetch booths (approved booth applications)
+    if (shouldFetchBooths) {
+      // For booths, we need to filter by status='approved' instead of deleted
+      let boothFilter = { status: 'approved', cancelled: { $ne: true } };
+      
+      // Apply location filter if provided
+      if (location) {
+        boothFilter.boothLocation = { $regex: location, $options: 'i' };
+      }
+      
+      // Apply search filter if provided
+      if (search) {
+        boothFilter.$or = [
+          { boothLocation: { $regex: search, $options: 'i' } }
+        ];
+        // Vendor name search will be done after population
+      }
+      
+      const booths = await BoothApplication.find(boothFilter)
+        .populate('vendorId', 'companyName email')
+        .select('vendorId boothSize durationWeeks boothLocation status createdAt updatedAt attendees')
+        .lean();
+      
+      console.log(`🏪 Found ${booths.length} booths`);
+      
+      // Transform booth applications into event format
+      let transformedBooths = booths.map(booth => {
+        // Calculate start and end dates based on creation date and duration
+        const startDate = new Date(booth.createdAt);
+        const endDate = new Date(startDate);
+        endDate.setDate(endDate.getDate() + (booth.durationWeeks * 7));
+        
+        return {
+          ...booth,
+          kind: 'booth',
+          _id: booth._id.toString(),
+          name: `${booth.vendorId?.companyName || 'Vendor'} - Booth at ${booth.boothLocation}`,
+          description: `Standalone booth (${booth.boothSize}) at ${booth.boothLocation}. Duration: ${booth.durationWeeks} week(s).`,
+          startDate: startDate,
+          endDate: endDate,
+          location: booth.boothLocation,
+          boothSize: booth.boothSize,
+          durationWeeks: booth.durationWeeks,
+          vendor: booth.vendorId?.companyName || 'Unknown Vendor',
+          averageRating: 0,
+          totalRatings: 0,
+          totalComments: 0
+        };
+      });
+      
+      // Apply search filter on vendor name after transformation
+      if (search) {
+        const searchLower = search.toLowerCase();
+        transformedBooths = transformedBooths.filter(booth => 
+          booth.vendor?.toLowerCase().includes(searchLower) ||
+          booth.location?.toLowerCase().includes(searchLower) ||
+          booth.name?.toLowerCase().includes(searchLower)
+        );
+      }
+      
+      // Apply date filter after transformation
+      if (dateFrom || dateTo) {
+        transformedBooths = transformedBooths.filter(booth => {
+          const start = new Date(booth.startDate);
+          if (dateFrom && start < new Date(dateFrom)) return false;
+          if (dateTo && start > new Date(dateTo)) return false;
+          return true;
+        });
+      }
+      
+      events.push(...transformedBooths);
+    }
+
     // Apply rating filter if provided
     if (minRating) {
       const minRatingNum = parseFloat(minRating);
@@ -866,10 +975,13 @@ const shouldFetchWorkshops = !type || type === 'workshop';
       if (sortBy === 'startDate') {
         aVal = new Date(a.startDate);
         bVal = new Date(b.startDate);
+      } else if (sortBy === 'name') {
+        aVal = (a.name || '').toLowerCase();
+        bVal = (b.name || '').toLowerCase();
       } else if (sortBy === 'createdAt') {
         aVal = new Date(a.createdAt);
         bVal = new Date(b.createdAt);
-      } else if (sortBy === 'rating') {
+      } else if (sortBy === 'rating' || sortBy === 'averageRating') {
         aVal = a.averageRating || 0;
         bVal = b.averageRating || 0;
       } else {
@@ -878,8 +990,14 @@ const shouldFetchWorkshops = !type || type === 'workshop';
       }
       
       if (sortOrder === 'desc') {
+        if (sortBy === 'name') {
+          return bVal.localeCompare(aVal);
+        }
         return bVal > aVal ? 1 : bVal < aVal ? -1 : 0;
       } else {
+        if (sortBy === 'name') {
+          return aVal.localeCompare(bVal);
+        }
         return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
       }
     });
