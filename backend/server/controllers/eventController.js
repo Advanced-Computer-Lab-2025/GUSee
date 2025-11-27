@@ -261,6 +261,7 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
             updatedAt: event.updatedAt,
             averageRating: event.averageRating || 0,
             totalRatings: event.totalRatings || 0,
+            totalComments: event.comments ? event.comments.length : 0,
             vendors: vendors,
             vendorCount: vendors.length
           };
@@ -289,7 +290,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
           averageRating: event.averageRating || 0,
-          totalRatings: event.totalRatings || 0
+          totalRatings: event.totalRatings || 0,
+          totalComments: event.comments ? event.comments.length : 0
         });
       });
     }
@@ -318,7 +320,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
           averageRating: event.averageRating || 0,
-          totalRatings: event.totalRatings || 0
+          totalRatings: event.totalRatings || 0,
+          totalComments: event.comments ? event.comments.length : 0
         });
       });
     }
@@ -344,7 +347,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
           averageRating: event.averageRating || 0,
-          totalRatings: event.totalRatings || 0
+          totalRatings: event.totalRatings || 0,
+          totalComments: event.comments ? event.comments.length : 0
         });
       });
     }
@@ -370,7 +374,8 @@ console.log('📋 Event types to fetch:', eventTypesToFetch);
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
           averageRating: event.averageRating || 0,
-          totalRatings: event.totalRatings || 0
+          totalRatings: event.totalRatings || 0,
+          totalComments: event.comments ? event.comments.length : 0
         });
       });
     }
@@ -933,76 +938,111 @@ const getEventReviews = async (req, res) => {
 
     const event = await Model.findById(eventId);
     if (!event) {
+      console.log(`❌ Event not found: ${eventType}/${eventId}`);
       return res.status(404).json({ 
         success: false,
         message: 'Event not found' 
       });
     }
 
+    console.log(`📊 Found event: ${event.name || 'Unnamed'} (${event._id})`);
+    console.log(`📊 Event ratings field exists: ${event.ratings !== undefined}, type: ${typeof event.ratings}`);
+    console.log(`📊 Event comments field exists: ${event.comments !== undefined}, type: ${typeof event.comments}`);
+
+    // Ensure ratings and comments exist and are arrays
+    const ratings = (event.ratings !== undefined && event.ratings !== null && Array.isArray(event.ratings)) ? event.ratings : [];
+    const comments = (event.comments !== undefined && event.comments !== null && Array.isArray(event.comments)) ? event.comments : [];
+
+    console.log(`📊 Event has ${ratings.length} ratings and ${comments.length} comments`);
+
     // Fetch user information for ratings
-    const ratingsWithUserInfo = await Promise.all(
-      event.ratings.map(async (r) => {
-        try {
-          const user = await User.findById(r.userId).select('firstName lastName email');
-          return {
-            _id: r._id,
-            userId: r.userId,
-            userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
-            userEmail: user ? user.email : '',
-            rating: r.rating,
-            comment: r.comment,
-            createdAt: r.createdAt
-          };
-        } catch (err) {
-          console.error('Error fetching user for rating:', err);
-          return {
-            _id: r._id,
-            userId: r.userId,
-            userName: 'Unknown User',
-            userEmail: '',
-            rating: r.rating,
-            comment: r.comment,
-            createdAt: r.createdAt
-          };
-        }
-      })
-    );
+    let ratingsWithUserInfo = [];
+    try {
+      if (ratings.length > 0) {
+        const ratingPromises = ratings.map(async (r) => {
+          try {
+            if (!r || !r.userId) {
+              console.warn('⚠️ Rating missing userId:', r);
+              return null;
+            }
+            const user = await User.findById(r.userId).select('firstName lastName email');
+            return {
+              _id: r._id || r.id || String(r.userId),
+              userId: r.userId,
+              userName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unknown User' : 'Unknown User',
+              userEmail: user ? user.email : '',
+              rating: r.rating || 0,
+              comment: r.comment || '',
+              createdAt: r.createdAt || new Date()
+            };
+          } catch (err) {
+            console.error('Error fetching user for rating:', err);
+            return {
+              _id: r._id || r.id || String(r.userId),
+              userId: r.userId,
+              userName: 'Unknown User',
+              userEmail: '',
+              rating: r.rating || 0,
+              comment: r.comment || '',
+              createdAt: r.createdAt || new Date()
+            };
+          }
+        });
+        const ratingResults = await Promise.all(ratingPromises);
+        ratingsWithUserInfo = ratingResults.filter(r => r !== null);
+      }
+    } catch (err) {
+      console.error('❌ Error processing ratings:', err);
+      ratingsWithUserInfo = [];
+    }
 
     // Fetch user information for comments
-    const commentsWithUserInfo = event.comments ? await Promise.all(
-      event.comments.map(async (c) => {
-        try {
-          const user = await User.findById(c.userId).select('firstName lastName email');
-          return {
-            _id: c._id,
-            userId: c.userId,
-            userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
-            userEmail: user ? user.email : '',
-            comment: c.comment,
-            createdAt: c.createdAt
-          };
-        } catch (err) {
-          console.error('Error fetching user for comment:', err);
-          return {
-            _id: c._id,
-            userId: c.userId,
-            userName: 'Unknown User',
-            userEmail: '',
-            comment: c.comment,
-            createdAt: c.createdAt
-          };
-        }
-      })
-    ) : [];
+    let commentsWithUserInfo = [];
+    try {
+      if (comments.length > 0) {
+        const commentPromises = comments.map(async (c) => {
+          try {
+            if (!c || !c.userId) {
+              console.warn('⚠️ Comment missing userId:', c);
+              return null;
+            }
+            const user = await User.findById(c.userId).select('firstName lastName email');
+            return {
+              _id: c._id || c.id || String(c.userId),
+              userId: c.userId,
+              userName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unknown User' : 'Unknown User',
+              userEmail: user ? user.email : '',
+              comment: c.comment || '',
+              createdAt: c.createdAt || new Date()
+            };
+          } catch (err) {
+            console.error('Error fetching user for comment:', err);
+            return {
+              _id: c._id || c.id || String(c.userId),
+              userId: c.userId,
+              userName: 'Unknown User',
+              userEmail: '',
+              comment: c.comment || '',
+              createdAt: c.createdAt || new Date()
+            };
+          }
+        });
+        const commentResults = await Promise.all(commentPromises);
+        commentsWithUserInfo = commentResults.filter(c => c !== null);
+      }
+    } catch (err) {
+      console.error('❌ Error processing comments:', err);
+      commentsWithUserInfo = [];
+    }
 
     res.json({
       success: true,
       event: {
         _id: event._id,
-        name: event.name,
+        name: event.name || 'Unnamed Event',
         type: eventType,
         averageRating: event.averageRating || 0,
-        totalRatings: event.totalRatings || 0,
+        totalRatings: event.totalRatings || ratingsWithUserInfo.length,
         totalComments: commentsWithUserInfo.length
       },
       ratings: ratingsWithUserInfo,
@@ -1011,10 +1051,12 @@ const getEventReviews = async (req, res) => {
 
   } catch (error) {
     console.error('❌ Error fetching reviews:', error);
+    console.error('❌ Error stack:', error.stack);
     res.status(500).json({ 
       success: false,
       message: 'Server error fetching reviews', 
-      error: error.message 
+      error: error.message,
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }
 };
@@ -1116,27 +1158,100 @@ const markAttendance = async (req, res) => {
 
 const verifyEventOffice = async (req, res, next) => {
   try {
-    console.log('🔐 Verifying Event Office access...');
+    console.log('🔐 [verifyEventOffice] Verifying Event Office access...');
+    console.log('🔐 [verifyEventOffice] Path:', req.path, 'Method:', req.method);
     
-    const sessionId = req.headers['session-id'];
-    console.log('📨 Received session-id:', sessionId || 'No session ID provided');
+    const auth = req.headers.authorization || '';
+    let sessionId = null;
 
-    const eventOfficeUser = {
-      _id: new mongoose.Types.ObjectId(),
-      email: 'events@guc.edu.eg',
-      role: 'events_office',
-      name: 'Events Office System',
-      sessionId: sessionId
-    };
+    // Accept: "Session <id>" OR "Bearer <id>" OR "x-session-id" header OR "session-id" header
+    if (auth.startsWith('Session ')) sessionId = auth.slice(8).trim();
+    else if (auth.startsWith('Bearer ')) sessionId = auth.slice(7).trim();
+    else if (req.headers['x-session-id']) sessionId = String(req.headers['x-session-id']).trim();
+    else if (req.headers['session-id']) sessionId = String(req.headers['session-id']).trim();
 
-    console.log('✅ Event Office authorized with valid ObjectId:', eventOfficeUser._id);
-    req.user = eventOfficeUser;
-    return next();
+    console.log('🔐 [verifyEventOffice] Extracted session ID:', sessionId ? `${sessionId.substring(0, 10)}...` : 'None');
+
+    if (!sessionId) {
+      console.log('❌ [verifyEventOffice] No session ID found');
+      return res.status(401).json({ message: 'Missing Authorization token or session id' });
+    }
+
+    // Check in-memory session store first (for hardcoded event_office accounts)
+    const { getSession, HARDCODED_ADMINS } = require('../middleware/sessionStore');
+    const sessionData = getSession(sessionId);
+    
+    if (sessionData) {
+      console.log('🔐 [verifyEventOffice] Session data found:', sessionData.email, sessionData.role);
+      
+      // Check if it's a hardcoded event_office account
+      const hardcodedUser = HARDCODED_ADMINS[sessionData.email];
+      if (hardcodedUser && (hardcodedUser.role === 'event_office' || sessionData.role === 'event_office')) {
+        req.user = {
+          _id: hardcodedUser._id || new mongoose.Types.ObjectId(),
+          firstName: hardcodedUser.firstName || 'Event',
+          lastName: hardcodedUser.lastName || 'Office',
+          email: hardcodedUser.email || 'events@guc.edu.eg',
+          role: 'event_office'
+        };
+        console.log('✅ [verifyEventOffice] Hardcoded Event Office authorized:', req.user.email);
+        return next();
+      }
+      
+      // If not hardcoded, try database lookup
+      if (sessionData.role === 'event_office') {
+        try {
+          const User = require('../models/User');
+          const user = await User.findOne({ 
+            email: sessionData.email,
+            role: 'event_office',
+            sessionId: sessionId
+          }).select('_id firstName lastName email role');
+          
+          if (user) {
+            req.user = {
+              _id: user._id,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              email: user.email,
+              role: user.role
+            };
+            console.log('✅ [verifyEventOffice] Database Event Office authorized:', req.user.email);
+            return next();
+          }
+        } catch (dbErr) {
+          console.log('⚠️ [verifyEventOffice] Database lookup failed:', dbErr.message);
+        }
+      }
+    }
+
+    // 2) Try DB User session lookup
+    console.log('🔐 [verifyEventOffice] Looking up Event Office user by sessionId...');
+    const User = require('../models/User');
+    const user = await User.findOne({ 
+      sessionId: sessionId,
+      role: 'event_office'
+    }).select('_id firstName lastName email role');
+    
+    if (user) {
+      req.user = {
+        _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role
+      };
+      console.log('✅ [verifyEventOffice] Event Office user authenticated:', user.email);
+      return next();
+    }
+
+    console.log('❌ [verifyEventOffice] No Event Office user found for session');
+    return res.status(401).json({ message: 'Invalid or expired session. Event Office access required.' });
 
   } catch (err) {
-    console.error('❌ Event Office authorization error:', err);
-    res.status(500).json({ 
-      message: 'Server error during authorization',
+    console.error('❌ [verifyEventOffice] Authorization error:', err);
+    return res.status(401).json({ 
+      message: 'Invalid or expired session. Event Office access required.',
       error: err.message 
     });
   }

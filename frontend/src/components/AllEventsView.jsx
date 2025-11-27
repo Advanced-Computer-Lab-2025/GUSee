@@ -262,13 +262,30 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
   // Fetch event reviews/comments
   const getEventReviews = async (eventType, eventId) => {
     try {
-      const response = await fetch(`${API_ROOT}/api/secure/events/${eventType}/${eventId}/reviews`, {
+      // Use appropriate endpoint based on user role
+      let endpoint;
+      if (userRole === 'event_office') {
+        endpoint = `/api/events/${eventType}/${eventId}/reviews`; // Events Office endpoint (verifyEventOffice)
+      } else if (userRole === 'admin') {
+        // Admin can use secure endpoint or admin endpoint - use secure for consistency
+        endpoint = `/api/secure/events/${eventType}/${eventId}/reviews`; // Secure endpoint (requireLogin)
+      } else {
+        // Student, Staff, TA, Professor - use secure endpoint
+        endpoint = `/api/secure/events/${eventType}/${eventId}/reviews`; // Secure endpoint (requireLogin)
+      }
+      
+      const url = `${API_ROOT}${endpoint}`;
+      console.log('📊 Fetching reviews from:', url, 'User role:', userRole);
+      
+      const response = await fetch(url, {
         method: "GET",
         headers: headers,
         credentials: "include",
       });
       
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Error response:', errorText);
         throw new Error(`Failed to load reviews: ${response.status}`);
       }
       
@@ -282,17 +299,39 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
 
   // Handle view reviews/comments
   const handleViewReviews = async (event) => {
+    // Don't show reviews for booths
+    if (event.kind === 'booth') {
+      setError('Reviews are not available for booths.');
+      return;
+    }
+
     setSelectedEvent(event);
     setReviewsOpen(true);
     setEventReviews(null);
     setReviewsLoading(true);
+    setError('');
 
     try {
-      const reviews = await getEventReviews(event.kind, event._id);
+      // Map event kind to backend event type (handle variations)
+      let eventType = event.kind;
+      
+      // Normalize event type names
+      if (eventType === 'gym' || eventType === 'gym-session') {
+        eventType = 'gymSession';
+      }
+      
+      // Use _id or id
+      const eventId = event._id || event.id;
+      
+      console.log('📊 Loading reviews for:', { eventType, eventId, eventName: event.name });
+      
+      const reviews = await getEventReviews(eventType, eventId);
       setEventReviews(reviews);
     } catch (error) {
       console.error('Failed to load reviews:', error);
-      setError('Failed to load reviews: ' + error.message);
+      const errorMessage = error.message || 'Failed to load reviews';
+      setError(`Failed to load reviews: ${errorMessage}`);
+      setEventReviews(null);
     } finally {
       setReviewsLoading(false);
     }
@@ -853,8 +892,8 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
                   </div>
                 </div>
 
-                {/* Ratings and Comments Summary - Show for admin and events_office */}
-                {isAdminOrEventsOffice && (
+                {/* Ratings and Comments Section - Always show for admin and events_office (exclude booths) */}
+                {isAdminOrEventsOffice && event.kind !== 'booth' && (
                   <div style={{ 
                     marginTop: 12,
                     padding: 12,
@@ -862,49 +901,64 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
                     borderRadius: 8,
                     border: '1px solid #E5E7EB'
                   }}>
-                    {(event.totalRatings || 0) > 0 && (
+                    {/* Ratings Summary */}
+                    {(event.totalRatings || 0) > 0 ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                         <RatingStars rating={event.averageRating || 0} size={14} />
-                        <span style={{ fontSize: 13, color: '#6B7280' }}>
+                        <span style={{ fontSize: 13, color: '#6B7280', fontWeight: 500 }}>
                           {event.averageRating?.toFixed(1) || '0'} ({event.totalRatings} {event.totalRatings === 1 ? 'rating' : 'ratings'})
                         </span>
                       </div>
+                    ) : (
+                      <div style={{ fontSize: 13, color: '#9CA3AF', marginBottom: 8 }}>
+                        <RatingStars rating={0} size={14} />
+                        <span style={{ marginLeft: 8 }}>No ratings yet</span>
+                      </div>
                     )}
-                    {(event.totalComments || 0) > 0 && (
+                    
+                    {/* Comments Summary */}
+                    {(event.totalComments || 0) > 0 ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#6B7280', marginBottom: 8 }}>
                         <span>💬</span>
-                        <span>{event.totalComments} {event.totalComments === 1 ? 'comment' : 'comments'}</span>
+                        <span style={{ fontWeight: 500 }}>{event.totalComments} {event.totalComments === 1 ? 'comment' : 'comments'}</span>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 13, color: '#9CA3AF', marginBottom: 8 }}>
+                        <span>💬</span>
+                        <span style={{ marginLeft: 6 }}>No comments yet</span>
                       </div>
                     )}
-                    {(event.totalRatings || 0) === 0 && (event.totalComments || 0) === 0 && (
-                      <div style={{ fontSize: 13, color: '#9CA3AF', marginBottom: 8, textAlign: 'center' }}>
-                        No reviews or comments yet
-                      </div>
-                    )}
+                    
+                    {/* View All Reviews & Comments Button - Always visible */}
                     <button
                       onClick={() => handleViewReviews(event)}
                       style={{
                         width: '100%',
-                        padding: '8px 12px',
+                        padding: '10px 12px',
                         borderRadius: 6,
-                        border: '1px solid #667eea',
+                        border: '2px solid #667eea',
                         background: '#EFF6FF',
                         color: '#667eea',
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: 600,
                         cursor: 'pointer',
-                        transition: 'all 0.2s'
+                        transition: 'all 0.2s',
+                        marginTop: 8
                       }}
                       onMouseEnter={(e) => {
                         e.target.style.background = '#DBEAFE';
                         e.target.style.borderColor = '#3B82F6';
+                        e.target.style.transform = 'translateY(-1px)';
+                        e.target.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.2)';
                       }}
                       onMouseLeave={(e) => {
                         e.target.style.background = '#EFF6FF';
                         e.target.style.borderColor = '#667eea';
+                        e.target.style.transform = 'translateY(0)';
+                        e.target.style.boxShadow = 'none';
                       }}
                     >
-                      📊 View Comments & Reviews
+                      📊 View All Ratings & Comments
                     </button>
                   </div>
                 )}
