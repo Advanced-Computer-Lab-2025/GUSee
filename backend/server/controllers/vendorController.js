@@ -8,12 +8,19 @@ const BoothApplication = require('../models/BoothApplication');
 // backend/server/controllers/vendorController.js
 const Vendor = require('../models/Vendor');
 
-// GET /api/vendor
+// GET /api/vendor - Get all vendors (for Event Office to create polls)
 exports.getAllVendors = async (req, res) => {
   try {
     const vendors = await Vendor.find({})
-      .select('_id companyName email status createdAt');
-
+      .select('_id companyName email status createdAt logo')
+      .lean();
+    
+    res.json({ vendors });
+  } catch (err) {
+    console.error('getAllVendors error:', err);
+    res.status(500).json({ message: 'Failed to load vendors' });
+  }
+};
 
 // Upload or update vendor tax card
 exports.uploadTaxCard = async (req, res) => {
@@ -56,14 +63,6 @@ exports.uploadLogo = async (req, res) => {
   } catch (error) {
     console.error('Error uploading logo:', error);
     res.status(500).json({ message: 'Server error uploading logo' });
-  }
-};
-
-
-    res.json({ vendors });
-  } catch (err) {
-    console.error('getAllVendors error:', err);
-    res.status(500).json({ message: 'Failed to load vendors' });
   }
 };
 

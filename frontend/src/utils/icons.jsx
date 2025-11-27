@@ -104,8 +104,11 @@ export const Icons = {
   
   // Events
   bazaar: BsShop,
+  shop: BsShop, // Alias for bazaar
   trip: IoBus,
+  map: IoBus, // Alias for trip
   workshop: IoHammer,
+  book: IoHammer, // Alias for workshop
   conference: IoMegaphone,
   
   // Roles
@@ -140,6 +143,7 @@ export const Icons = {
   error: IoCloseCircle,
   warning: IoWarning,
   info: IoInformationCircle,
+  information: IoInformationCircle,
   
   // Event details
   location: IoLocation,

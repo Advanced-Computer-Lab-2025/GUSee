@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { authAPI } from '../services/api';
 import { Button, Input, Select, Card } from '../components/ui';
 import { Icons } from '../utils/icons';
@@ -6,6 +6,55 @@ import './AuthPage.css';
 
 // Import assets
 import Logo from '../assets/images/image_one_-removebg-preview.png';
+
+// Feature slides for the carousel
+const FEATURE_SLIDES = [
+  {
+    title: 'All Your Events in One Place',
+    description: 'Discover, register, and manage all university events seamlessly from a single platform.',
+    icon: Icons.calendar,
+    gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    emoji: '🎯',
+    stats: '1000+ Events',
+    color: '#667eea'
+  },
+  {
+    title: 'Gym & Court Reservations',
+    description: 'Book your favorite sports facilities with ease. Track your sessions and stay active.',
+    icon: Icons.gym,
+    gradient: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+    emoji: '💪',
+    stats: '24/7 Available',
+    color: '#f5576c'
+  },
+  {
+    title: 'Smart Wallet System',
+    description: 'Secure payments, instant refunds, and easy top-ups. Your money, your control.',
+    icon: Icons.wallet,
+    gradient: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+    emoji: '💰',
+    stats: '100% Secure',
+    color: '#4facfe'
+  },
+  {
+    title: 'Personalized Experience',
+    description: 'Tailored dashboards for students, staff, professors, and vendors. Everything you need, right where you need it.',
+    icon: Icons.people,
+    gradient: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+    emoji: '✨',
+    stats: '7 Role Types',
+    color: '#43e97b'
+  },
+  {
+    title: 'Stay Connected',
+    description: 'Get instant notifications, event reminders, and never miss an important update.',
+    icon: Icons.bell,
+    gradient: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+    emoji: '🔔',
+    stats: 'Real-time Updates',
+    color: '#fa709a'
+  }
+];
 
 const ROLES = [
   { id: 'student', label: 'Student', icon: Icons.student, description: 'Access events, gym & more' },
@@ -33,6 +82,17 @@ const AuthPage = () => {
   });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  // Auto-rotate slideshow
+  useEffect(() => {
+    if (step === 'role') {
+      const interval = setInterval(() => {
+        setCurrentSlide((prev) => (prev + 1) % FEATURE_SLIDES.length);
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [step]);
 
   const handleRoleSelect = (role) => {
     setSelectedRole(role);
@@ -220,14 +280,89 @@ const AuthPage = () => {
 
   return (
     <div className="auth-page">
-      <div className="auth-container">
-        {/* Logo */}
-        <div className="auth-logo">
-          <img src={Logo} alt="GUSee" />
+      <div className="auth-layout">
+        {/* Left Side - Feature Showcase */}
+        <div className="auth-showcase">
+          <div className="auth-showcase-content">
+            {/* Logo */}
+            <div className="auth-logo-showcase">
+              <img src={Logo} alt="GUSee" />
+            </div>
+
+            {/* Slideshow */}
+            <div className="auth-slideshow">
+              <div 
+                className="auth-slideshow-wrapper" 
+                style={{ 
+                  transform: `translateX(-${currentSlide * 20}%)`,
+                  transition: 'transform 0.8s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}
+              >
+                {FEATURE_SLIDES.map((slide, index) => {
+                  const IconComponent = slide.icon;
+                  return (
+                    <div
+                      key={index}
+                      className="auth-slide"
+                      style={{ '--slide-gradient': slide.gradient, '--slide-color': slide.color }}
+                    >
+                      <div className="auth-slide-content" style={{ opacity: 1, visibility: 'visible', color: 'white' }}>
+                        <div className="auth-slide-emoji" style={{ fontSize: '96px', lineHeight: '1', marginBottom: '1rem', display: 'block' }}>
+                          {slide.emoji}
+                        </div>
+                        <div className="auth-slide-icon-wrapper" style={{ display: 'flex', position: 'relative' }}>
+                          <div className="auth-slide-icon-bg"></div>
+                          <div className="auth-slide-icon" style={{ color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {typeof IconComponent === 'function' ? (
+                              <IconComponent size={72} />
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="auth-slide-stats" style={{ display: 'block', marginBottom: '1rem' }}>{slide.stats}</div>
+                        <h2 className="auth-slide-title" style={{ color: 'white', display: 'block' }}>{slide.title}</h2>
+                        <p className="auth-slide-description" style={{ color: 'rgba(255, 255, 255, 0.95)', display: 'block' }}>{slide.description}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Slide Indicators */}
+            <div className="auth-slide-indicators">
+              {FEATURE_SLIDES.map((_, index) => (
+                <button
+                  key={index}
+                  className={`auth-slide-indicator ${index === currentSlide ? 'active' : ''}`}
+                  onClick={() => setCurrentSlide(index)}
+                  aria-label={`Go to slide ${index + 1}`}
+                />
+              ))}
+            </div>
+
+            {/* Additional Features List */}
+            <div className="auth-features-list">
+              <div className="auth-feature-item">
+                <span className="auth-feature-check">✓</span>
+                <span>Real-time event updates</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-check">✓</span>
+                <span>Secure payment processing</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-check">✓</span>
+                <span>24/7 support available</span>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Role Selection Step */}
-        {step === 'role' && (
+        {/* Right Side - Auth Forms */}
+        <div className="auth-forms-container">
+          <div className="auth-container">
+            {/* Role Selection Step */}
+            {step === 'role' && (
           <div className="auth-role-selection animate-fadeInUp">
             <h1 className="auth-title">Continue As</h1>
             <div className="auth-title-underline"></div>
@@ -250,7 +385,7 @@ const AuthPage = () => {
               ))}
             </div>
 
-            <p className="auth-tagline">Tailored experience for every role.</p>
+            <p className="auth-tagline">All Bookings,for everyone.</p>
           </div>
         )}
 
@@ -429,6 +564,8 @@ const AuthPage = () => {
             )}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );

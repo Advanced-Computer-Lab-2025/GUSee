@@ -734,8 +734,11 @@ updateWorkshop: async (workshopId, workshopData) => {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`,
+        'x-session-id': sessionId || 'test-session'
       },
+      credentials: 'include',
       body: JSON.stringify(workshopData),
     });
 
@@ -1982,6 +1985,258 @@ export const adminAPI = {
         'session-id': sessionId,
         'Authorization': `Session ${sessionId}`
       }
+    });
+    return handleResponse(response);
+  },
+};
+
+// Events Office API
+export const eventOfficeAPI = {
+  // Get all vendors (for polls)
+  getAllVendors: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      credentials: 'include'
+    });
+    return handleResponse(response);
+  },
+
+  // Vendor Applications
+  getVendorApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/vendor-applications`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  approveBazaarApplication: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/bazaar-applications/${id}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  rejectBazaarApplication: async (id, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/bazaar-applications/${id}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ rejectionReason })
+    });
+    return handleResponse(response);
+  },
+
+  approveBoothApplication: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/booth-applications/${id}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  rejectBoothApplication: async (id, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/booth-applications/${id}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ rejectionReason })
+    });
+    return handleResponse(response);
+  },
+
+  // Workshop Management
+  getPendingWorkshops: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/workshops/pending`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  getWorkshopsNeedingRevision: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/workshops/needing-revision`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  approveWorkshop: async (id) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/workshops/${id}/accept`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  rejectWorkshop: async (id, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/workshops/${id}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ rejectionReason })
+    });
+    return handleResponse(response);
+  },
+
+  requestWorkshopEdits: async (id, revisionNotes) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/workshops/${id}/request-edits`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ revisionNotes })
+    });
+    return handleResponse(response);
+  },
+
+  // Reports
+  getAttendanceReport: async (filters = {}) => {
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      throw new Error('No session ID found. Please log in again.');
+    }
+    const params = new URLSearchParams();
+    if (filters.kind) params.append('kind', filters.kind);
+    if (filters.search) params.append('search', filters.search);
+    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.append('dateTo', filters.dateTo);
+    
+    const url = `${API_BASE}/events/reports/attendance${params.toString() ? `?${params.toString()}` : ''}`;
+    console.log('📊 Fetching attendance report:', url);
+    console.log('🔑 Using session ID:', sessionId);
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId,
+        'Authorization': `Session ${sessionId}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  getSalesReport: async (filters = {}) => {
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      throw new Error('No session ID found. Please log in again.');
+    }
+    const params = new URLSearchParams();
+    if (filters.kind) params.append('kind', filters.kind);
+    if (filters.search) params.append('search', filters.search);
+    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.append('dateTo', filters.dateTo);
+    if (filters.sortByRevenue) params.append('sortByRevenue', filters.sortByRevenue);
+    
+    const url = `${API_BASE}/events/reports/sales${params.toString() ? `?${params.toString()}` : ''}`;
+    console.log('📊 Fetching sales report:', url);
+    console.log('🔑 Using session ID:', sessionId);
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId,
+        'Authorization': `Session ${sessionId}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Gym Sessions
+  getGymSessions: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/gym-sessions`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Vendor Polls
+  createVendorPoll: async (pollData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/polls`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      credentials: 'include',
+      body: JSON.stringify(pollData)
+    });
+    return handleResponse(response);
+  },
+
+  createGymSession: async (sessionData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/gym-sessions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify(sessionData)
     });
     return handleResponse(response);
   },

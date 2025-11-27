@@ -43,6 +43,10 @@ const ProfessorDashboard = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState({ type: '', text: '' });
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingWorkshop, setEditingWorkshop] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [editMessage, setEditMessage] = useState({ type: '', text: '' });
   
   // Modals
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -654,6 +658,101 @@ const ProfessorDashboard = () => {
     </div>
   );
 
+  // Open edit modal
+  const openEditModal = (workshop) => {
+    setEditingWorkshop(workshop);
+    setFormData({
+      name: workshop.name || '',
+      description: workshop.description || '',
+      location: workshop.location || '',
+      startDate: workshop.startDate ? new Date(workshop.startDate).toISOString().slice(0, 16) : '',
+      endDate: workshop.endDate ? new Date(workshop.endDate).toISOString().slice(0, 16) : '',
+      capacity: workshop.capacity?.toString() || '',
+      price: workshop.price?.toString() || '',
+      registrationDeadline: workshop.registrationDeadline ? new Date(workshop.registrationDeadline).toISOString().slice(0, 16) : '',
+      faculty: workshop.faculty || '',
+      agenda: workshop.agenda || '',
+      requiredBudget: workshop.requiredBudget?.toString() || '',
+      fundingSource: workshop.fundingSource || '',
+      professors: Array.isArray(workshop.professors) ? workshop.professors.join(', ') : (workshop.professors || ''),
+      extraResources: workshop.extraResources || ''
+    });
+    setEditMessage({ type: '', text: '' });
+    setShowEditModal(true);
+  };
+
+  // Handle edit workshop
+  const handleEditWorkshop = async (e) => {
+    e.preventDefault();
+    if (!editingWorkshop) return;
+    
+    setEditing(true);
+    setEditMessage({ type: '', text: '' });
+    
+    try {
+      const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+      if (!userData._id) {
+        throw new Error('User ID not found. Please log in again.');
+      }
+
+      // Format dates properly
+      const startDate = new Date(formData.startDate);
+      const endDate = new Date(formData.endDate);
+      const registrationDeadline = new Date(formData.registrationDeadline);
+
+      // Parse professors - split by comma and trim
+      const professorsArray = formData.professors
+        ? formData.professors.split(',').map(p => p.trim()).filter(p => p)
+        : [];
+
+      // Prepare payload
+      const payload = {
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        location: formData.location,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        capacity: parseInt(formData.capacity),
+        price: parseFloat(formData.price) || 0,
+        registrationDeadline: registrationDeadline.toISOString(),
+        faculty: formData.faculty,
+        agenda: formData.agenda.trim(),
+        requiredBudget: parseFloat(formData.requiredBudget),
+        fundingSource: formData.fundingSource.toLowerCase() === 'external' ? 'external' : 'GUC',
+        professors: professorsArray.length > 0 ? professorsArray : [userData.email || userData.name],
+        extraResources: formData.extraResources?.trim() || '',
+      };
+
+      // If status is needs_revision, change it back to pending after edit
+      if (editingWorkshop.status === 'needs_revision') {
+        payload.status = 'pending';
+        payload.revisionNotes = undefined; // Clear revision notes
+      }
+
+      console.log('📤 Updating workshop with payload:', payload);
+
+      const response = await eventAPI.updateWorkshop(editingWorkshop._id, payload);
+
+      console.log('✅ Workshop updated:', response);
+
+      setEditMessage({ type: 'success', text: 'Workshop updated successfully! It has been resubmitted for Events Office approval.' });
+      
+      // Reload data after a short delay
+      setTimeout(() => {
+        loadData();
+        setShowEditModal(false);
+        setEditingWorkshop(null);
+        setEditMessage({ type: '', text: '' });
+      }, 2000);
+
+    } catch (error) {
+      console.error('❌ Error updating workshop:', error);
+      setEditMessage({ type: 'error', text: error.message || 'Failed to update workshop. Please try again.' });
+    } finally {
+      setEditing(false);
+    }
+  };
+
   // Render workshop card
   const renderWorkshopCard = (workshop, index) => (
     <div 
@@ -672,6 +771,30 @@ const ProfessorDashboard = () => {
           {workshop.status}
         </span>
       </div>
+      
+      {/* Show revision notes alert if status is needs_revision */}
+      {workshop.status === 'needs_revision' && workshop.revisionNotes && (
+        <div className="revision-alert" style={{
+          background: '#FEF3C7',
+          border: '1px solid #F59E0B',
+          borderRadius: '8px',
+          padding: '12px',
+          marginBottom: '12px',
+          marginTop: '8px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+            <Icon name="warning" size={20} style={{ color: '#F59E0B', flexShrink: 0, marginTop: '2px' }} />
+            <div style={{ flex: 1 }}>
+              <strong style={{ color: '#92400E', display: 'block', marginBottom: '4px' }}>
+                Revision Required
+              </strong>
+              <p style={{ color: '#78350F', margin: 0, fontSize: '0.875rem' }}>
+                {workshop.revisionNotes}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       
       <h3 className="event-title-new">{workshop.name}</h3>
       <p className="event-desc-new">{workshop.description?.slice(0, 100)}...</p>
@@ -698,6 +821,20 @@ const ProfessorDashboard = () => {
           </div>
         )}
       </div>
+
+      {/* Edit button - only show if not approved */}
+      {workshop.status !== 'approved' && (
+        <div className="event-actions-new" style={{ marginTop: '12px' }}>
+          <button 
+            className="btn-primary"
+            onClick={() => openEditModal(workshop)}
+            style={{ width: '100%' }}
+          >
+            <Icon name="edit" size={16} style={{ marginRight: 6 }} />
+            {workshop.status === 'needs_revision' ? 'Edit & Resubmit' : 'Edit Workshop'}
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -966,6 +1103,252 @@ const ProfessorDashboard = () => {
           )}
         </>
       )}
+
+      {/* EDIT WORKSHOP MODAL */}
+      <Modal
+        isOpen={showEditModal}
+        onClose={() => {
+          setShowEditModal(false);
+          setEditingWorkshop(null);
+          setEditMessage({ type: '', text: '' });
+        }}
+        title={editingWorkshop?.status === 'needs_revision' ? 'Edit Workshop - Revision Required' : 'Edit Workshop'}
+        size="md"
+        className="create-workshop-modal"
+      >
+        {editingWorkshop?.status === 'needs_revision' && editingWorkshop?.revisionNotes && (
+          <div className="revision-alert" style={{
+            background: '#FEF3C7',
+            border: '1px solid #F59E0B',
+            borderRadius: '8px',
+            padding: '12px',
+            marginBottom: '1rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+              <Icon name="warning" size={20} style={{ color: '#F59E0B', flexShrink: 0, marginTop: '2px' }} />
+              <div style={{ flex: 1 }}>
+                <strong style={{ color: '#92400E', display: 'block', marginBottom: '4px' }}>
+                  Events Office Feedback:
+                </strong>
+                <p style={{ color: '#78350F', margin: 0, fontSize: '0.875rem' }}>
+                  {editingWorkshop.revisionNotes}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleEditWorkshop} className="create-workshop-form">
+          {editMessage.text && (
+            <div className={`modal-message-new ${editMessage.type}`} style={{ marginBottom: '1rem' }}>
+              {editMessage.text}
+            </div>
+          )}
+
+          <div className="form-group">
+            <label className="form-label">Workshop Name *</label>
+            <input
+              type="text"
+              className="form-input"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="Enter workshop name"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Description *</label>
+            <textarea
+              className="form-textarea"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Describe your workshop..."
+              rows={4}
+              required
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Start Date & Time *</label>
+              <input
+                type="datetime-local"
+                className="form-input"
+                value={formData.startDate}
+                onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">End Date & Time *</label>
+              <input
+                type="datetime-local"
+                className="form-input"
+                value={formData.endDate}
+                onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Registration Deadline *</label>
+            <input
+              type="datetime-local"
+              className="form-input"
+              value={formData.registrationDeadline}
+              onChange={(e) => setFormData({ ...formData, registrationDeadline: e.target.value })}
+              required
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Location *</label>
+              <select 
+                value={formData.location}
+                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                className="form-input"
+                required
+              >
+                <option value="">Select Location</option>
+                <option value="GUC Cairo">GUC Cairo</option>
+                <option value="GUC Berlin">GUC Berlin</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Faculty *</label>
+              <select 
+                value={formData.faculty}
+                onChange={(e) => setFormData({ ...formData, faculty: e.target.value })}
+                className="form-input"
+                required
+              >
+                <option value="">Select Faculty</option>
+                <option value="Engineering">Engineering</option>
+                <option value="Business">Business</option>
+                <option value="Arts">Arts</option>
+                <option value="Science">Science</option>
+                <option value="Pharmacy">Pharmacy</option>
+                <option value="Law">Law</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Capacity *</label>
+              <input
+                type="number"
+                className="form-input"
+                value={formData.capacity}
+                onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
+                placeholder="Max participants"
+                min="1"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Price (EGP)</label>
+              <input
+                type="number"
+                className="form-input"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                placeholder="0 for free"
+                min="0"
+                step="0.01"
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Agenda *</label>
+            <textarea
+              className="form-textarea"
+              value={formData.agenda}
+              onChange={(e) => setFormData({ ...formData, agenda: e.target.value })}
+              placeholder="Workshop agenda and topics (one per line or comma-separated)"
+              rows={4}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Professors (comma-separated emails)</label>
+            <input
+              type="text"
+              className="form-input"
+              value={formData.professors}
+              onChange={(e) => setFormData({ ...formData, professors: e.target.value })}
+              placeholder="email1@example.com, email2@example.com (leave empty to use your email)"
+            />
+            <small className="form-hint">If empty, your email will be used automatically</small>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Required Budget (EGP) *</label>
+              <input
+                type="number"
+                className="form-input"
+                value={formData.requiredBudget}
+                onChange={(e) => setFormData({ ...formData, requiredBudget: e.target.value })}
+                placeholder="Budget amount"
+                min="0"
+                step="0.01"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Funding Source *</label>
+              <select 
+                value={formData.fundingSource}
+                onChange={(e) => setFormData({ ...formData, fundingSource: e.target.value })}
+                className="form-input"
+                required
+              >
+                <option value="">Select Funding Source</option>
+                <option value="GUC">GUC</option>
+                <option value="external">External</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Extra Resources (optional)</label>
+            <textarea
+              className="form-textarea"
+              value={formData.extraResources}
+              onChange={(e) => setFormData({ ...formData, extraResources: e.target.value })}
+              placeholder="Any additional resources or requirements..."
+              rows={3}
+            />
+          </div>
+
+          <div className="modal-footer-new">
+            <button 
+              type="button"
+              className="btn-secondary" 
+              onClick={() => {
+                setShowEditModal(false);
+                setEditingWorkshop(null);
+                setEditMessage({ type: '', text: '' });
+              }}
+            >
+              Cancel
+            </button>
+            <button 
+              type="submit" 
+              className="btn-primary"
+              disabled={editing}
+            >
+              {editing ? 'Updating...' : (editingWorkshop?.status === 'needs_revision' ? 'Save & Resubmit' : 'Update Workshop')}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* CREATE WORKSHOP MODAL */}
       <Modal

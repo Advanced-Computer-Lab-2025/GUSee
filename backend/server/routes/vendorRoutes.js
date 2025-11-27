@@ -6,7 +6,11 @@ const { getUpcomingBazaars, applyToBazaar, applyForBooth, getMyAcceptedApplicati
 const vendorController = require('../controllers/vendorController');
 
 const requireEventOffice = require('../middleware/requireEventOffice');
-// All vendor routes require a valid session (vendor or user)
+
+// For Event Office to see all vendors (for polls, etc.) - needs to be before requireLogin
+router.get('/', requireEventOffice, vendorController.getAllVendors);
+
+// All other vendor routes require a valid session (vendor or user)
 router.use(requireLogin);
 
 // GET /api/vendor/bazaars/upcoming
@@ -38,8 +42,6 @@ router.get('/loyalty/application', getMyLoyaltyApplication);
 
 // DELETE /api/vendor/loyalty/cancel
 router.delete('/loyalty/cancel', cancelLoyaltyParticipation);
-// For Event Office to see all vendors (for polls, etc.)
-router.get('/', vendorController.getAllVendors);
 module.exports = router;
 
 

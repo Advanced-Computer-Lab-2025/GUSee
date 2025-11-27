@@ -108,14 +108,17 @@ exports.getUserNotifications = async (req, res) => {
       return res.status(401).json({ error: 'User not authenticated' });
     }
     
-    console.log('🔔 [getUserNotifications] Fetching notifications for user:', userId);
+    console.log('🔔 [getUserNotifications] Fetching notifications for user:', userId, 'Type:', typeof userId);
     const { limit = 50, skip = 0, unreadOnly = false } = req.query;
     
     // Handle hardcoded admin IDs (strings) vs database user IDs (ObjectIds)
     const mongoose = require('mongoose');
     let queryUserId;
     
-    if (typeof userId === 'string' && (userId === 'admin-user' || userId === 'event-office-user')) {
+    // Convert userId to string for comparison
+    const userIdString = userId.toString();
+    
+    if (userIdString === 'admin-user' || userIdString === 'event-office-user') {
       // Hardcoded admin - return empty notifications since they don't have notifications in DB
       console.log('⚠️ [getUserNotifications] Hardcoded admin user, returning empty notifications');
       return res.json({
@@ -124,13 +127,23 @@ exports.getUserNotifications = async (req, res) => {
         total: 0
       });
     } else {
-      // Database user - convert to ObjectId if needed
+      // Database user - handle both ObjectId instances and strings
       try {
-        queryUserId = mongoose.Types.ObjectId.isValid(userId) 
-          ? mongoose.Types.ObjectId(userId) 
-          : userId;
+        // If userId is already an ObjectId instance, use it directly
+        if (userId instanceof mongoose.Types.ObjectId) {
+          queryUserId = userId;
+        } else if (mongoose.isValidObjectId && mongoose.isValidObjectId(userId)) {
+          // Mongoose 6+ uses isValidObjectId
+          queryUserId = new mongoose.Types.ObjectId(userId);
+        } else if (mongoose.Types.ObjectId.isValid && mongoose.Types.ObjectId.isValid(userId)) {
+          // Mongoose 5 and below
+          queryUserId = new mongoose.Types.ObjectId(userId);
+        } else {
+          // Try to use as-is (might already be ObjectId)
+          queryUserId = userId;
+        }
       } catch (err) {
-        console.error('❌ [getUserNotifications] Invalid userId format:', userId);
+        console.error('❌ [getUserNotifications] Invalid userId format:', userId, 'Error:', err.message);
         return res.status(400).json({ error: 'Invalid user ID format' });
       }
     }
@@ -239,15 +252,34 @@ exports.getUnreadCount = async (req, res) => {
     }
     
     // Handle hardcoded admin IDs (strings) vs database user IDs (ObjectIds)
-    if (typeof userId === 'string' && (userId === 'admin-user' || userId === 'event-office-user')) {
-      // Hardcoded admin - return 0
+    const mongoose = require('mongoose');
+    const userIdString = userId.toString();
+    
+    if (userIdString === 'admin-user' || userIdString === 'event-office-user') {
+      // Hardcoded admin - return zero count
       return res.json({ unreadCount: 0 });
     }
     
-    const mongoose = require('mongoose');
-    const queryUserId = mongoose.Types.ObjectId.isValid(userId) 
-      ? mongoose.Types.ObjectId(userId) 
-      : userId;
+    // Handle both ObjectId instances and strings
+    let queryUserId;
+    try {
+      // If userId is already an ObjectId instance, use it directly
+      if (userId instanceof mongoose.Types.ObjectId) {
+        queryUserId = userId;
+      } else if (mongoose.isValidObjectId && mongoose.isValidObjectId(userId)) {
+        // Mongoose 6+ uses isValidObjectId
+        queryUserId = new mongoose.Types.ObjectId(userId);
+      } else if (mongoose.Types.ObjectId.isValid && mongoose.Types.ObjectId.isValid(userId)) {
+        // Mongoose 5 and below
+        queryUserId = new mongoose.Types.ObjectId(userId);
+      } else {
+        // Try to use as-is (might already be ObjectId)
+        queryUserId = userId;
+      }
+    } catch (err) {
+      console.error('❌ [getUnreadCount] Invalid userId format:', userId, 'Error:', err.message);
+      return res.status(400).json({ error: 'Invalid user ID format' });
+    }
     
     console.log('🔔 [getUnreadCount] Getting unread count for user:', userId);
     const count = await Notification.countDocuments({ userId: queryUserId, isRead: false });
