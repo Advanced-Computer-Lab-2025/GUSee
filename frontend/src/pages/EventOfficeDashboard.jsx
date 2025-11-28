@@ -10,6 +10,8 @@ import EventOfficeVendorPollsView from '../components/EventOfficeVendorPollsView
 import AllEventsView from '../components/AllEventsView';
 import EditBazaarForm from '../components/EditBazaarForm';
 import EditTripForm from '../components/EditTripForm';
+import EditConferenceForm from '../components/EditConferenceForm';
+import { resolveConferenceLocation, getConferenceLocationLabel } from '../utils/conferenceLocation';
 import { Icon, Icons } from '../utils/icons';
 import './StudentDashboard.css';
 import './EventOfficeDashboard.css';
@@ -77,6 +79,8 @@ const EventOfficeDashboard = () => {
   const [editingBazaar, setEditingBazaar] = useState(null);
   const [showEditTripModal, setShowEditTripModal] = useState(false);
   const [editingTrip, setEditingTrip] = useState(null);
+  const [showEditConferenceModal, setShowEditConferenceModal] = useState(false);
+  const [editingConference, setEditingConference] = useState(null);
   
   // Toast and Confirmation
   const [toast, setToast] = useState({ isVisible: false, message: '', type: 'info' });
@@ -207,7 +211,7 @@ const EventOfficeDashboard = () => {
 
   const openCreateModal = (type) => {
     setCreateType(type);
-    setFormData({});
+    setFormData(type === 'conference' ? { fundingSource: 'GUC' } : {});
     setShowCreateModal(true);
   };
 
@@ -218,9 +222,33 @@ const EventOfficeDashboard = () => {
       const payload = {
         ...formData,
         capacity: formData.capacity ? parseInt(formData.capacity) : undefined,
-        price: formData.price ? parseFloat(formData.price) : 0,
         registrationDeadline: formData.registrationDeadline || formData.endDate
       };
+
+    if (createType === 'trip') {
+      payload.price = formData.price ? parseFloat(formData.price) : 0;
+    } else {
+      delete payload.price;
+    }
+
+    if (createType === 'conference') {
+      payload.requiredBudget = formData.requiredBudget ? parseFloat(formData.requiredBudget) : undefined;
+      payload.fundingSource = formData.fundingSource || 'GUC';
+    }
+
+    payload.location = (formData.location || '').trim();
+
+    if (createType === 'conference') {
+      const { location: normalizedLocation, venue } = resolveConferenceLocation(formData.location);
+      payload.location = normalizedLocation;
+      if (venue) {
+        payload.venue = venue;
+      } else {
+        delete payload.venue;
+      }
+    } else if (!payload.location) {
+      payload.location = undefined;
+    }
       
       switch (createType) {
         case 'bazaar':
@@ -1073,7 +1101,11 @@ const EventOfficeDashboard = () => {
               </div>
               {conferences.length > 0 ? (
                 <div className="events-grid-new">
-                  {conferences.map((conf, i) => (
+                  {conferences.map((conf, i) => {
+                    const locationLabel = getConferenceLocationLabel(conf);
+                    const baseLocation =
+                      conf.venue && conf.location && conf.location !== 'Other' ? conf.location : null;
+                    return (
                     <div key={conf._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
                       <div className="event-card-header-new">
                         <span className="event-icon">
@@ -1090,15 +1122,64 @@ const EventOfficeDashboard = () => {
                           <Icon name="date" size={16} />
                           <span>{formatDate(conf.startDate)}</span>
                         </div>
-                        {conf.location && (
+                        {locationLabel && (
                           <div className="event-detail-item">
                             <Icon name="location" size={16} />
-                            <span>{conf.location}</span>
+                            <span>
+                              {locationLabel}
+                              {baseLocation ? ` • Base: ${baseLocation}` : ''}
+                            </span>
+                          </div>
+                        )}
+                        {conf.agenda && (
+                          <div className="event-detail-item">
+                            <Icon name="info" size={16} />
+                            <span>Agenda: {conf.agenda.length > 90 ? `${conf.agenda.slice(0, 90)}...` : conf.agenda}</span>
+                          </div>
+                        )}
+                        {conf.websiteLink && (
+                          <div className="event-detail-item">
+                            <Icon name="link" size={16} />
+                            <a 
+                              href={conf.websiteLink} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              style={{ color: '#2563EB' }}
+                            >
+                              Conference Site
+                            </a>
+                          </div>
+                        )}
+                        {conf.requiredBudget !== undefined && conf.requiredBudget !== null && (
+                          <div className="event-detail-item">
+                            <Icon name="money" size={16} />
+                            <span>
+                              Budget: EGP {conf.requiredBudget} ({(conf.fundingSource || 'GUC').toUpperCase()})
+                            </span>
+                          </div>
+                        )}
+                        {conf.extraResources && (
+                          <div className="event-detail-item">
+                            <Icon name="info" size={16} />
+                            <span>Resources: {conf.extraResources}</span>
                           </div>
                         )}
                       </div>
+                      <div className="event-actions-new">
+                        <button 
+                          className="btn-primary"
+                          onClick={() => {
+                            setEditingConference(conf);
+                            setShowEditConferenceModal(true);
+                          }}
+                        >
+                          <Icon name="edit" size={16} style={{ marginRight: 6 }} />
+                          Edit Details
+                        </button>
+                      </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="empty-state-new full">
@@ -1433,7 +1514,7 @@ const EventOfficeDashboard = () => {
                 value={formData.capacity || ''}
                 onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
               />
-              {(createType === 'trip' || createType === 'conference') && (
+              {createType === 'trip' && (
                 <Input
                   label="Price (EGP)"
                   type="number"
@@ -1471,14 +1552,69 @@ const EventOfficeDashboard = () => {
             </div>
           )}
           <div className="form-group">
-            <label className="form-label">Description</label>
+            <label className="form-label">{createType === 'conference' ? 'Short Description *' : 'Description'}</label>
             <textarea
               className="form-textarea"
               value={formData.description || ''}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              rows={4}
+              rows={createType === 'conference' ? 3 : 4}
+              required={createType === 'conference'}
             />
           </div>
+          {createType === 'conference' && (
+            <>
+              <div className="form-group">
+                <label className="form-label">Full Agenda *</label>
+                <textarea
+                  className="form-textarea"
+                  value={formData.agenda || ''}
+                  onChange={(e) => setFormData({ ...formData, agenda: e.target.value })}
+                  rows={4}
+                  required
+                  placeholder="Outline the full conference agenda..."
+                />
+              </div>
+              <Input
+                label="Conference Website Link"
+                type="url"
+                value={formData.websiteLink || ''}
+                onChange={(e) => setFormData({ ...formData, websiteLink: e.target.value })}
+                placeholder="https://example.com"
+              />
+              <div className="form-row">
+                <Input
+                  label="Required Budget (EGP)"
+                  type="number"
+                  value={formData.requiredBudget || ''}
+                  onChange={(e) => setFormData({ ...formData, requiredBudget: e.target.value })}
+                  required
+                  min="0"
+                />
+                <div className="form-group" style={{ flex: 1 }}>
+                  <label className="form-label">Funding Source *</label>
+                  <select
+                    className="form-input"
+                    value={formData.fundingSource || 'GUC'}
+                    onChange={(e) => setFormData({ ...formData, fundingSource: e.target.value })}
+                    required
+                  >
+                    <option value="GUC">GUC</option>
+                    <option value="external">External</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Extra Required Resources</label>
+                <textarea
+                  className="form-textarea"
+                  value={formData.extraResources || ''}
+                  onChange={(e) => setFormData({ ...formData, extraResources: e.target.value })}
+                  rows={3}
+                  placeholder="List any additional resources needed..."
+                />
+              </div>
+            </>
+          )}
           <Modal.Footer>
             <Button variant="secondary" onClick={() => setShowCreateModal(false)}>Cancel</Button>
             <Button type="submit" variant="primary" loading={creating}>Create</Button>
@@ -1599,6 +1735,32 @@ const EventOfficeDashboard = () => {
             onCancel={() => {
               setShowEditTripModal(false);
               setEditingTrip(null);
+            }}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={showEditConferenceModal}
+        onClose={() => {
+          setShowEditConferenceModal(false);
+          setEditingConference(null);
+        }}
+        title="Edit Conference"
+        size="lg"
+      >
+        {editingConference && (
+          <EditConferenceForm
+            conference={editingConference}
+            onSuccess={() => {
+              setShowEditConferenceModal(false);
+              setEditingConference(null);
+              showToast('Conference updated successfully!', 'success');
+              loadData();
+            }}
+            onCancel={() => {
+              setShowEditConferenceModal(false);
+              setEditingConference(null);
             }}
           />
         )}

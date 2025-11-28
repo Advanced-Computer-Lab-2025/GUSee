@@ -52,7 +52,8 @@ const AdminDashboard = () => {
     dateFrom: '',
     dateTo: '',
     role: '',
-    sortBy: ''
+    sortBy: '',
+    sortByRevenue: ''
   });
   
   // Modals
@@ -1597,7 +1598,7 @@ const AdminDashboard = () => {
                       onClick={() => {
                         setReportType(null);
                         setReportData(null);
-                        setReportFilters({ kind: '', search: '', dateFrom: '', dateTo: '', role: '', sortBy: '' });
+                        setReportFilters({ kind: '', search: '', dateFrom: '', dateTo: '', role: '', sortBy: '', sortByRevenue: '' });
                       }}
                     >
                       ← Back to Reports
@@ -1677,6 +1678,20 @@ const AdminDashboard = () => {
                           onChange={(e) => setReportFilters({ ...reportFilters, dateTo: e.target.value })}
                         />
                       </div>
+                      {reportType === 'sales' && (
+                        <div className="form-group">
+                          <label className="form-label">Sort By Revenue</label>
+                          <select
+                            className="form-input"
+                            value={reportFilters.sortByRevenue}
+                            onChange={(e) => setReportFilters({ ...reportFilters, sortByRevenue: e.target.value })}
+                          >
+                            <option value="">None</option>
+                            <option value="desc">Highest First</option>
+                            <option value="asc">Lowest First</option>
+                          </select>
+                        </div>
+                      )}
                       {reportType === 'engagement' ? (
                         <div className="form-group">
                           <label className="form-label">Sort By</label>
@@ -1741,7 +1756,7 @@ const AdminDashboard = () => {
                       <button 
                         className="btn-secondary"
                         onClick={() => {
-                          setReportFilters({ kind: '', search: '', dateFrom: '', dateTo: '', role: '', sortBy: '' });
+                          setReportFilters({ kind: '', search: '', dateFrom: '', dateTo: '', role: '', sortBy: '', sortByRevenue: '' });
                           setReportData(null);
                         }}
                       >
