@@ -185,6 +185,97 @@ const EventOfficeDashboard = () => {
     setToast({ isVisible: true, message, type });
   };
 
+  const deleteEventHandlers = {
+    bazaar: eventAPI.deleteBazaar,
+    trip: eventAPI.deleteTrip,
+    workshop: eventAPI.deleteWorkshop,
+    conference: eventAPI.deleteConference
+  };
+
+  const cleanseId = (value) => (value ? value.toString() : '');
+
+  const removeFromList = (setter, idStr) => {
+    setter(prev => prev.filter(item => cleanseId(item?._id || item?.id) !== idStr));
+  };
+
+  const removeEventEverywhere = (eventId) => {
+    if (!eventId) return;
+    const idStr = cleanseId(eventId);
+    removeFromList(setBazaars, idStr);
+    removeFromList(setTrips, idStr);
+    removeFromList(setWorkshops, idStr);
+    removeFromList(setConferences, idStr);
+    removeFromList(setGymSessions, idStr);
+  };
+
+  const removeEventLocally = (eventType, eventId) => {
+    if (!eventId) return;
+    const idStr = cleanseId(eventId);
+    const type = (eventType || '').toLowerCase();
+    switch (type) {
+      case 'bazaar':
+        removeFromList(setBazaars, idStr);
+        break;
+      case 'trip':
+        removeFromList(setTrips, idStr);
+        break;
+      case 'workshop':
+        removeFromList(setWorkshops, idStr);
+        break;
+      case 'conference':
+        removeFromList(setConferences, idStr);
+        break;
+      default:
+        removeEventEverywhere(idStr);
+        break;
+    }
+  };
+
+  const deleteEventByType = async (eventType, eventId, eventName) => {
+    const normalizedType = (eventType || '').toLowerCase();
+    const handler = deleteEventHandlers[normalizedType];
+    if (!handler) {
+      showToast('Unsupported event type for deletion.', 'error');
+      return;
+    }
+    if (!eventId) {
+      showToast('Event identifier missing. Please refresh and try again.', 'error');
+      return;
+    }
+
+    try {
+      await handler(eventId);
+      removeEventLocally(normalizedType, eventId);
+      showToast(`${eventName || 'Event'} deleted successfully`, 'success');
+      setTimeout(() => loadData(), 300);
+    } catch (error) {
+      console.error('Error deleting event:', error);
+      showToast(error.message || 'Failed to delete event.', 'error');
+    }
+  };
+
+  const confirmEventDeletion = (eventType, event) => {
+    const eventName = event?.name || 'Event';
+    const eventId = event?._id || event?.id;
+    const normalizedType = (eventType || event?.kind || '').toLowerCase();
+
+    setConfirmationModal({
+      isOpen: true,
+      title: `Delete ${eventName}?`,
+      message: `This will permanently remove "${eventName}" and all of its registrations.`,
+      details: [
+        'This action cannot be undone.',
+        'The event will disappear from all dashboards and lists.'
+      ],
+      type: 'danger',
+      confirmText: 'Delete Event',
+      onConfirm: () => {
+        setConfirmationModal(prev => ({ ...prev, isOpen: false }));
+        deleteEventByType(normalizedType, eventId, eventName);
+      }
+    });
+  };
+
   const formatDate = (date) => {
     if (!date) return 'N/A';
     return new Date(date).toLocaleDateString('en-US', { 
@@ -815,7 +906,7 @@ const EventOfficeDashboard = () => {
                           const canEdit = bazaarStartDate > now;
                           
                           return (
-                            <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB' }}>
+                            <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB', display: 'flex', gap: 8, flexDirection: 'column' }}>
                               <button 
                                 className="btn-primary"
                                 onClick={() => {
@@ -853,6 +944,23 @@ const EventOfficeDashboard = () => {
                               >
                                 <Icon name="edit" size={16} />
                                 {canEdit ? 'Edit Bazaar' : 'Bazaar Started'}
+                              </button>
+                              <button
+                                className="btn-secondary"
+                                onClick={() => confirmEventDeletion('bazaar', bazaar)}
+                                style={{
+                                  width: '100%',
+                                  padding: '10px 16px',
+                                  background: '#EF4444',
+                                  color: 'white',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  fontWeight: 600,
+                                  fontSize: '14px',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Delete Bazaar
                               </button>
                             </div>
                           );
@@ -925,46 +1033,63 @@ const EventOfficeDashboard = () => {
                         const canEdit = tripStartDate > now;
                         
                         return (
-                          <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB' }}>
-                            <button 
-                              className="btn-primary"
-                              onClick={() => {
-                                // Double-check that editing is allowed before opening modal
-                                const tripStartDate = new Date(trip.startDate);
-                                const now = new Date();
-                                if (tripStartDate <= now) {
-                                  showToast('Cannot edit trip that has already started', 'error');
-                                  return;
-                                }
-                                setEditingTrip(trip);
-                                setShowEditTripModal(true);
-                              }}
-                              disabled={!canEdit}
-                              style={{
-                                width: '100%',
-                                padding: '10px 16px',
-                                background: canEdit ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#9CA3AF',
-                                color: 'white',
-                                border: 'none',
-                                borderRadius: '8px',
-                                fontWeight: 600,
-                                fontSize: '14px',
-                                cursor: canEdit ? 'pointer' : 'not-allowed',
-                                transition: 'all 0.2s',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '8px',
-                                opacity: canEdit ? 1 : 0.6
-                              }}
-                              onMouseEnter={(e) => canEdit && (e.target.style.opacity = '0.9')}
-                              onMouseLeave={(e) => canEdit && (e.target.style.opacity = '1')}
-                              title={!canEdit ? 'Cannot edit trip that has already started' : 'Edit trip details'}
-                            >
-                              <Icon name="edit" size={16} />
-                              {canEdit ? 'Edit Trip' : 'Trip Started'}
-                            </button>
-                          </div>
+                        <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB', display: 'flex', gap: 8, flexDirection: 'column' }}>
+                          <button 
+                            className="btn-primary"
+                            onClick={() => {
+                              // Double-check that editing is allowed before opening modal
+                              const tripStartDate = new Date(trip.startDate);
+                              const now = new Date();
+                              if (tripStartDate <= now) {
+                                showToast('Cannot edit trip that has already started', 'error');
+                                return;
+                              }
+                              setEditingTrip(trip);
+                              setShowEditTripModal(true);
+                            }}
+                            disabled={!canEdit}
+                            style={{
+                              width: '100%',
+                              padding: '10px 16px',
+                              background: canEdit ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#9CA3AF',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '8px',
+                              fontWeight: 600,
+                              fontSize: '14px',
+                              cursor: canEdit ? 'pointer' : 'not-allowed',
+                              transition: 'all 0.2s',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '8px',
+                              opacity: canEdit ? 1 : 0.6
+                            }}
+                            onMouseEnter={(e) => canEdit && (e.target.style.opacity = '0.9')}
+                            onMouseLeave={(e) => canEdit && (e.target.style.opacity = '1')}
+                            title={!canEdit ? 'Cannot edit trip that has already started' : 'Edit trip details'}
+                          >
+                            <Icon name="edit" size={16} />
+                            {canEdit ? 'Edit Trip' : 'Trip Started'}
+                          </button>
+                          <button
+                            className="btn-secondary"
+                            onClick={() => confirmEventDeletion('trip', trip)}
+                            style={{
+                              width: '100%',
+                              padding: '10px 16px',
+                              background: '#EF4444',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '8px',
+                              fontWeight: 600,
+                              fontSize: '14px',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Delete Trip
+                          </button>
+                        </div>
                         );
                       })()}
                     </div>
@@ -1070,6 +1195,15 @@ const EventOfficeDashboard = () => {
                             )}
                           </div>
                         )}
+                        <div className="event-actions-new" style={{ marginTop: '0.5rem' }}>
+                          <button
+                            className="btn-secondary"
+                            style={{ background: '#EF4444', color: 'white', width: '100%' }}
+                            onClick={() => confirmEventDeletion('workshop', workshop)}
+                          >
+                            Delete Workshop
+                          </button>
+                        </div>
                         {workshop.revisionNotes && (
                           <div style={{ marginTop: '0.5rem', padding: '0.5rem', background: '#FEF3C7', borderRadius: '6px', fontSize: '0.875rem' }}>
                             <strong>Revision Notes:</strong> {workshop.revisionNotes}
@@ -1165,7 +1299,7 @@ const EventOfficeDashboard = () => {
                           </div>
                         )}
                       </div>
-                      <div className="event-actions-new">
+                      <div className="event-actions-new" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <button 
                           className="btn-primary"
                           onClick={() => {
@@ -1175,6 +1309,13 @@ const EventOfficeDashboard = () => {
                         >
                           <Icon name="edit" size={16} style={{ marginRight: 6 }} />
                           Edit Details
+                        </button>
+                        <button
+                          className="btn-secondary"
+                          style={{ background: '#EF4444', color: '#fff' }}
+                          onClick={() => confirmEventDeletion('conference', conf)}
+                        >
+                          Delete Conference
                         </button>
                       </div>
                     </div>
@@ -1460,6 +1601,14 @@ const EventOfficeDashboard = () => {
             <AllEventsView 
               headers={getAuthHeaders()}
               API_ROOT={API_ROOT}
+              onEventDeleted={(deletedEvent, rawType) => {
+                const eventId = (deletedEvent?._id || deletedEvent?.id || '').toString();
+                const normalizedType = (rawType || deletedEvent?.kind || '').toLowerCase();
+                if (eventId) {
+                  removeEventLocally(normalizedType, eventId);
+                }
+                loadData();
+              }}
             />
           )}
         </>

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { adminAPI } from '../services/api';
 import BazaarVendorList from './BazaarVendorList';
 
-const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
+const AllEventsView = ({ headers, API_ROOT, searchParams = {}, onEventDeleted }) => {
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -119,32 +119,55 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {} }) => {
     setFilters(prev => ({ ...prev, page: newPage }));
   };
 
-const handleDeleteEvent = async (eventId, eventType, eventName) => {
-  if (!window.confirm(`Are you sure you want to delete the ${eventType} "${eventName}"? This action cannot be undone.`)) {
+const [deleteDialog, setDeleteDialog] = useState({
+  open: false,
+  event: null,
+  submitting: false,
+  error: ''
+});
+
+const closeDeleteDialog = () => {
+  if (deleteDialog.submitting) return;
+  setDeleteDialog({ open: false, event: null, submitting: false, error: '' });
+};
+
+const confirmDeleteEvent = (event) => {
+  if (!isAdminOrEventsOffice) return;
+  setDeleteDialog({ open: true, event, submitting: false, error: '' });
+};
+
+const handleDeleteEvent = async () => {
+  if (!deleteDialog.event) return;
+
+  const event = deleteDialog.event;
+  const eventId = event._id || event.id;
+  const rawType = event.kind || event.type || '';
+  const normalizedType = rawType.toLowerCase();
+
+  if (!eventId) {
+    setDeleteDialog(prev => ({ ...prev, error: 'Missing event identifier.' }));
+    return;
+  }
+
+  const endpointMap = {
+    bazaar: 'bazaars',
+    trip: 'trips',
+    conference: 'conferences',
+    workshop: 'workshops',
+    booth: 'booths',
+    gymsession: 'gym-sessions',
+    'gym-session': 'gym-sessions',
+    gym: 'gym-sessions'
+  };
+
+  const endpoint = endpointMap[normalizedType];
+  if (!endpoint) {
+    setDeleteDialog(prev => ({ ...prev, error: 'Unsupported event type.' }));
     return;
   }
 
   try {
-    setLoading(true);
-    setError('');
-
-    console.log('🚀 DELETE - Starting deletion:', {
-      eventId,
-      eventType, 
-      eventName
-    });
-
-    const endpointMap = {
-      bazaar: 'bazaars',
-      trip: 'trips', 
-      conference: 'conferences',
-      workshop: 'workshops'
-    };
-
-    const endpoint = endpointMap[eventType];
-    if (!endpoint) {
-      throw new Error('Invalid event type');
-    }
+    setDeleteDialog(prev => ({ ...prev, submitting: true, error: '' }));
 
     const res = await fetch(`${API_ROOT}/api/admin/events/${endpoint}/${eventId}`, {
       method: 'DELETE',
@@ -152,64 +175,41 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
       credentials: 'include'
     });
 
-    console.log('📡 DELETE RESPONSE STATUS:', res.status);
-
     if (!res.ok) {
       const errorText = await res.text();
-      console.log('❌ DELETE ERROR:', errorText);
       let errorData;
       try {
         errorData = JSON.parse(errorText);
       } catch {
         errorData = { message: errorText || `HTTP ${res.status}` };
       }
-      throw new Error(errorData.message || `Failed to delete ${eventType}`);
+      throw new Error(errorData.message || `Failed to delete ${rawType}`);
     }
 
-    const result = await res.json();
-    console.log('✅ DELETE SUCCESS:', result);
-    
-    // ✅ FIX: Filter by both _id and id to be safe
-    setEvents(prevEvents => {
-      console.log('🔍 Before filter - Total events:', prevEvents.length);
-      console.log('🔍 Looking for eventId:', eventId);
-      console.log('🔍 Sample event IDs:', prevEvents.slice(0, 3).map(e => ({ 
-        _id: e._id, 
-        id: e.id,
-        name: e.name 
-      })));
-      
-      const filtered = prevEvents.filter(event => {
-        const eventIdMatch = event._id !== eventId && event.id !== eventId;
-        if (!eventIdMatch) {
-          console.log('🎯 Found matching event to remove:', event.name);
-        }
-        return eventIdMatch;
-      });
-      
-      console.log('✅ After filter - Total events:', filtered.length);
-      return filtered;
-    });
+    await res.json();
+
+    setEvents(prevEvents => prevEvents.filter(evt => {
+      const currentId = evt._id || evt.id;
+      return String(currentId) !== String(eventId);
+    }));
 
     setPagination(prev => ({
       ...prev,
       total: Math.max(0, prev.total - 1)
     }));
 
-    setError(`${eventType.charAt(0).toUpperCase() + eventType.slice(1)} "${eventName}" deleted successfully!`);
+    setError(`${rawType.charAt(0).toUpperCase() + rawType.slice(1)} "${event.name}" deleted successfully!`);
     setTimeout(() => setError(''), 5000);
 
-    // Reload from server after delay
-    setTimeout(() => {
-      loadEvents();
-    }, 1500);
+    if (typeof onEventDeleted === 'function') {
+      onEventDeleted(event, rawType);
+    }
 
+    closeDeleteDialog();
+    loadEvents();
   } catch (err) {
     console.error('💥 DELETE ERROR:', err);
-    setError(err?.message || `Failed to delete ${eventType}`);
-    loadEvents();
-  } finally {
-    setLoading(false);
+    setDeleteDialog(prev => ({ ...prev, submitting: false, error: err?.message || `Failed to delete ${rawType}` }));
   }
 };
 
@@ -977,10 +977,10 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
                   </div>
                   
                  {/* Delete Button - Bottom Right Corner - Hide for booths */}
-                 {event.kind !== 'booth' && (
+                 {isAdminOrEventsOffice && event.kind !== 'booth' && (
                   <button
-                    onClick={() => handleDeleteEvent(event._id, event.kind, event.name)}
-                    disabled={loading}
+                    onClick={() => confirmDeleteEvent(event)}
+                    disabled={deleteDialog.submitting}
                     style={{
                       padding: '6px 12px',
                       borderRadius: 6,
@@ -989,11 +989,11 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
                       color: '#d32f2f',
                       fontSize: 12,
                       fontWeight: 600,
-                      cursor: loading ? 'not-allowed' : 'pointer',
-                      opacity: loading ? 0.6 : 1
+                      cursor: deleteDialog.submitting ? 'not-allowed' : 'pointer',
+                      opacity: deleteDialog.submitting ? 0.6 : 1
                     }}
                   >
-                    {loading ? 'Deleting...' : 'Delete'}
+                    Delete
                   </button>
                  )}
                 </div>
@@ -1278,6 +1278,59 @@ const handleDeleteEvent = async (eventId, eventType, eventName) => {
               No reviews available for this event.
             </div>
           )}
+        </div>
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal open={deleteDialog.open} onClose={closeDeleteDialog} size="sm">
+        <div style={{ paddingBottom: 8 }}>
+          <h3 style={{ marginTop: 0 }}>Delete Event</h3>
+          <p style={{ color: '#4B5563', lineHeight: 1.5 }}>
+            Are you sure you want to delete{' '}
+            <strong>{deleteDialog.event?.name}</strong>? This action cannot be undone
+            and will remove the event from all listings.
+          </p>
+          {deleteDialog.error && (
+            <div style={{
+              marginTop: 8,
+              padding: 10,
+              borderRadius: 8,
+              background: '#FEE2E2',
+              color: '#B91C1C'
+            }}>
+              {deleteDialog.error}
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+            <button
+              onClick={closeDeleteDialog}
+              disabled={deleteDialog.submitting}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 6,
+                border: '1px solid #D1D5DB',
+                background: '#fff',
+                cursor: deleteDialog.submitting ? 'not-allowed' : 'pointer'
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleDeleteEvent}
+              disabled={deleteDialog.submitting}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 6,
+                border: 'none',
+                background: '#DC2626',
+                color: '#fff',
+                fontWeight: 600,
+                cursor: deleteDialog.submitting ? 'not-allowed' : 'pointer'
+              }}
+            >
+              {deleteDialog.submitting ? 'Deleting...' : 'Delete'}
+            </button>
+          </div>
         </div>
       </Modal>
     </div>
