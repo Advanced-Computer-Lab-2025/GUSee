@@ -9,7 +9,7 @@ const Bazaar = require('../models/Bazaar');
 const requireAdmin = require('../middleware/requireAdmin');
 const crypto = require('crypto');
 const { sendVerificationEmail } = require('../utils/emailService');
-const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop, deleteComment, deleteRatingComment } = require('../controllers/eventController');
+const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop, deleteComment, deleteRatingComment, approveBazaarApplication, rejectBazaarApplication, approveBoothApplication, rejectBoothApplication } = require('../controllers/eventController');
 const { getAttendanceReport, getSalesReport, getUserEngagementReport } = require('../controllers/reportController');
 
 // Generate verification token
@@ -219,33 +219,11 @@ router.get('/bazaar-applications', requireAdmin, async (req, res) => {
   }
 });
 
-// Approve application
-router.put('/bazaar-applications/:id/approve', requireAdmin, async (req, res) => {
-  try {
-    const app = await BazaarApplication.findById(req.params.id);
-    if (!app) return res.status(404).json({ message: 'Application not found' });
-    app.status = 'approved';
-    await app.save();
-    res.json({ message: 'Application approved' });
-  } catch (e) {
-    console.error('Approve application error:', e);
-    res.status(500).json({ message: 'Server error approving application' });
-  }
-});
+// Approve bazaar application (uses same controller as events office for consistency)
+router.put('/bazaar-applications/:id/approve', requireAdmin, approveBazaarApplication);
 
-// Reject application
-router.put('/bazaar-applications/:id/reject', requireAdmin, async (req, res) => {
-  try {
-    const app = await BazaarApplication.findById(req.params.id);
-    if (!app) return res.status(404).json({ message: 'Application not found' });
-    app.status = 'rejected';
-    await app.save();
-    res.json({ message: 'Application rejected' });
-  } catch (e) {
-    console.error('Reject application error:', e);
-    res.status(500).json({ message: 'Server error rejecting application' });
-  }
-});
+// Reject bazaar application (uses same controller as events office for consistency)
+router.put('/bazaar-applications/:id/reject', requireAdmin, rejectBazaarApplication);
 
 // Booth applications admin APIs
 router.get('/booth-applications', requireAdmin, async (req, res) => {
@@ -652,31 +630,11 @@ router.post('/users', requireAdmin, async (req, res) => {
   }
 });
 
-router.put('/booth-applications/:id/approve', requireAdmin, async (req, res) => {
-  try {
-    const app = await BoothApplication.findById(req.params.id);
-    if (!app) return res.status(404).json({ message: 'Application not found' });
-    app.status = 'approved';
-    await app.save();
-    res.json({ message: 'Application approved' });
-  } catch (e) {
-    console.error('Approve booth application error:', e);
-    res.status(500).json({ message: 'Server error approving booth application' });
-  }
-});
+// Approve booth application (uses same controller as events office for consistency)
+router.put('/booth-applications/:id/approve', requireAdmin, approveBoothApplication);
 
-router.put('/booth-applications/:id/reject', requireAdmin, async (req, res) => {
-  try {
-    const app = await BoothApplication.findById(req.params.id);
-    if (!app) return res.status(404).json({ message: 'Application not found' });
-    app.status = 'rejected';
-    await app.save();
-    res.json({ message: 'Application rejected' });
-  } catch (e) {
-    console.error('Reject booth application error:', e);
-    res.status(500).json({ message: 'Server error rejecting booth application' });
-  }
-});
+// Reject booth application (uses same controller as events office for consistency)
+router.put('/booth-applications/:id/reject', requireAdmin, rejectBoothApplication);
 
 // Get all events with filtering, searching, and pagination
 router.get('/events', requireAdmin, async (req, res) => {

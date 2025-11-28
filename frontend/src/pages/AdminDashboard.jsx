@@ -40,6 +40,9 @@ const AdminDashboard = () => {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectingApplication, setRejectingApplication] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [showApproveModal, setShowApproveModal] = useState(false);
+  const [approvingApplication, setApprovingApplication] = useState(null);
+  const [participationFee, setParticipationFee] = useState('');
   const [loyaltyTab, setLoyaltyTab] = useState('applications'); // 'applications' or 'partners'
   
   // Reports
@@ -186,6 +189,30 @@ const AdminDashboard = () => {
     setToast({ isVisible: true, message, type });
   };
 
+  // Calculate fee based on application details (same logic as events office)
+  const calculateFee = (application, type) => {
+    if (type === 'bazaar') {
+      // For bazaar: based on location and booth size
+      const location = application.bazaarId?.location || application.bazaarName || 'default';
+      const boothSize = application.boothSize || '2x2';
+      
+      // Simple calculation (can be enhanced)
+      const baseFee = boothSize === '4x4' ? 200 : 100;
+      const locationMultiplier = location.includes('Main') || location.includes('Hall') ? 1.2 : 
+                                 location.includes('Outdoor') ? 0.8 : 1.0;
+      return Math.round(baseFee * locationMultiplier);
+    } else {
+      // For booth: based on duration and location
+      const durationWeeks = application.durationWeeks || 1;
+      const location = application.boothLocation || 'default';
+      
+      const baseFeePerWeek = 50;
+      const locationMultiplier = location.includes('Main') || location.includes('Entrance') ? 1.3 :
+                                 location.includes('Food') ? 1.1 : 1.0;
+      return Math.max(Math.round(baseFeePerWeek * durationWeeks * locationMultiplier), 50);
+    }
+  };
+
   const handleAction = async (action, type, id, extra) => {
     try {
       let confirmMessage = '';
@@ -221,6 +248,19 @@ const AdminDashboard = () => {
               confirmText: 'Yes, Approve',
               onConfirm: () => proceedWithAction(action, type, id, extra, vendor)
             });
+            return;
+          }
+          if (type === 'bazaar' || type === 'booth') {
+            const vendor = vendorApplications.find(v => (v._id === id || v.vendorId?._id === id || v.vendorId === id));
+            if (!vendor) {
+              showToast('Application not found', 'error');
+              return;
+            }
+            // Calculate initial fee
+            const calculatedFee = calculateFee(vendor, type);
+            setApprovingApplication({ ...vendor, appType: type });
+            setParticipationFee(calculatedFee.toString());
+            setShowApproveModal(true);
             return;
           }
           if (type === 'loyalty') {
@@ -273,6 +313,13 @@ const AdminDashboard = () => {
               confirmText: 'Yes, Reject',
               onConfirm: () => proceedWithAction(action, type, id, extra)
             });
+            return;
+          }
+          if (type === 'bazaar' || type === 'booth') {
+            const vendor = vendorApplications.find(v => (v._id === id || v.vendorId?._id === id || v.vendorId === id));
+            setRejectingApplication(vendor);
+            setRejectionReason('');
+            setShowRejectModal(true);
             return;
           }
           if (type === 'loyalty') {
@@ -345,6 +392,42 @@ const AdminDashboard = () => {
             await adminAPI.approveVendor(id);
             showToast('Vendor application approved successfully!', 'success');
           }
+          if (type === 'bazaar') {
+            // Use fee from modal or calculate if not provided (same logic as events office)
+            let feeToUse = participationFee;
+            if (!feeToUse || feeToUse === '' || Number(feeToUse) < 0) {
+              const vendor = vendorApplications.find(v => (v._id === id || v.vendorId?._id === id || v.vendorId === id));
+              if (vendor) {
+                feeToUse = calculateFee(vendor, 'bazaar');
+              } else {
+                showToast('Unable to calculate fee. Please enter a participation fee.', 'error');
+                return;
+              }
+            }
+            await adminAPI.approveBazaarApplication(id, Number(feeToUse));
+            showToast(`Bazaar application approved successfully! Fee: EGP ${Number(feeToUse).toFixed(2)}. Vendor can now pay from their dashboard.`, 'success');
+            setShowApproveModal(false);
+            setApprovingApplication(null);
+            setParticipationFee('');
+          }
+          if (type === 'booth') {
+            // Use fee from modal or calculate if not provided (same logic as events office)
+            let feeToUse = participationFee;
+            if (!feeToUse || feeToUse === '' || Number(feeToUse) < 0) {
+              const vendor = vendorApplications.find(v => (v._id === id || v.vendorId?._id === id || v.vendorId === id));
+              if (vendor) {
+                feeToUse = calculateFee(vendor, 'booth');
+              } else {
+                showToast('Unable to calculate fee. Please enter a participation fee.', 'error');
+                return;
+              }
+            }
+            await adminAPI.approveBoothApplication(id, Number(feeToUse));
+            showToast(`Booth application approved successfully! Fee: EGP ${Number(feeToUse).toFixed(2)}. Vendor can now pay from their dashboard.`, 'success');
+            setShowApproveModal(false);
+            setApprovingApplication(null);
+            setParticipationFee('');
+          }
           if (type === 'loyalty') {
             await adminAPI.approveLoyaltyApplication(id);
             showToast('Loyalty application approved successfully!', 'success');
@@ -358,6 +441,28 @@ const AdminDashboard = () => {
           if (type === 'vendor') {
             await adminAPI.rejectVendor(id);
             showToast('Vendor application rejected.', 'success');
+          }
+          if (type === 'bazaar') {
+            if (!rejectionReason || !rejectionReason.trim()) {
+              showToast('Please provide a rejection reason.', 'error');
+              return;
+            }
+            await adminAPI.rejectBazaarApplication(id, rejectionReason);
+            showToast('Bazaar application rejected.', 'success');
+            setShowRejectModal(false);
+            setRejectingApplication(null);
+            setRejectionReason('');
+          }
+          if (type === 'booth') {
+            if (!rejectionReason || !rejectionReason.trim()) {
+              showToast('Please provide a rejection reason.', 'error');
+              return;
+            }
+            await adminAPI.rejectBoothApplication(id, rejectionReason);
+            showToast('Booth application rejected.', 'success');
+            setShowRejectModal(false);
+            setRejectingApplication(null);
+            setRejectionReason('');
           }
           if (type === 'loyalty') {
             if (!rejectionReason || !rejectionReason.trim()) {
@@ -1286,13 +1391,19 @@ const AdminDashboard = () => {
                             <button 
                               className="btn-register"
                               style={{ background: '#10B981', marginRight: '0.5rem' }}
-                              onClick={() => handleAction('approve', 'vendor', vendor._id || vendor.vendorId?._id || vendor.vendorId)}
+                              onClick={() => {
+                                const appType = vendor.appType || (vendor.bazaarId ? 'bazaar' : vendor.boothLocation ? 'booth' : 'vendor');
+                                handleAction('approve', appType, vendor._id || vendor.vendorId?._id || vendor.vendorId);
+                              }}
                             >
                               Approve
                             </button>
                             <button 
                               className="btn-secondary"
-                              onClick={() => handleAction('reject', 'vendor', vendor._id || vendor.vendorId?._id || vendor.vendorId)}
+                              onClick={() => {
+                                const appType = vendor.appType || (vendor.bazaarId ? 'bazaar' : vendor.boothLocation ? 'booth' : 'vendor');
+                                handleAction('reject', appType, vendor._id || vendor.vendorId?._id || vendor.vendorId);
+                              }}
                             >
                               Reject
                             </button>
@@ -1933,21 +2044,26 @@ const AdminDashboard = () => {
         confirmText={confirmationModal.confirmText}
       />
 
-      {/* REJECT LOYALTY APPLICATION MODAL */}
+      {/* APPROVE APPLICATION MODAL (for bazaar and booth) */}
       <Modal
-        isOpen={showRejectModal}
+        isOpen={showApproveModal}
         onClose={() => {
-          setShowRejectModal(false);
-          setRejectingApplication(null);
-          setRejectionReason('');
+          setShowApproveModal(false);
+          setApprovingApplication(null);
+          setParticipationFee('');
         }}
-        title="Reject Loyalty Application"
+        title={approvingApplication ? (
+          approvingApplication.appType === 'bazaar' ? 'Approve Bazaar Application' :
+          'Approve Booth Application'
+        ) : 'Approve Application'}
         size="md"
       >
         <form onSubmit={(e) => {
           e.preventDefault();
-          if (rejectingApplication) {
-            proceedWithAction('reject', 'loyalty', rejectingApplication._id);
+          if (approvingApplication) {
+            const appType = approvingApplication.appType || 
+              (approvingApplication.bazaarId ? 'bazaar' : 'booth');
+            proceedWithAction('approve', appType, approvingApplication._id || approvingApplication.vendorId?._id || approvingApplication.vendorId);
           }
         }} className="create-account-form">
           <div className="form-group">
@@ -1955,7 +2071,103 @@ const AdminDashboard = () => {
             <input
               type="text"
               className="form-input"
-              value={rejectingApplication?.vendorId?.companyName || 'N/A'}
+              value={approvingApplication?.vendorId?.companyName || approvingApplication?.companyName || 'N/A'}
+              disabled
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Participation Fee (EGP) *</label>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <input
+                type="number"
+                className="form-input"
+                min="0"
+                step="0.01"
+                value={participationFee}
+                onChange={(e) => setParticipationFee(e.target.value)}
+                placeholder="Enter fee or use calculate"
+                required
+                style={{ flex: 1 }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (approvingApplication) {
+                    const calculatedFee = calculateFee(approvingApplication, approvingApplication.appType || 'bazaar');
+                    setParticipationFee(calculatedFee.toString());
+                  }
+                }}
+                style={{
+                  padding: '8px 12px',
+                  background: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  whiteSpace: 'nowrap'
+                }}
+                title="Calculate fee automatically"
+              >
+                Calculate
+              </button>
+            </div>
+            <small className="form-hint">
+              Fee will be calculated automatically if not provided. Payment deadline will be set to 3 days from approval.
+            </small>
+          </div>
+          <div className="modal-footer-new">
+            <button 
+              type="button"
+              className="btn-secondary" 
+              onClick={() => {
+                setShowApproveModal(false);
+                setApprovingApplication(null);
+                setParticipationFee('');
+              }}
+            >
+              Cancel
+            </button>
+            <button 
+              type="submit" 
+              className="btn-primary"
+            >
+              Approve Application
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* REJECT APPLICATION MODAL (for loyalty, bazaar, and booth) */}
+      <Modal
+        isOpen={showRejectModal}
+        onClose={() => {
+          setShowRejectModal(false);
+          setRejectingApplication(null);
+          setRejectionReason('');
+        }}
+        title={rejectingApplication ? (
+          rejectingApplication.appType === 'bazaar' ? 'Reject Bazaar Application' :
+          rejectingApplication.appType === 'booth' ? 'Reject Booth Application' :
+          'Reject Loyalty Application'
+        ) : 'Reject Application'}
+        size="md"
+      >
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (rejectingApplication) {
+            const appType = rejectingApplication.appType || 
+              (rejectingApplication.bazaarId ? 'bazaar' : 
+               rejectingApplication.boothLocation ? 'booth' : 'loyalty');
+            proceedWithAction('reject', appType, rejectingApplication._id || rejectingApplication.vendorId?._id || rejectingApplication.vendorId);
+          }
+        }} className="create-account-form">
+          <div className="form-group">
+            <label className="form-label">Vendor</label>
+            <input
+              type="text"
+              className="form-input"
+              value={rejectingApplication?.vendorId?.companyName || rejectingApplication?.companyName || 'N/A'}
               disabled
             />
           </div>
