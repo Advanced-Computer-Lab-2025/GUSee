@@ -75,7 +75,40 @@ const VendorDashboard = () => {
       setError('');
       setLoadingApplications(true);
       const data = await vendorApplicationsAPI.getMyAcceptedApplications();
-      setAcceptedApplications(data.applications || []);
+      const apps = data.applications || [];
+      console.log('📥 [VendorDashboard] Accepted applications fetched:', apps);
+      setAcceptedApplications(apps);
+
+      // Start a short-lived poll to refresh the accepted applications for 30s
+      // This helps surface participationFee/paymentDeadline set by admin shortly after approval
+      let elapsed = 0;
+      const POLL_INTERVAL = 3000; // 3s
+      const POLL_MAX = 30000; // 30s
+      const pollId = setInterval(async () => {
+        try {
+          elapsed += POLL_INTERVAL;
+          const refreshed = await vendorApplicationsAPI.getMyAcceptedApplications();
+          const refreshedApps = refreshed.applications || [];
+          // If there is any change in participationFee or paymentStatus, update state
+          const changed = JSON.stringify(refreshedApps) !== JSON.stringify(apps);
+          if (changed) {
+            console.log('🔁 [VendorDashboard] Accepted applications updated during polling:', refreshedApps);
+            setAcceptedApplications(refreshedApps);
+          }
+          if (elapsed >= POLL_MAX) {
+            clearInterval(pollId);
+          }
+        } catch (pollErr) {
+          console.error('Polling error fetching accepted applications:', pollErr);
+          clearInterval(pollId);
+        }
+      }, POLL_INTERVAL);
+
+      // Ensure polling stops if user closes the view quickly
+      const stopPollingOnClose = () => clearInterval(pollId);
+      // Attach to window so we can clear if needed when component unmounts
+      window.__vendorAcceptedPollStop = stopPollingOnClose;
+
     } catch (e) {
       setError(e.message || 'Failed to load accepted applications');
     } finally {
@@ -813,8 +846,8 @@ const VendorDashboard = () => {
                         </ul>
                       </div>
                       
-                      {/* Payment Section */}
-                      {app.participationFee > 0 && (
+                      {/* Payment Section - show for both bazaar and booth accepted entries */}
+                      {(app.type === 'booth' || app.type === 'bazaar') && (
                         <div style={{ 
                           marginTop: '16px', 
                           padding: '16px', 
@@ -825,11 +858,11 @@ const VendorDashboard = () => {
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                             <strong style={{ fontSize: '16px' }}>Participation Fee:</strong>
                             <span style={{ fontSize: '18px', fontWeight: '700', color: '#28a745' }}>
-                              ${app.participationFee.toFixed(2)}
+                              {app.participationFee && app.participationFee > 0 ? `$${app.participationFee.toFixed(2)}` : 'TBD'}
                             </span>
                           </div>
                           <p style={{ margin: '4px 0', fontSize: '14px', color: '#666' }}>
-                            <strong>Payment Deadline:</strong> {formatDate(app.paymentDeadline)}
+                            <strong>Payment Deadline:</strong> {app.paymentDeadline ? formatDate(app.paymentDeadline) : 'TBD'}
                           </p>
                           <p style={{ margin: '4px 0', fontSize: '14px' }}>
                             <strong>Status:</strong> 
@@ -838,17 +871,17 @@ const VendorDashboard = () => {
                               padding: '4px 8px',
                               borderRadius: '4px',
                               background: app.paymentStatus === 'completed' ? '#28a745' : 
-                                         (new Date(app.paymentDeadline) < new Date() ? '#dc3545' : '#ffc107'),
+                                         (app.paymentDeadline && new Date(app.paymentDeadline) < new Date() ? '#dc3545' : '#ffc107'),
                               color: 'white',
                               fontWeight: '600',
                               fontSize: '12px'
                             }}>
                               {app.paymentStatus === 'completed' ? '✓ Paid' : 
-                               (new Date(app.paymentDeadline) < new Date() ? '⚠ Overdue' : '⏳ Pending')}
+                               (app.paymentDeadline && new Date(app.paymentDeadline) < new Date() ? '⚠ Overdue' : '⏳ Pending')}
                             </span>
                           </p>
                           <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                            {app.paymentStatus !== 'completed' && (
+                            {app.paymentStatus !== 'completed' && app.participationFee > 0 && (
                               <>
                                 <button
                                   onClick={() => handlePaymentClick(app)}
@@ -881,6 +914,9 @@ const VendorDashboard = () => {
                                   Cancel Application
                                 </button>
                               </>
+                            )}
+                            {app.paymentStatus !== 'completed' && (!app.participationFee || app.participationFee <= 0) && (
+                              <p style={{ margin: 0, color: '#856404' }}>Payment information will be provided by the organizer shortly.</p>
                             )}
                           </div>
                         </div>

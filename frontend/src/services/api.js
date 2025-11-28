@@ -2288,7 +2288,7 @@ export const eventOfficeAPI = {
   },
 
   // Approve vendor application
-  approveVendor: async (id) => {
+  approveVendor: async (id, body = {}) => {
     const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/approve`, {
       method: 'PUT',
@@ -2296,7 +2296,8 @@ export const eventOfficeAPI = {
         'Content-Type': 'application/json',
         'session-id': sessionId || 'test-session',
         'Authorization': `Session ${sessionId || 'test-session'}`
-      }
+      },
+      body: JSON.stringify(body)
     });
     return handleResponse(response);
   },

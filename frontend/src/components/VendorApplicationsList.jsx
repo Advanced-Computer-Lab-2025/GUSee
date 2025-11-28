@@ -1,7 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import '../styles/VendorApplicationsList.css';
 
-const VendorApplicationsList = () => {
+// Build consistent auth headers for fetch calls
+const makeAuthHeaders = () => {
+  const sessionId = localStorage.getItem('sessionId') || '';
+  return {
+    'Content-Type': 'application/json',
+    'session-id': sessionId,
+    'x-session-id': sessionId,
+    'Authorization': `Session ${sessionId}`
+  };
+};
+
+const VendorApplicationsList = ({ adminView = false }) => {
   const [applications, setApplications] = useState({
     bazaarApplications: { count: 0, applications: [] },
     boothApplications: { count: 0, applications: [] }
@@ -16,7 +27,7 @@ const VendorApplicationsList = () => {
   useEffect(() => {
     console.log('🔍 VendorApplicationsList mounted');
     fetchVendorApplications();
-    fetchLoyaltyApplications();
+    if (!adminView) fetchLoyaltyApplications();
   }, []);
 
   const fetchVendorApplications = async () => {
@@ -25,19 +36,54 @@ const VendorApplicationsList = () => {
       setError('');
       
       console.log('🔄 Fetching vendor applications...');
-      const API_URL = 'http://localhost:4000/api/events/vendor-applications';
-      
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
       const sessionId = localStorage.getItem('sessionId');
-      console.log('🔑 Session ID:', sessionId);
-      
-      const response = await fetch(API_URL, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || ''
-        },
-        credentials: 'include'
-      });
+      // Use centralized auth headers to avoid missing Authorization/x-session-id
+      const headers = makeAuthHeaders();
+
+      let response;
+      if (adminView) {
+        // Admin dashboard should call admin endpoints that require admin role
+        const bazaarRes = await fetch(`${API_ROOT}/api/admin/bazaar-applications`, {
+          method: 'GET',
+          headers,
+          credentials: 'include'
+        });
+        const boothRes = await fetch(`${API_ROOT}/api/admin/booth-applications`, {
+          method: 'GET',
+          headers,
+          credentials: 'include'
+        });
+
+        if (!bazaarRes.ok && !boothRes.ok) {
+          // prefer bazaarRes error if both fail
+          response = bazaarRes.ok ? boothRes : bazaarRes;
+        } else {
+          const bazaarData = await bazaarRes.json().catch(() => ({ results: [] }));
+          const boothData = await boothRes.json().catch(() => ({ results: [] }));
+          const combined = {
+            bazaarApplications: {
+              count: (bazaarData.results || bazaarData.applications || []).length,
+              applications: bazaarData.results || bazaarData.applications || []
+            },
+            boothApplications: {
+              count: (boothData.results || boothData.applications || []).length,
+              applications: boothData.results || boothData.applications || []
+            }
+          };
+          console.log('✅ Vendor applications loaded (admin):', combined);
+          setApplications(combined);
+          setLoading(false);
+          return;
+        }
+      } else {
+        const API_URL = `${API_ROOT}/api/events/vendor-applications`;
+        response = await fetch(API_URL, {
+          method: 'GET',
+          headers,
+          credentials: 'include'
+        });
+      }
       
       console.log('📊 Response status:', response.status);
       
@@ -49,7 +95,6 @@ const VendorApplicationsList = () => {
       
       const data = await response.json();
       console.log('✅ Vendor applications loaded:', data);
-      
       setApplications(data.data || data);
       
     } catch (err) {
@@ -62,15 +107,13 @@ const VendorApplicationsList = () => {
 
   const fetchLoyaltyApplications = async () => {
     try {
-      const API_URL = 'http://localhost:4000/api/loyalty/vendor-applications';
-      const sessionId = localStorage.getItem('sessionId');
-      
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+      const API_URL = `${API_ROOT}/api/loyalty/vendor-applications`;
+      const headers = makeAuthHeaders();
+
       const response = await fetch(API_URL, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || ''
-        },
+        headers,
         credentials: 'include'
       });
       
@@ -132,16 +175,17 @@ const VendorApplicationsList = () => {
     
     try {
       setProcessing(prev => ({ ...prev, [applicationId]: 'approving' }));
-      
-      const endpoint = `http://localhost:4000/api/events/${type}-applications/${applicationId}/approve`;
+
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
       const sessionId = localStorage.getItem('sessionId');
-      
+      const headers = makeAuthHeaders();
+      const basePath = adminView ? `${API_ROOT}/api/admin` : `${API_ROOT}/api/events`;
+      const endpoint = `${basePath}/${type}-applications/${applicationId}/approve`;
+
       const response = await fetch(endpoint, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || ''
-        },
+        headers,
+        credentials: 'include',
         body: JSON.stringify({ participationFee: Number(feeToUse) })
       });
 
@@ -170,16 +214,14 @@ const VendorApplicationsList = () => {
   const handleApproveLoyalty = async (applicationId) => {
     try {
       setProcessing(prev => ({ ...prev, [applicationId]: 'approving' }));
-      
-      const endpoint = `http://localhost:4000/api/loyalty/vendor-applications/${applicationId}/approve`;
-      const sessionId = localStorage.getItem('sessionId');
-      
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+      const endpoint = `${API_ROOT}/api/loyalty/vendor-applications/${applicationId}/approve`;
+      const headers = makeAuthHeaders();
+
       const response = await fetch(endpoint, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || ''
-        }
+        headers,
+        credentials: 'include'
       });
 
       if (!response.ok) {
@@ -212,16 +254,14 @@ const VendorApplicationsList = () => {
 
     try {
       setProcessing(prev => ({ ...prev, [applicationId]: 'rejecting' }));
-      
-      const endpoint = `http://localhost:4000/api/loyalty/vendor-applications/${applicationId}/reject`;
-      const sessionId = localStorage.getItem('sessionId');
-      
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+      const endpoint = `${API_ROOT}/api/loyalty/vendor-applications/${applicationId}/reject`;
+      const headers = makeAuthHeaders();
+
       const response = await fetch(endpoint, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || ''
-        },
+        headers,
+        credentials: 'include',
         body: JSON.stringify({ rejectionReason: rejectionReason.trim() })
       });
 
@@ -255,16 +295,17 @@ const VendorApplicationsList = () => {
 
     try {
       setProcessing(prev => ({ ...prev, [applicationId]: 'rejecting' }));
-      
-      const endpoint = `http://localhost:4000/api/events/${type}-applications/${applicationId}/reject`;
+
+      const API_ROOT = (import.meta?.env?.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
       const sessionId = localStorage.getItem('sessionId');
-      
+      const headers = makeAuthHeaders();
+      const basePath = adminView ? `${API_ROOT}/api/admin` : `${API_ROOT}/api/events`;
+      const endpoint = `${basePath}/${type}-applications/${applicationId}/reject`;
+
       const response = await fetch(endpoint, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || ''
-        },
+        headers,
+        credentials: 'include',
         body: JSON.stringify({ rejectionReason: rejectionReason.trim() })
       });
 

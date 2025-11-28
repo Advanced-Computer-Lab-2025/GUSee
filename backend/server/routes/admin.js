@@ -219,14 +219,53 @@ router.get('/bazaar-applications', requireAdmin, async (req, res) => {
   }
 });
 
-// Approve application
+// Approve application (admin) - set participation fee and payment deadline like Event Office approval
 router.put('/bazaar-applications/:id/approve', requireAdmin, async (req, res) => {
   try {
-    const app = await BazaarApplication.findById(req.params.id);
+    const app = await BazaarApplication.findById(req.params.id).populate('bazaarId').populate('vendorId', 'email companyName');
     if (!app) return res.status(404).json({ message: 'Application not found' });
+    // Calculate participation fee (allow override via body)
+    const { participationFee } = req.body;
+    const feeCalculator = require('../utils/feeCalculator');
+
+    let finalFee;
+    if (participationFee !== undefined && participationFee !== null && participationFee >= 0) {
+      finalFee = Number(participationFee);
+    } else {
+      const location = app.bazaarId?.location || 'default';
+      finalFee = feeCalculator.calculateBazaarFee(location, app.boothSize);
+    }
+
     app.status = 'approved';
+    app.reviewedBy = req.user._id?.toString ? req.user._id.toString() : req.user._id;
+    app.reviewedAt = new Date();
+    app.rejectionReason = undefined;
+    app.participationFee = finalFee;
+    const paymentDeadline = new Date();
+    paymentDeadline.setDate(paymentDeadline.getDate() + 3);
+    app.paymentDeadline = paymentDeadline;
+    app.paymentStatus = 'pending';
+
     await app.save();
-    res.json({ message: 'Application approved' });
+
+    // Send acceptance email if vendor has email
+    try {
+      const { sendVendorApplicationAcceptedEmail } = require('../utils/emailService');
+      if (app.vendorId?.email) {
+        await sendVendorApplicationAcceptedEmail(
+          app.vendorId.email,
+          app.vendorId.companyName,
+          'bazaar',
+          app.bazaarId?.name || 'Bazaar Event',
+          finalFee,
+          paymentDeadline
+        );
+      }
+    } catch (emailErr) {
+      console.error('Failed to send acceptance email (admin bazaar approve):', emailErr);
+    }
+
+    res.json({ message: 'Application approved', application: app });
   } catch (e) {
     console.error('Approve application error:', e);
     res.status(500).json({ message: 'Server error approving application' });
@@ -654,11 +693,49 @@ router.post('/users', requireAdmin, async (req, res) => {
 
 router.put('/booth-applications/:id/approve', requireAdmin, async (req, res) => {
   try {
-    const app = await BoothApplication.findById(req.params.id);
+    const app = await BoothApplication.findById(req.params.id).populate('vendorId', 'email companyName');
     if (!app) return res.status(404).json({ message: 'Application not found' });
+    // Calculate participation fee (allow override via body)
+    const { participationFee } = req.body;
+    const feeCalculator = require('../utils/feeCalculator');
+
+    let finalFee;
+    if (participationFee !== undefined && participationFee !== null && participationFee >= 0) {
+      finalFee = Number(participationFee);
+    } else {
+      finalFee = feeCalculator.calculateBoothFee(app.durationWeeks, app.boothLocation);
+    }
+
     app.status = 'approved';
+    app.reviewedBy = req.user._id?.toString ? req.user._id.toString() : req.user._id;
+    app.reviewedAt = new Date();
+    app.rejectionReason = undefined;
+    app.participationFee = finalFee;
+    const paymentDeadline = new Date();
+    paymentDeadline.setDate(paymentDeadline.getDate() + 3);
+    app.paymentDeadline = paymentDeadline;
+    app.paymentStatus = 'pending';
+
     await app.save();
-    res.json({ message: 'Application approved' });
+
+    // Send acceptance email if vendor has email
+    try {
+      const { sendVendorApplicationAcceptedEmail } = require('../utils/emailService');
+      if (app.vendorId?.email) {
+        await sendVendorApplicationAcceptedEmail(
+          app.vendorId.email,
+          app.vendorId.companyName,
+          'booth',
+          'Booth Setup',
+          finalFee,
+          paymentDeadline
+        );
+      }
+    } catch (emailErr) {
+      console.error('Failed to send acceptance email (admin booth approve):', emailErr);
+    }
+
+    res.json({ message: 'Application approved', application: app });
   } catch (e) {
     console.error('Approve booth application error:', e);
     res.status(500).json({ message: 'Server error approving booth application' });

@@ -3,6 +3,7 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import { Card, Button, Input, Modal } from '../components/ui';
 import { adminAPI, eventAPI } from '../services/api';
 import NotificationBell from '../components/NotificationBell';
+import VendorApplicationsList from '../components/VendorApplicationsList';
 import ConfirmationModal from '../components/ConfirmationModal';
 import Toast from '../components/Toast';
 import AllEventsView from '../components/AllEventsView';
@@ -342,7 +343,39 @@ const AdminDashboard = () => {
             showToast('Registration request approved successfully!', 'success');
           }
           if (type === 'vendor') {
-            await adminAPI.approveVendor(id);
+            // Compute participation fee client-side to ensure it is set immediately
+            // Fallback calculation: match server feeCalculator heuristics
+            const vendorApp = data || vendorApplications?.find(v => v._id === id || v.vendorId === id);
+            let participationFee = undefined;
+            try {
+              const boothSize = vendorApp?.boothSize || '2x2';
+              const location = vendorApp?.bazaarId?.location || vendorApp?.location || 'default';
+              const baseFee = boothSize === '4x4' ? 200 : 100;
+              const locationMultiplier = (location || '').includes('Main') || (location || '').includes('Hall') ? 1.2 :
+                                      (location || '').includes('Outdoor') ? 0.8 : 1.0;
+              participationFee = Math.round(baseFee * locationMultiplier);
+            } catch (calcErr) {
+              participationFee = undefined;
+            }
+
+            if (adminAPI && typeof adminAPI.approveVendor === 'function') {
+              await adminAPI.approveVendor(id, participationFee !== undefined ? { participationFee } : {});
+            } else {
+              // Fallback: call the admin endpoint directly if the helper is missing
+              const sessionId = localStorage.getItem('sessionId');
+              await fetch(`${API_ROOT}/api/admin/bazaar-applications/${id}/approve`, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'session-id': sessionId || '',
+                  'Authorization': `Session ${sessionId || ''}`
+                },
+                body: JSON.stringify(participationFee !== undefined ? { participationFee } : {})
+              }).then(res => {
+                if (!res.ok) throw new Error(`Approve failed: ${res.status}`);
+                return res.json();
+              });
+            }
             showToast('Vendor application approved successfully!', 'success');
           }
           if (type === 'loyalty') {
@@ -1092,223 +1125,7 @@ const AdminDashboard = () => {
           {activeTab === 'vendors' && (
             <div className="vendors-page">
               <h2 className="page-title-new"><Icon name="vendor" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Vendor Applications</h2>
-              {vendorApplications.length > 0 ? (
-                <div className="events-grid-new">
-                  {vendorApplications.map((vendor, index) => {
-                    // Determine application type
-                    const isBazaarApp = vendor.bazaarId || vendor.bazaarName;
-                    const isBoothApp = vendor.boothLocation && !vendor.bazaarId;
-                    const applicationType = isBazaarApp ? 'Bazaar' : isBoothApp ? 'Booth' : 'Vendor';
-                    
-                    // Get vendor info (could be populated object or ID)
-                    const vendorInfo = vendor.vendorId && typeof vendor.vendorId === 'object' 
-                      ? vendor.vendorId 
-                      : vendor;
-                    const companyName = vendorInfo?.companyName || vendor.companyName || vendor.name || 'Vendor';
-                    const vendorEmail = vendorInfo?.email || vendor.email || vendor.vendorEmail;
-                    const taxCard = vendorInfo?.taxCard || vendor.taxCard;
-                    const logo = vendorInfo?.logo || vendor.logo;
-                    
-                    // Get bazaar info
-                    const bazaarInfo = vendor.bazaarId && typeof vendor.bazaarId === 'object' 
-                      ? vendor.bazaarId 
-                      : null;
-                    const bazaarName = bazaarInfo?.name || vendor.bazaarName;
-                    const bazaarDate = bazaarInfo?.startDate || vendor.bazaarStartDate;
-                    
-                    // Attendees count
-                    const attendeesCount = vendor.attendees?.length || 0;
-                    const attendeesList = vendor.attendees || [];
-                    
-                    return (
-                      <div 
-                        key={vendor._id || vendor.vendorId?._id || vendor.vendorId} 
-                        className="event-card-new vendor-application-card"
-                        style={{ 
-                          animationDelay: `${index * 0.05}s`,
-                          borderTop: `4px solid ${getStatusColor(vendor.status)}`
-                        }}
-                      >
-                        <div className="event-card-header-new">
-                          <span className="event-icon">
-                            <Icons.vendor size={20} />
-                          </span>
-                          <span className="event-type-tag" style={{ background: getStatusColor(vendor.status) }}>
-                            {vendor.status}
-                          </span>
-                        </div>
-                        
-                        {/* Company Logo if available */}
-                        {logo && (
-                          <div className="vendor-logo-preview" style={{ marginBottom: '0.75rem' }}>
-                            <img 
-                              src={logo.startsWith('data:') ? logo : `data:image/png;base64,${logo}`} 
-                              alt={`${companyName} logo`}
-                              style={{ 
-                                maxWidth: '60px', 
-                                maxHeight: '60px', 
-                                borderRadius: '8px',
-                                objectFit: 'contain',
-                                border: '1px solid #e5e7eb'
-                              }}
-                              onError={(e) => { e.target.style.display = 'none'; }}
-                            />
-                          </div>
-                        )}
-                        
-                        <h3 className="event-title-new">{companyName}</h3>
-                        <p className="event-desc-new">{vendorEmail}</p>
-                        
-                        <div className="event-details-new">
-                          {/* Application Type */}
-                          <div className="event-detail-item">
-                            <Icon name="info" size={16} />
-                            <span>Type: {applicationType} Application</span>
-                          </div>
-                          
-                          {/* Bazaar Name if applicable */}
-                          {bazaarName && (
-                            <div className="event-detail-item">
-                              <Icon name="bazaar" size={16} />
-                              <span>Bazaar: {bazaarName}</span>
-                            </div>
-                          )}
-                          
-                          {/* Booth Size */}
-                          {vendor.boothSize && (
-                            <div className="event-detail-item">
-                              <Icon name="info" size={16} />
-                              <span>Booth: {vendor.boothSize}</span>
-                            </div>
-                          )}
-                          
-                          {/* Booth Location for standalone booths */}
-                          {vendor.boothLocation && !vendor.bazaarId && (
-                            <div className="event-detail-item">
-                              <Icon name="location" size={16} />
-                              <span>Location: {vendor.boothLocation}</span>
-                            </div>
-                          )}
-                          
-                          {/* Duration for standalone booths */}
-                          {vendor.durationWeeks && (
-                            <div className="event-detail-item">
-                              <Icon name="date" size={16} />
-                              <span>Duration: {vendor.durationWeeks} week{vendor.durationWeeks > 1 ? 's' : ''}</span>
-                            </div>
-                          )}
-                          
-                          {/* Attendees */}
-                          {attendeesCount > 0 && (
-                            <div className="event-detail-item">
-                              <Icon name="people" size={16} />
-                              <span>{attendeesCount} attendee{attendeesCount > 1 ? 's' : ''}</span>
-                            </div>
-                          )}
-                          
-                          {/* Payment Status */}
-                          {vendor.paymentStatus && (
-                            <div className="event-detail-item">
-                              <Icon name="money" size={16} />
-                              <span>Payment: <span style={{ 
-                                color: vendor.paymentStatus === 'completed' ? '#10B981' : 
-                                       vendor.paymentStatus === 'overdue' ? '#EF4444' : '#F59E0B',
-                                fontWeight: '600'
-                              }}>{vendor.paymentStatus}</span></span>
-                            </div>
-                          )}
-                          
-                          {/* Participation Fee */}
-                          {vendor.participationFee !== undefined && vendor.participationFee > 0 && (
-                            <div className="event-detail-item">
-                              <Icon name="money" size={16} />
-                              <span>Fee: EGP {vendor.participationFee.toLocaleString()}</span>
-                            </div>
-                          )}
-                          
-                          {/* Tax Card Status */}
-                          {taxCard && (
-                            <div className="event-detail-item">
-                              <Icon name="info" size={16} />
-                              <span>Tax Card: <span style={{ color: '#10B981', fontWeight: '600' }}>Provided</span></span>
-                            </div>
-                          )}
-                          
-                          {/* Applied Date */}
-                          <div className="event-detail-item">
-                            <Icon name="date" size={16} />
-                            <span>Applied: {formatDate(vendor.createdAt || vendor.appliedAt)}</span>
-                          </div>
-                          
-                          {/* Reviewed Date */}
-                          {vendor.reviewedAt && (
-                            <div className="event-detail-item">
-                              <Icon name="date" size={16} />
-                              <span>Reviewed: {formatDate(vendor.reviewedAt)}</span>
-                            </div>
-                          )}
-                          
-                          {/* Bazaar Date */}
-                          {bazaarDate && (
-                            <div className="event-detail-item">
-                              <Icon name="calendar" size={16} />
-                              <span>Event: {formatDate(bazaarDate)}</span>
-                            </div>
-                          )}
-                          
-                          {/* Rejection Reason */}
-                          {vendor.status === 'rejected' && vendor.rejectionReason && (
-                            <div className="event-detail-item" style={{ color: '#EF4444' }}>
-                              <Icon name="error" size={16} />
-                              <span>Reason: {vendor.rejectionReason}</span>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Attendees List (expandable) */}
-                        {attendeesList.length > 0 && (
-                          <details className="vendor-attendees-details" style={{ marginTop: '0.5rem', marginBottom: '0.5rem' }}>
-                            <summary style={{ cursor: 'pointer', color: '#6B7280', fontSize: '0.875rem' }}>
-                              View Attendees ({attendeesCount})
-                            </summary>
-                            <div style={{ marginTop: '0.5rem', padding: '0.5rem', background: '#F9FAFB', borderRadius: '6px' }}>
-                              {attendeesList.map((attendee, idx) => (
-                                <div key={idx} style={{ marginBottom: '0.25rem', fontSize: '0.875rem' }}>
-                                  <strong>{attendee.name}</strong> ({attendee.email})
-                                </div>
-                              ))}
-                            </div>
-                          </details>
-                        )}
-
-                        {vendor.status === 'pending' && (
-                          <div className="event-actions-new">
-                            <button 
-                              className="btn-register"
-                              style={{ background: '#10B981', marginRight: '0.5rem' }}
-                              onClick={() => handleAction('approve', 'vendor', vendor._id || vendor.vendorId?._id || vendor.vendorId)}
-                            >
-                              Approve
-                            </button>
-                            <button 
-                              className="btn-secondary"
-                              onClick={() => handleAction('reject', 'vendor', vendor._id || vendor.vendorId?._id || vendor.vendorId)}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="empty-state-new full">
-                  <Icon name="vendor" size={48} />
-                  <h3>No Vendor Applications</h3>
-                  <p>No vendor applications to review.</p>
-                </div>
-              )}
+              <VendorApplicationsList adminView={true} />
             </div>
           )}
 
