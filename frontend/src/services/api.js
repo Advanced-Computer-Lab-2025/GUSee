@@ -1883,6 +1883,68 @@ export const adminAPI = {
     return handleResponse(response);
   },
 
+  // Approve bazaar application
+  approveBazaarApplication: async (id, participationFee) => {
+    const sessionId = getSessionId();
+    // Always send a number (same as events office)
+    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ participationFee: Number(participationFee) })
+    });
+    return handleResponse(response);
+  },
+
+  // Reject bazaar application
+  rejectBazaarApplication: async (id, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ rejectionReason })
+    });
+    return handleResponse(response);
+  },
+
+  // Approve booth application
+  approveBoothApplication: async (id, participationFee) => {
+    const sessionId = getSessionId();
+    // Always send a number (same as events office)
+    const response = await fetch(`${API_BASE}/admin/booth-applications/${id}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ participationFee: Number(participationFee) })
+    });
+    return handleResponse(response);
+  },
+
+  // Reject booth application
+  rejectBoothApplication: async (id, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/admin/booth-applications/${id}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || 'test-session',
+        'Authorization': `Session ${sessionId || 'test-session'}`
+      },
+      body: JSON.stringify({ rejectionReason })
+    });
+    return handleResponse(response);
+  },
+
   approveLoyaltyApplication: async (id) => {
     const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/admin/loyalty-applications/${id}/approve`, {

@@ -9,7 +9,7 @@ const Bazaar = require('../models/Bazaar');
 const requireAdmin = require('../middleware/requireAdmin');
 const crypto = require('crypto');
 const { sendVerificationEmail } = require('../utils/emailService');
-const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop, deleteComment, deleteRatingComment } = require('../controllers/eventController');
+const { deleteBazaar, deleteTrip, deleteConference, deleteWorkshop, deleteComment, deleteRatingComment, approveBazaarApplication, rejectBazaarApplication, approveBoothApplication, rejectBoothApplication } = require('../controllers/eventController');
 const { getAttendanceReport, getSalesReport, getUserEngagementReport } = require('../controllers/reportController');
 
 // Generate verification token
