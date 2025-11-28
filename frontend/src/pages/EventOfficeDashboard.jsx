@@ -15,6 +15,8 @@ import { resolveConferenceLocation, getConferenceLocationLabel } from '../utils/
 import { Icon, Icons } from '../utils/icons';
 import './StudentDashboard.css';
 import './EventOfficeDashboard.css';
+// In your current EventOfficeDashboard imports, ensure you have:
+import VendorApplicationsList from '../components/VendorApplicationsList';
 
 // API base for direct calls
 const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -1517,74 +1519,17 @@ const EventOfficeDashboard = () => {
           )}
 
           {/* VENDORS */}
-          {activeTab === 'vendors' && (
-            <div className="vendors-page-new">
-              <h2 className="page-title-new"><Icon name="people" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Vendor Applications</h2>
-              {vendorApplications.length > 0 ? (
-                <div className="events-grid-new">
-                  {vendorApplications.map((app, i) => (
-                    <div key={app._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
-                      <div className="event-card-header-new">
-                        <span className="event-icon">
-                          <Icon name="vendor" size={20} />
-                        </span>
-                        <span className="event-type-tag" style={{ background: getStatusColor(app.status) }}>
-                          {app.status}
-                        </span>
-                      </div>
-                      <h3 className="event-title-new">{app.vendorId?.companyName || app.companyName || 'Vendor'}</h3>
-                      <p className="event-desc-new">{app.vendorId?.email || app.email || 'N/A'}</p>
-                      <div className="event-details-new">
-                        <div className="event-detail-item">
-                          <Icon name="bazaar" size={16} />
-                          <span>Type: {app.appType || (app.bazaarId ? 'Bazaar' : 'Booth')}</span>
-                        </div>
-                        {app.bazaarId && (
-                          <div className="event-detail-item">
-                            <Icon name="info" size={16} />
-                            <span>Bazaar: {app.bazaarId?.name || 'N/A'}</span>
-                          </div>
-                        )}
-                        <div className="event-detail-item">
-                          <Icon name="date" size={16} />
-                          <span>Applied: {formatDate(app.createdAt)}</span>
-                        </div>
-                        {app.rejectionReason && (
-                          <div className="event-detail-item" style={{ color: '#EF4444' }}>
-                            <Icon name="error" size={16} />
-                            <span>Reason: {app.rejectionReason}</span>
-                          </div>
-                        )}
-                      </div>
-                      {app.status === 'pending' && (
-                        <div className="event-actions-new">
-                          <button 
-                            className="btn-register"
-                            style={{ background: '#10B981', marginRight: '0.5rem' }}
-                            onClick={() => handleApprove(app.appType || (app.bazaarId ? 'bazaar' : 'booth'), app._id)}
-                          >
-                            Approve
-                          </button>
-                          <button 
-                            className="btn-secondary"
-                            onClick={() => handleReject(app.appType || (app.bazaarId ? 'bazaar' : 'booth'), app._id)}
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-state-new full">
-                  <Icon name="people" size={48} />
-                  <h3>No Applications</h3>
-                  <p>No vendor applications to review.</p>
-                </div>
-              )}
-            </div>
-          )}
+         {activeTab === 'vendors' && (
+  <div className="vendors-page-new">
+    <h2 className="page-title-new">
+      <Icon name="people" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
+      Vendor Applications
+    </h2>
+    
+    {/* USE THE COMPONENT THAT SHOWS ID IMAGES */}
+    <VendorApplicationsList />
+  </div>
+)}
 
           {/* VENDOR POLLS */}
           {activeTab === 'polls' && (

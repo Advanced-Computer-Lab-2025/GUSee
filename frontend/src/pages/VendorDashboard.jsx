@@ -1,1389 +1,1100 @@
 import React, { useState, useEffect } from 'react';
-import DashboardLayout from '../components/layout/DashboardLayout';
-import { Card, Button, Modal, Input } from '../components/ui';
-import { vendorAPI, boothAPI, vendorApplicationsAPI, notificationAPI } from '../services/api';
-import NotificationBell from '../components/NotificationBell';
-import ConfirmationModal from '../components/ConfirmationModal';
-import Toast from '../components/Toast';
-import { Icon, Icons } from '../utils/icons';
-import './StudentDashboard.css';
-import './VendorDashboard.css';
-
-// API base for direct calls
-const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
-
-// Get auth headers helper
-const getAuthHeaders = () => {
-  const sessionId = localStorage.getItem("sessionId") || "";
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Session ${sessionId}`,
-    "x-session-id": sessionId,
-    "session-id": sessionId,
-  };
-};
+import LogoutButton from '../components/LogoutButton';
+import { vendorAPI, boothAPI, vendorApplicationsAPI } from '../services/api';
+import PaymentModal from '../components/PaymentModal';
+import BoothLocationPicker from '../components/BoothLocationPicker';
 
 const VendorDashboard = () => {
-  const [activeTab, setActiveTab] = useState('home');
-  const [vendorData, setVendorData] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [bazaars, setBazaars] = useState([]);
-  const [myApplications, setMyApplications] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  
-  // Modals
-  const [showApplyModal, setShowApplyModal] = useState(false);
-  const [selectedBazaar, setSelectedBazaar] = useState(null);
-  const [applying, setApplying] = useState(false);
-  const [applicationMessage, setApplicationMessage] = useState({ type: '', text: '' });
-  
-  // Loyalty Program
-  const [showLoyaltyModal, setShowLoyaltyModal] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [showList, setShowList] = useState(false);
+  const [showApplyFor, setShowApplyFor] = useState(null); // bazaarId
+  const [form, setForm] = useState({ boothSize: '2x2', attendees: [{ name: '', email: '', idImage: '' }] });
+  const [submitting, setSubmitting] = useState(false);
+  // Standalone booth application (independent from bazaars)
+  const [showBoothForm, setShowBoothForm] = useState(false);
+  const [boothForm, setBoothForm] = useState({ boothSize: '2x2', durationWeeks: 1, boothLocation: '', attendees: [{ name: '', email: '', idImage: '' }] });
+  // Accepted applications
+  const [acceptedApplications, setAcceptedApplications] = useState([]);
+  const [showAcceptedApplications, setShowAcceptedApplications] = useState(false);
+  const [loadingApplications, setLoadingApplications] = useState(false);
+  // All applications (pending, approved, rejected)
+  const [allApplications, setAllApplications] = useState([]);
+  const [showAllApplications, setShowAllApplications] = useState(false);
+  const [loadingAllApplications, setLoadingAllApplications] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'pending', 'approved', 'rejected'
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [selectedApplication, setSelectedApplication] = useState(null);
+  // Loyalty program application
+  const [showLoyaltyForm, setShowLoyaltyForm] = useState(false);
+  const [loyaltyForm, setLoyaltyForm] = useState({ discountRate: '', promoCode: '', termsAndConditions: '' });
   const [loyaltyApplication, setLoyaltyApplication] = useState(null);
-  const [loyaltyFormData, setLoyaltyFormData] = useState({
-    discountRate: '',
-    promoCode: '',
-    termsAndConditions: ''
-  });
-  const [submittingLoyalty, setSubmittingLoyalty] = useState(false);
-  const [loyaltyMessage, setLoyaltyMessage] = useState({ type: '', text: '' });
+  const [loadingLoyalty, setLoadingLoyalty] = useState(false);
   
-  // Application form data
-  const [applicationData, setApplicationData] = useState({
-    boothSize: '2x2',
-    attendees: [{ name: '', email: '', idImage: '' }]
-  });
-  
-  // Toast and Confirmation
-  const [toast, setToast] = useState({ isVisible: false, message: '', type: 'info' });
-  const [confirmationModal, setConfirmationModal] = useState({
-    isOpen: false,
-    title: '',
-    message: '',
-    details: null,
-    type: 'warning',
-    onConfirm: null
-  });
-
+  // Load loyalty application on mount
   useEffect(() => {
-    const stored = localStorage.getItem('userData');
-    if (stored) {
-      setVendorData(JSON.parse(stored));
-    }
-    loadData();
+    loadLoyaltyApplication();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loadData = async () => {
+  const handleToggleUpcoming = async () => {
+    // If visible, hide and return
+    if (showList) {
+      setShowList(false);
+      return;
+    }
+
+    // Otherwise, show; fetch only if we don't have data yet
+    setShowList(true);
+    if (bazaars && bazaars.length > 0) return;
+
     try {
+      setError('');
       setLoading(true);
-      
-      // Get upcoming bazaars
-      const bazaarsRes = await vendorAPI.getUpcomingBazaars().catch(() => ({ results: [] }));
-      const bazaarList = bazaarsRes?.results || bazaarsRes || [];
-      setBazaars(Array.isArray(bazaarList) ? bazaarList : []);
-
-      // Get all applications - backend returns { bazaarApplications: [], boothApplications: [] }
-      const applicationsRes = await vendorApplicationsAPI.getAllMyApplications().catch((err) => {
-        console.error('❌ Error fetching applications:', err);
-        return { bazaarApplications: [], boothApplications: [] };
-      });
-      
-      console.log('📋 Raw Applications Response:', applicationsRes);
-      
-      // Handle different response structures
-      let bazaarApps = [];
-      let boothApps = [];
-      let loyaltyApps = [];
-      
-      // Backend returns: { bazaarApplications: [...], boothApplications: [...], loyaltyApplications: [...] }
-      // Also supports: { applications: [...] } as fallback
-      if (applicationsRes?.bazaarApplications && Array.isArray(applicationsRes.bazaarApplications)) {
-        bazaarApps = applicationsRes.bazaarApplications;
-        console.log('✅ Found bazaarApplications:', bazaarApps.length);
-      } else if (applicationsRes?.applications && Array.isArray(applicationsRes.applications)) {
-        // Fallback: if response has combined applications array, filter by type
-        bazaarApps = applicationsRes.applications.filter(a => a.type === 'bazaar' || a.appType === 'bazaar');
-        console.log('⚠️ Using fallback from applications array for bazaarApplications:', bazaarApps.length);
-      } else if (Array.isArray(applicationsRes)) {
-        // Fallback: if response is directly an array, filter by type
-        bazaarApps = applicationsRes.filter(a => a.type === 'bazaar' || a.appType === 'bazaar');
-        console.log('⚠️ Using fallback for bazaarApplications:', bazaarApps.length);
-      } else {
-        console.warn('⚠️ No bazaarApplications found in response');
-      }
-      
-      if (applicationsRes?.boothApplications && Array.isArray(applicationsRes.boothApplications)) {
-        boothApps = applicationsRes.boothApplications;
-        console.log('✅ Found boothApplications:', boothApps.length);
-      } else if (applicationsRes?.applications && Array.isArray(applicationsRes.applications)) {
-        // Fallback: if response has combined applications array, filter by type
-        boothApps = applicationsRes.applications.filter(a => a.type === 'booth' || a.appType === 'booth');
-        console.log('⚠️ Using fallback from applications array for boothApplications:', boothApps.length);
-      } else if (Array.isArray(applicationsRes)) {
-        // Fallback: if response is directly an array, filter by type
-        boothApps = applicationsRes.filter(a => a.type === 'booth' || a.appType === 'booth');
-        console.log('⚠️ Using fallback for boothApplications:', boothApps.length);
-      } else {
-        console.warn('⚠️ No boothApplications found in response');
-      }
-      
-      if (applicationsRes?.loyaltyApplications && Array.isArray(applicationsRes.loyaltyApplications)) {
-        loyaltyApps = applicationsRes.loyaltyApplications;
-        console.log('✅ Found loyaltyApplications:', loyaltyApps.length);
-      } else if (applicationsRes?.applications && Array.isArray(applicationsRes.applications)) {
-        // Fallback: if response has combined applications array, filter by type
-        loyaltyApps = applicationsRes.applications.filter(a => a.type === 'loyalty' || a.appType === 'loyalty');
-        console.log('⚠️ Using fallback from applications array for loyaltyApplications:', loyaltyApps.length);
-      } else if (Array.isArray(applicationsRes)) {
-        // Fallback: if response is directly an array, filter by type
-        loyaltyApps = applicationsRes.filter(a => a.type === 'loyalty' || a.appType === 'loyalty');
-        console.log('⚠️ Using fallback for loyaltyApplications:', loyaltyApps.length);
-      } else {
-        console.warn('⚠️ No loyaltyApplications found in response');
-      }
-      
-      // Map bazaar applications - need to extract bazaarId from the populated bazaarId field
-      const allApps = [
-        ...bazaarApps.map(a => {
-          // The backend populates bazaarId, so it might be an object with _id
-          // Also check if bazaarId is in the original application data
-          const bazaarIdValue = a.bazaarId?._id || 
-                                 a.bazaarId || 
-                                 a.bazaar?._id ||
-                                 (typeof a.bazaarId === 'string' ? a.bazaarId : null);
-          
-          return {
-            ...a, 
-            _id: a.id || a._id || a.applicationId,
-            appType: 'bazaar',
-            type: 'bazaar',
-            bazaarName: a.bazaarName || a.bazaarId?.name || 'Unknown Bazaar',
-            bazaarId: bazaarIdValue,
-            boothType: a.boothSize || 'N/A',
-            boothSize: a.boothSize,
-            status: a.status || 'pending',
-            location: a.location || a.bazaarId?.location || 'TBD',
-            createdAt: a.appliedAt || a.createdAt || new Date(),
-            appliedAt: a.appliedAt || a.createdAt,
-            startDate: a.startDate || a.bazaarId?.startDate,
-            endDate: a.endDate || a.bazaarId?.endDate
-          };
-        }),
-        ...boothApps.map(a => ({ 
-          ...a, 
-          _id: a.id || a._id || a.applicationId,
-          appType: 'booth',
-          type: 'booth',
-          bazaarName: 'Standalone Booth',
-          boothType: a.boothSize || 'N/A',
-          boothSize: a.boothSize,
-          status: a.status || 'pending',
-          createdAt: a.appliedAt || a.createdAt || new Date(),
-          appliedAt: a.appliedAt || a.createdAt
-        })),
-        ...loyaltyApps.map(a => ({
-          ...a,
-          _id: a.id || a._id || a.applicationId,
-          appType: 'loyalty',
-          type: 'loyalty',
-          bazaarName: a.bazaarName || 'GUC Loyalty Program',
-          status: a.status || 'pending',
-          createdAt: a.appliedAt || a.createdAt || new Date(),
-          appliedAt: a.appliedAt || a.createdAt
-        }))
-      ];
-      
-      console.log('📋 Final Processed Applications:', allApps);
-      console.log('📋 Total Applications:', allApps.length);
-      setMyApplications(allApps);
-
-      // Load notifications
-      try {
-        const notifsRes = await notificationAPI.getNotifications({ limit: 50 });
-        const notifs = notifsRes?.notifications || notifsRes || [];
-        const notificationsArray = Array.isArray(notifs) ? notifs : [];
-        setNotifications(notificationsArray);
-        const unread = notifsRes?.unreadCount;
-        if (unread !== undefined && unread !== null) {
-          setUnreadCount(unread);
-        } else {
-          const unreadCount = notificationsArray.filter(n => !n.isRead).length;
-          setUnreadCount(unreadCount);
-        }
-      } catch (e) {
-        console.error('Notifications error:', e);
-        setNotifications([]);
-        setUnreadCount(0);
-      }
-
-      // Load loyalty application status
-      try {
-        const loyaltyRes = await vendorApplicationsAPI.getMyLoyaltyApplication().catch(() => null);
-        if (loyaltyRes) {
-          setLoyaltyApplication(loyaltyRes);
-        }
-      } catch (e) {
-        console.error('Loyalty application error:', e);
-      }
-
-    } catch (error) {
-      console.error('Error loading data:', error);
+      const data = await vendorAPI.getUpcomingBazaars();
+      setBazaars(data.results || []);
+    } catch (e) {
+      setError(e.message || 'Failed to load bazaars');
     } finally {
       setLoading(false);
     }
   };
 
-  const showToast = (message, type = 'info') => {
-    setToast({ isVisible: true, message, type });
+  const handleToggleAcceptedApplications = async () => {
+    // If visible, hide and return
+    if (showAcceptedApplications) {
+      setShowAcceptedApplications(false);
+      return;
+    }
+
+    // Otherwise, show; fetch data
+    setShowAcceptedApplications(true);
+    
+    try {
+      setError('');
+      setLoadingApplications(true);
+      const data = await vendorApplicationsAPI.getMyAcceptedApplications();
+      setAcceptedApplications(data.applications || []);
+    } catch (e) {
+      setError(e.message || 'Failed to load accepted applications');
+    } finally {
+      setLoadingApplications(false);
+    }
   };
 
-  const handleAddAttendee = () => {
-    if (applicationData.attendees.length < 5) {
-      setApplicationData({
-        ...applicationData,
-        attendees: [...applicationData.attendees, { name: '', email: '', idImage: '' }]
+  const handleToggleAllApplications = async () => {
+    // If visible, hide and return
+    if (showAllApplications) {
+      setShowAllApplications(false);
+      return;
+    }
+
+    // Otherwise, show; fetch data
+    setShowAllApplications(true);
+    
+    try {
+      setError('');
+      setLoadingAllApplications(true);
+      const data = await vendorApplicationsAPI.getAllMyApplications();
+      setAllApplications(data.applications || []);
+    } catch (e) {
+      setError(e.message || 'Failed to load applications');
+    } finally {
+      setLoadingAllApplications(false);
+    }
+  };
+
+  const formatDate = (d) => new Date(d).toLocaleString();
+  
+  const handlePaymentClick = (application) => {
+    setSelectedApplication(application);
+    setPaymentModalOpen(true);
+  };
+  
+  const handlePaymentSuccess = () => {
+    setPaymentModalOpen(false);
+    setSelectedApplication(null);
+    // Refresh accepted applications
+    if (showAcceptedApplications) {
+      handleToggleAcceptedApplications();
+      setTimeout(() => handleToggleAcceptedApplications(), 100);
+    }
+  };
+  
+  const handleCancelApplication = async (application) => {
+    if (!window.confirm(`Are you sure you want to cancel this ${application.type} application? This action cannot be undone.`)) {
+      return;
+    }
+    
+    try {
+      if (application.type === 'bazaar') {
+        await vendorApplicationsAPI.cancelBazaarApplication(application.id);
+      } else {
+        await vendorApplicationsAPI.cancelBoothApplication(application.id);
+      }
+      
+      alert('Application cancelled successfully');
+      
+      // Refresh the applications list
+      if (showAcceptedApplications) {
+        handleToggleAcceptedApplications();
+        setTimeout(() => handleToggleAcceptedApplications(), 100);
+      }
+      if (showAllApplications) {
+        handleToggleAllApplications();
+        setTimeout(() => handleToggleAllApplications(), 100);
+      }
+    } catch (err) {
+      alert(`Error cancelling application: ${err.message}`);
+    }
+  };
+  
+  const loadLoyaltyApplication = async () => {
+    try {
+      setLoadingLoyalty(true);
+      const data = await vendorApplicationsAPI.getMyLoyaltyApplication();
+      setLoyaltyApplication(data.application);
+    } catch (err) {
+      console.error('Error loading loyalty application:', err);
+    } finally {
+      setLoadingLoyalty(false);
+    }
+  };
+
+  const handleCancelLoyaltyParticipation = async () => {
+    const isPending = loyaltyApplication?.status === 'pending';
+    const message = isPending 
+      ? 'Are you sure you want to cancel your loyalty program application? This action cannot be undone.'
+      : 'Are you sure you want to cancel your participation in the GUC Loyalty Program? This action cannot be undone.';
+    
+    if (!window.confirm(message)) {
+      return;
+    }
+    
+    try {
+      await vendorApplicationsAPI.cancelLoyaltyParticipation();
+      alert(isPending 
+        ? 'Loyalty program application cancelled successfully'
+        : 'Loyalty program participation cancelled successfully');
+      await loadLoyaltyApplication();
+    } catch (err) {
+      alert(`Error cancelling: ${err.message}`);
+    }
+  };
+  
+  const submitLoyaltyForm = async () => {
+    // Validation
+    if (!loyaltyForm.discountRate || Number(loyaltyForm.discountRate) < 0 || Number(loyaltyForm.discountRate) > 100) {
+      setError('Discount rate must be between 0 and 100');
+      return;
+    }
+    
+    if (!loyaltyForm.promoCode || loyaltyForm.promoCode.trim().length === 0) {
+      setError('Promo code is required');
+      return;
+    }
+    
+    if (!loyaltyForm.termsAndConditions || loyaltyForm.termsAndConditions.trim().length === 0) {
+      setError('Terms and conditions are required');
+      return;
+    }
+    
+    try {
+      setError('');
+      await vendorApplicationsAPI.applyToLoyaltyProgram({
+        discountRate: Number(loyaltyForm.discountRate),
+        promoCode: loyaltyForm.promoCode.trim(),
+        termsAndConditions: loyaltyForm.termsAndConditions.trim()
       });
-    } else {
-      showToast('Maximum 5 attendees allowed', 'warning');
+      
+      alert('Loyalty program application submitted successfully!');
+      setShowLoyaltyForm(false);
+      setLoyaltyForm({ discountRate: '', promoCode: '', termsAndConditions: '' });
+      await loadLoyaltyApplication();
+    } catch (e) {
+      setError(e.message || 'Failed to submit loyalty program application');
     }
   };
 
-  const handleRemoveAttendee = (index) => {
-    if (applicationData.attendees.length > 1) {
-      const newAttendees = applicationData.attendees.filter((_, i) => i !== index);
-      setApplicationData({ ...applicationData, attendees: newAttendees });
-    } else {
-      showToast('At least one attendee is required', 'warning');
-    }
+  const getStatusBadge = (status) => {
+    const styles = {
+      pending: { background: '#ffc107', color: '#000' },
+      approved: { background: '#28a745', color: '#fff' },
+      rejected: { background: '#dc3545', color: '#fff' }
+    };
+    
+    const labels = {
+      pending: '⏳ Pending',
+      approved: '✓ Approved',
+      rejected: '✗ Rejected'
+    };
+
+    return {
+      style: styles[status] || styles.pending,
+      label: labels[status] || 'Unknown'
+    };
   };
 
-  const handleAttendeeChange = (index, field, value) => {
-    const newAttendees = [...applicationData.attendees];
-    newAttendees[index][field] = value;
-    setApplicationData({ ...applicationData, attendees: newAttendees });
+  const getFilteredApplications = () => {
+    if (statusFilter === 'all') return allApplications;
+    return allApplications.filter(app => app.status === statusFilter);
   };
 
-  const handleImageUpload = (index, file) => {
+  const addAttendee = () => {
+    if (form.attendees.length >= 5) return;
+    setForm({ ...form, attendees: [...form.attendees, { name: '', email: '', idImage: '' }] });
+  };
+
+  // Compress image before converting to base64
+  const compressImage = (file, maxWidth = 1200, maxHeight = 1200, quality = 0.8) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          // Calculate new dimensions
+          if (width > height) {
+            if (width > maxWidth) {
+              height = (height * maxWidth) / width;
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = (width * maxHeight) / height;
+              height = maxHeight;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Convert to base64 with compression
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                reject(new Error('Failed to compress image'));
+                return;
+              }
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error('Failed to read compressed image'));
+              reader.readAsDataURL(blob);
+            },
+            'image/jpeg',
+            quality
+          );
+        };
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Handle ID image upload and convert to base64
+  const handleIdImageUpload = async (idx, file, isBooth = false) => {
     if (!file) return;
     
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Image size must be less than 5MB', 'error');
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      setError('Please upload a valid image file.');
       return;
     }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      handleAttendeeChange(index, 'idImage', reader.result);
-    };
-    reader.onerror = () => {
-      showToast('Failed to read image file', 'error');
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const validateApplication = () => {
-    if (applicationData.attendees.length === 0) {
-      showToast('At least one attendee is required', 'error');
-      return false;
-    }
-
-    for (let i = 0; i < applicationData.attendees.length; i++) {
-      const attendee = applicationData.attendees[i];
-      if (!attendee.name.trim()) {
-        showToast(`Attendee ${i + 1}: Name is required`, 'error');
-        return false;
-      }
-      if (!attendee.email.trim()) {
-        showToast(`Attendee ${i + 1}: Email is required`, 'error');
-        return false;
-      }
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(attendee.email)) {
-        showToast(`Attendee ${i + 1}: Invalid email format`, 'error');
-        return false;
-      }
-      if (!attendee.idImage || !attendee.idImage.startsWith('data:image/')) {
-        showToast(`Attendee ${i + 1}: ID image is required`, 'error');
-        return false;
-      }
-    }
-    return true;
-  };
-
-  const handleApply = async (e) => {
-    e.preventDefault();
     
-    if (!validateApplication()) {
+    // Validate file size (max 10MB before compression)
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Image size must be less than 10MB.');
       return;
     }
-
-    setConfirmationModal({
-      isOpen: true,
-      title: 'Submit Application?',
-      message: `Are you sure you want to apply for a booth at "${selectedBazaar?.name}"?`,
-      details: [
-        `Booth Size: ${applicationData.boothSize}`,
-        `Number of Attendees: ${applicationData.attendees.length}`,
-        'This will submit your application for review',
-        'You will be notified once your application is reviewed'
-      ],
-      type: 'info',
-      confirmText: 'Yes, Submit',
-      onConfirm: () => proceedWithApplication()
-    });
-  };
-
-  const proceedWithApplication = async () => {
-    setApplying(true);
-    setApplicationMessage({ type: '', text: '' });
     
     try {
-      const payload = {
-        boothSize: applicationData.boothSize,
-        attendees: applicationData.attendees.map(a => ({
-          name: a.name.trim(),
-          email: a.email.trim().toLowerCase(),
-          idImage: a.idImage
-        }))
-      };
-
-      console.log('📤 Submitting application:', {
-        bazaarId: selectedBazaar._id,
-        payload: { ...payload, attendees: payload.attendees.map(a => ({ ...a, idImage: a.idImage ? '[IMAGE_DATA]' : null })) }
-      });
+      setError('');
+      // Compress the image before converting to base64
+      const compressedBase64 = await compressImage(file);
       
-      const result = await vendorAPI.applyToBazaar(selectedBazaar._id, payload);
-      
-      console.log('✅ Application submitted successfully:', result);
-      
-      setApplicationMessage({ type: 'success', text: 'Application submitted successfully! You will be notified once it is reviewed.' });
-      showToast('Application submitted successfully!', 'success');
-      
-      // Reset form
-      setApplicationData({
-        boothSize: '2x2',
-        attendees: [{ name: '', email: '', idImage: '' }]
-      });
-      
-      // Store the bazaarId temporarily to help with matching
-      const appliedBazaarId = selectedBazaar._id;
-      const appliedBazaarName = selectedBazaar.name;
-      
-      // Reload data immediately to show the new application
-      await loadData();
-      
-      // After reload, ensure the new application has the bazaarId
-      setMyApplications(prev => prev.map(app => {
-        if (app.type === 'bazaar' && 
-            (app.bazaarName === appliedBazaarName || !app.bazaarId) &&
-            app.status === 'pending') {
-          return { ...app, bazaarId: appliedBazaarId };
-        }
-        return app;
-      }));
-      
-      // Close modal after a short delay to show success message
-      setTimeout(() => {
-        setShowApplyModal(false);
-        setSelectedBazaar(null);
-        setApplicationMessage({ type: '', text: '' });
-      }, 1500);
-
-    } catch (error) {
-      console.error('❌ Error applying:', error);
-      console.error('❌ Error details:', {
-        message: error.message,
-        status: error.status,
-        data: error.data
-      });
-      
-      // Extract error message
-      let errorMsg = 'Failed to submit application. Please try again.';
-      if (error.message) {
-        errorMsg = error.message;
-      } else if (error.data?.message) {
-        errorMsg = error.data.message;
-      } else if (error.data?.error) {
-        errorMsg = typeof error.data.error === 'string' ? error.data.error : error.data.error.message || errorMsg;
-      }
-      
-      setApplicationMessage({ type: 'error', text: errorMsg });
-      showToast(errorMsg, 'error');
-    } finally {
-      setApplying(false);
-    }
-  };
-
-  const handleCancelApplication = async (applicationId, appType, bazaarName) => {
-    setConfirmationModal({
-      isOpen: true,
-      title: 'Cancel Application?',
-      message: `Are you sure you want to cancel your application for "${bazaarName}"?`,
-      details: ['This action cannot be undone', 'You can reapply if the deadline hasn\'t passed'],
-      type: 'warning',
-      confirmText: 'Yes, Cancel',
-      onConfirm: () => proceedWithCancel(applicationId, appType)
-    });
-  };
-
-  const proceedWithCancel = async (applicationId, appType) => {
-    try {
-      if (appType === 'bazaar' || appType === 'bazaar') {
-        await vendorApplicationsAPI.cancelBazaarApplication(applicationId);
+      if (isBooth) {
+        boothUpdateAttendee(idx, 'idImage', compressedBase64);
       } else {
-        await vendorApplicationsAPI.cancelBoothApplication(applicationId);
+        updateAttendee(idx, 'idImage', compressedBase64);
       }
-      
-      showToast('Application cancelled successfully', 'success');
-      
-      // Reload data immediately to remove the cancelled application
-      await loadData();
-      
-      // Also remove from local state immediately for instant feedback
-      setMyApplications(prev => prev.filter(app => app._id !== applicationId));
-    } catch (error) {
-      console.error('Error cancelling application:', error);
-      showToast(error.message || 'Failed to cancel application', 'error');
+    } catch (err) {
+      setError('Failed to process image. Please try again.');
+      console.error('Image compression error:', err);
     }
   };
 
-  const handleLoyaltyApplication = async (e) => {
-    e.preventDefault();
-    setSubmittingLoyalty(true);
-    setLoyaltyMessage({ type: '', text: '' });
+  const removeAttendee = (idx) => {
+    const next = form.attendees.filter((_, i) => i !== idx);
+    setForm({ ...form, attendees: next });
+  };
 
+  const updateAttendee = (idx, field, value) => {
+    const next = form.attendees.map((a, i) => i === idx ? { ...a, [field]: value } : a);
+    setForm({ ...form, attendees: next });
+  };
+
+  const openApply = (bazaarId) => {
+    setShowApplyFor(bazaarId);
+    setForm({ boothSize: '2x2', attendees: [{ name: '', email: '', idImage: '' }] });
+  };
+
+  const submitApplication = async (bazaarId) => {
     try {
+      // Frontend validation
+      const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const invalid = form.attendees.some(a => !a.name || !emailRe.test(String(a.email || '')) || !a.idImage);
+      if (invalid) {
+        setError('Please provide valid names, emails, and ID images for all attendees.');
+        return;
+      }
+      setSubmitting(true);
+      setError('');
       const payload = {
-        discountRate: Number(loyaltyFormData.discountRate),
-        promoCode: loyaltyFormData.promoCode.trim().toUpperCase(),
-        termsAndConditions: loyaltyFormData.termsAndConditions.trim()
+        boothSize: form.boothSize,
+        attendees: form.attendees.filter(a => a.name && a.email && a.idImage)
       };
-
-      const result = await vendorApplicationsAPI.applyToLoyaltyProgram(payload);
-      
-      setLoyaltyMessage({ type: 'success', text: 'Loyalty program application submitted successfully! Your application has been approved and you are now a loyalty partner.' });
-      showToast('Loyalty program application submitted successfully!', 'success');
-      
-      // Reset form
-      setLoyaltyFormData({ discountRate: '', promoCode: '', termsAndConditions: '' });
-      
-      // Reload data to get the updated application status
-      await loadData();
-      
-      // Close modal after a short delay
-      setTimeout(() => {
-        setShowLoyaltyModal(false);
-        setLoyaltyMessage({ type: '', text: '' });
-      }, 2000);
-
-    } catch (error) {
-      console.error('Error submitting loyalty application:', error);
-      const errorMsg = error.message || 'Failed to submit loyalty program application. Please try again.';
-      setLoyaltyMessage({ type: 'error', text: errorMsg });
-      showToast(errorMsg, 'error');
+      await vendorAPI.applyToBazaar(bazaarId, payload);
+      setShowApplyFor(null);
+      alert('Application submitted');
+    } catch (e) {
+      setError(e.message || 'Failed to submit application');
     } finally {
-      setSubmittingLoyalty(false);
+      setSubmitting(false);
     }
   };
 
-  // Helper function to check if a bazaar has been applied to
-  const hasAppliedToBazaar = (bazaar) => {
-    if (!bazaar || !bazaar._id) return false;
-    
-    return myApplications.some(app => {
-      // Match by bazaarId (if available) or by name
-      if (app.type === 'bazaar' || app.appType === 'bazaar') {
-        const appBazaarId = app.bazaarId?._id || app.bazaarId;
-        const bazaarIdStr = bazaar._id?.toString() || bazaar._id;
-        const appBazaarIdStr = appBazaarId?.toString() || appBazaarId;
-        
-        return appBazaarIdStr === bazaarIdStr || 
-               app.bazaarName === bazaar.name ||
-               app.bazaarName === bazaarIdStr; // Fallback matching
-      }
-      return false;
-    });
+  // ----- Standalone booth form helpers -----
+  const boothAddAttendee = () => {
+    if (boothForm.attendees.length >= 5) return;
+    setBoothForm({ ...boothForm, attendees: [...boothForm.attendees, { name: '', email: '', idImage: '' }] });
   };
-
-  // Get application status for a bazaar
-  const getBazaarApplicationStatus = (bazaar) => {
-    const app = myApplications.find(a => {
-      if (a.type === 'bazaar' || a.appType === 'bazaar') {
-        return a.bazaarId === bazaar._id || 
-               a.bazaarId?.toString() === bazaar._id?.toString() ||
-               a.bazaarName === bazaar.name;
-      }
-      return false;
-    });
-    return app ? app.status : null;
+  const boothRemoveAttendee = (idx) => {
+    const next = boothForm.attendees.filter((_, i) => i !== idx);
+    setBoothForm({ ...boothForm, attendees: next });
   };
-
-  const openApplyModal = (bazaar) => {
-    // Check if already applied
-    if (hasAppliedToBazaar(bazaar)) {
-      showToast('You have already applied to this bazaar', 'warning');
+  const boothUpdateAttendee = (idx, field, value) => {
+    const next = boothForm.attendees.map((a, i) => i === idx ? { ...a, [field]: value } : a);
+    setBoothForm({ ...boothForm, attendees: next });
+  };
+  const toggleBoothForm = () => {
+    setShowBoothForm(v => !v);
+  };
+  const submitBoothForm = async () => {
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const invalid = boothForm.attendees.some(a => !a.name || !emailRe.test(String(a.email || '')) || !a.idImage);
+    if (invalid) {
+      setError('Please provide valid names, emails, and ID images for all attendees.');
       return;
     }
-
-    // Check deadline
-    const deadline = new Date(bazaar.registrationDeadline);
-    if (deadline < new Date()) {
-      showToast('Registration deadline has passed', 'error');
+    if (![1,2,3,4].includes(Number(boothForm.durationWeeks))) {
+      setError('Duration must be 1-4 weeks.');
       return;
     }
-
-    setSelectedBazaar(bazaar);
-    setApplicationData({
-      boothSize: '2x2',
-      attendees: [{ name: '', email: '', idImage: '' }]
-    });
-    setApplicationMessage({ type: '', text: '' });
-    setShowApplyModal(true);
+    if (!boothForm.boothLocation) {
+      setError('Booth location is required.');
+      return;
+    }
+    try {
+      await boothAPI.applyForBooth({
+        boothSize: boothForm.boothSize,
+        durationWeeks: Number(boothForm.durationWeeks),
+        boothLocation: boothForm.boothLocation,
+        attendees: boothForm.attendees.filter(a => a.name && a.email && a.idImage)
+      });
+      alert('Booth application submitted');
+      setShowBoothForm(false);
+      setError('');
+    } catch (e) {
+      setError(e.message || 'Failed to submit booth application');
+    }
   };
-
-  const formatDate = (date) => {
-    if (!date) return 'N/A';
-    return new Date(date).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
-
-  const getStatusColor = (status) => {
-    const colors = {
-      pending: '#F59E0B',
-      approved: '#10B981',
-      rejected: '#EF4444',
-      accepted: '#10B981',
-      cancelled: '#6B7280'
-    };
-    return colors[status] || '#6B7280';
-  };
-
-  const approvedApplications = myApplications.filter(a => a.status === 'approved' || a.status === 'accepted');
-  const pendingApplications = myApplications.filter(a => a.status === 'pending');
-
-  // Header actions
-  const renderHeader = () => (
-    <div className="dashboard-header-actions">
-      <NotificationBell />
-    </div>
-  );
-
-  const menuItems = [
-    { id: 'home', label: 'Home', icon: Icons.home, onClick: () => setActiveTab('home') },
-    { divider: true, label: 'Bazaars' },
-    { id: 'bazaars', label: 'Upcoming Bazaars', icon: Icons.calendar, onClick: () => setActiveTab('bazaars') },
-    { id: 'applications', label: 'My Applications', icon: Icons.ticket, onClick: () => setActiveTab('applications'), badge: myApplications.length || null },
-    { id: 'booths', label: 'My Booths', icon: Icons.bazaar, onClick: () => setActiveTab('booths') },
-    { divider: true, label: 'More' },
-    { id: 'loyalty', label: 'Loyalty Program', icon: Icons.star, onClick: () => setActiveTab('loyalty') },
-    { id: 'notifications', label: 'Notifications', icon: Icons.bell, onClick: () => setActiveTab('notifications'), badge: unreadCount || null },
-  ];
 
   return (
-    <DashboardLayout 
-      menuItems={menuItems}
-      title={activeTab === 'home' ? `Welcome, ${vendorData?.companyName || 'Vendor'}!` : undefined}
-      subtitle={activeTab === 'home' ? "Manage your booth applications and sales" : undefined}
-      headerActions={renderHeader()}
-    >
-      {loading ? (
-        <div className="loading-container">
-          <div className="loading-spinner-new"></div>
-          <p>Loading your dashboard...</p>
+    <div className="dashboard">
+      <header className="dashboard-header">
+        <div className="header-info">
+          <h1>Vendor Dashboard</h1>
+          <p>Welcome!</p>
         </div>
-      ) : (
-        <>
-          {/* HOME */}
-          {activeTab === 'home' && (
-            <div className="home-page">
-              <div className="stats-grid">
-                <div className="stat-card-new" style={{ borderColor: '#3B82F6' }}>
-                  <span className="stat-icon-new"><Icon name="calendar" size={24} /></span>
-                  <div className="stat-info">
-                    <span className="stat-number">{bazaars.length}</span>
-                    <span className="stat-label-new">Upcoming Bazaars</span>
+        <LogoutButton />
+      </header>
+
+      <main className="dashboard-main">
+        <div className="content-section">
+          <div className="section-header" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+            <button
+              onClick={handleToggleUpcoming}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              Upcoming Bazaars
+            </button>
+            <button
+              onClick={toggleBoothForm}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              Booth Application
+            </button>
+            <button
+              onClick={handleToggleAcceptedApplications}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              My Accepted Applications
+            </button>
+            <button
+              onClick={handleToggleAllApplications}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              All My Applications
+            </button>
+            <button
+              onClick={() => {
+                setShowLoyaltyForm(v => !v);
+                if (!loyaltyApplication) {
+                  loadLoyaltyApplication();
+                }
+              }}
+              className="action-btn primary"
+              style={{ fontSize: 16, padding: '12px 18px', minWidth: 220 }}
+            >
+              Loyalty Program Application
+            </button>
+          </div>
+
+          {loading && <p>Loading...</p>}
+          {error && <p style={{ color: 'crimson' }}>{error}</p>}
+          {showLoyaltyForm && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 720 }}>
+              <h3 style={{ marginTop: 0 }}>GUC Loyalty Program Application</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>Apply to participate in the GUC Loyalty Program. Fill in your discount details and terms below.</p>
+              
+              {loadingLoyalty && <p>Loading application status...</p>}
+              
+              {!loadingLoyalty && loyaltyApplication && (
+                <div style={{ 
+                  marginBottom: '16px', 
+                  padding: '16px', 
+                  background: loyaltyApplication.status === 'approved' ? '#d4edda' : 
+                             loyaltyApplication.status === 'rejected' ? '#f8d7da' : '#fff3cd',
+                  border: `1px solid ${loyaltyApplication.status === 'approved' ? '#c3e6cb' : 
+                                     loyaltyApplication.status === 'rejected' ? '#f5c6cb' : '#ffeaa7'}`,
+                  borderRadius: '8px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <p style={{ margin: 0, fontWeight: '600', fontSize: '16px' }}>
+                      <strong>Application Status:</strong> {loyaltyApplication.status.charAt(0).toUpperCase() + loyaltyApplication.status.slice(1)}
+                    </p>
+                    <span style={{ 
+                      padding: '4px 12px',
+                      borderRadius: '4px',
+                      background: loyaltyApplication.status === 'approved' ? '#28a745' : 
+                                 loyaltyApplication.status === 'rejected' ? '#dc3545' : '#ffc107',
+                      color: 'white',
+                      fontWeight: '600',
+                      fontSize: '12px'
+                    }}>
+                      {loyaltyApplication.status === 'approved' ? '✓ Approved' : 
+                       loyaltyApplication.status === 'rejected' ? '✗ Rejected' : '⏳ Pending'}
+                    </span>
                   </div>
+                  
+                  {loyaltyApplication.status === 'pending' && (
+                    <div style={{ marginTop: '12px' }}>
+                      {loyaltyApplication.cancelled && (
+                        <div style={{ marginBottom: '8px', padding: '8px', background: '#f8d7da', borderRadius: '4px', border: '1px solid #f5c6cb' }}>
+                          <p style={{ margin: 0, color: '#721c24', fontWeight: '600' }}>
+                            ⚠ Application Cancelled
+                          </p>
+                          <p style={{ margin: '4px 0 0 0', color: '#721c24', fontSize: '13px' }}>
+                            Cancelled on: {formatDate(loyaltyApplication.cancelledAt)}
+                          </p>
+                        </div>
+                      )}
+                      {!loyaltyApplication.cancelled && (
+                        <>
+                          <p style={{ margin: '4px 0', color: '#856404', fontSize: '14px' }}>
+                            Your application is under review. You will be notified once a decision is made.
+                          </p>
+                          <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #dee2e6' }}>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px' }}>{loyaltyApplication.promoCode}</code></p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Applied:</strong> {formatDate(loyaltyApplication.createdAt)}</p>
+                          </div>
+                          <div style={{ marginTop: '12px' }}>
+                            <button
+                              onClick={handleCancelLoyaltyParticipation}
+                              style={{
+                                padding: '10px 20px',
+                                background: '#dc3545',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '14px'
+                              }}
+                            >
+                              Cancel Application
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  
+                  {loyaltyApplication.status === 'approved' && (
+                    <div style={{ marginTop: '12px' }}>
+                      <p style={{ margin: '4px 0', color: '#155724', fontSize: '14px', fontWeight: '600' }}>
+                        ✓ Your application has been approved! You are now part of the GUC Loyalty Program.
+                      </p>
+                      {loyaltyApplication.cancelled && (
+                        <div style={{ marginTop: '8px', padding: '8px', background: '#f8d7da', borderRadius: '4px', border: '1px solid #f5c6cb' }}>
+                          <p style={{ margin: 0, color: '#721c24', fontWeight: '600' }}>
+                            ⚠ Participation Cancelled
+                          </p>
+                          <p style={{ margin: '4px 0 0 0', color: '#721c24', fontSize: '13px' }}>
+                            Cancelled on: {formatDate(loyaltyApplication.cancelledAt)}
+                          </p>
+                        </div>
+                      )}
+                      {!loyaltyApplication.cancelled && (
+                        <>
+                          <div style={{ marginTop: '12px', padding: '12px', background: 'white', borderRadius: '6px', border: '1px solid #c3e6cb' }}>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Promo Code:</strong> <code style={{ background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px', fontWeight: '600' }}>{loyaltyApplication.promoCode}</code></p>
+                            <p style={{ margin: '4px 0', fontSize: '14px' }}><strong>Approved:</strong> {formatDate(loyaltyApplication.reviewedAt || loyaltyApplication.updatedAt)}</p>
+                            <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #dee2e6' }}>
+                              <p style={{ margin: '4px 0', fontSize: '13px', fontWeight: '600' }}>Terms and Conditions:</p>
+                              <p style={{ margin: '4px 0', fontSize: '13px', color: '#666', whiteSpace: 'pre-wrap' }}>{loyaltyApplication.termsAndConditions}</p>
+                            </div>
+                          </div>
+                          <div style={{ marginTop: '12px' }}>
+                            <button
+                              onClick={handleCancelLoyaltyParticipation}
+                              style={{
+                                padding: '10px 20px',
+                                background: '#dc3545',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '14px'
+                              }}
+                            >
+                              Cancel Participation
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  
+                  {loyaltyApplication.status === 'rejected' && loyaltyApplication.rejectionReason && (
+                    <div style={{ marginTop: '12px' }}>
+                      <p style={{ margin: '4px 0', color: '#721c24', fontSize: '14px', fontWeight: '600' }}>
+                        Your application was rejected.
+                      </p>
+                      <div style={{ marginTop: '8px', padding: '12px', background: '#f8d7da', borderRadius: '6px', border: '1px solid #f5c6cb' }}>
+                        <p style={{ margin: '4px 0', color: '#721c24', fontWeight: '600' }}>Rejection Reason:</p>
+                        <p style={{ margin: '4px 0', color: '#721c24' }}>{loyaltyApplication.rejectionReason}</p>
+                        <p style={{ margin: '8px 0 0 0', color: '#721c24', fontSize: '13px' }}>
+                          <strong>Rejected:</strong> {formatDate(loyaltyApplication.reviewedAt || loyaltyApplication.updatedAt)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="stat-card-new" style={{ borderColor: '#10B981' }}>
-                  <span className="stat-icon-new"><Icon name="ticket" size={24} /></span>
-                  <div className="stat-info">
-                    <span className="stat-number">{myApplications.length}</span>
-                    <span className="stat-label-new">Applications</span>
+              )}
+              
+              {(!loyaltyApplication || loyaltyApplication.status === 'rejected') && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 16 }}>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Discount Rate (%)</label>
+                      <input 
+                        type="number" 
+                        min="0" 
+                        max="100" 
+                        step="0.1"
+                        style={{ width: '100%', padding: 8 }} 
+                        placeholder="e.g., 10"
+                        value={loyaltyForm.discountRate}
+                        onChange={e => setLoyaltyForm({ ...loyaltyForm, discountRate: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Promo Code</label>
+                      <input 
+                        type="text" 
+                        style={{ width: '100%', padding: 8 }} 
+                        placeholder="e.g., GUC10"
+                        value={loyaltyForm.promoCode}
+                        onChange={e => setLoyaltyForm({ ...loyaltyForm, promoCode: e.target.value.toUpperCase() })}
+                      />
+                    </div>
                   </div>
+                  
+                  <div style={{ marginTop: 16 }}>
+                    <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Terms and Conditions</label>
+                    <textarea 
+                      style={{ width: '100%', padding: 8, minHeight: '120px', resize: 'vertical' }} 
+                      placeholder="Enter the terms and conditions for your discount offer..."
+                      value={loyaltyForm.termsAndConditions}
+                      onChange={e => setLoyaltyForm({ ...loyaltyForm, termsAndConditions: e.target.value })}
+                    />
+                  </div>
+                  
+                  <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
+                    <button className="action-btn primary" onClick={submitLoyaltyForm} style={{ padding: '10px 16px' }}>
+                      Submit Application
+                    </button>
+                    <button className="action-btn" onClick={() => setShowLoyaltyForm(false)} style={{ padding: '10px 16px' }}>
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          
+          {showBoothForm && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 720 }}>
+              <h3 style={{ marginTop: 0 }}>Booth Application</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>Fill in your booth setup details below. Duration must be 1–4 weeks and you can add up to 5 attendees.</p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div>
+                  <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Booth Size</label>
+                  <select style={{ width: '100%', padding: 8 }} value={boothForm.boothSize} onChange={e => setBoothForm({ ...boothForm, boothSize: e.target.value })}>
+                    <option value="2x2">2x2</option>
+                    <option value="4x4">4x4</option>
+                  </select>
                 </div>
-                <div className="stat-card-new" style={{ borderColor: '#F59E0B' }}>
-                  <span className="stat-icon-new"><Icon name="bazaar" size={24} /></span>
-                  <div className="stat-info">
-                    <span className="stat-number">{approvedApplications.length}</span>
-                    <span className="stat-label-new">Active Booths</span>
-                  </div>
+                <div>
+                  <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Duration (weeks)</label>
+                  <select style={{ width: '100%', padding: 8 }} value={boothForm.durationWeeks} onChange={e => setBoothForm({ ...boothForm, durationWeeks: Number(e.target.value) })}>
+                    <option value={1}>1</option>
+                    <option value={2}>2</option>
+                    <option value={3}>3</option>
+                    <option value={4}>4</option>
+                  </select>
                 </div>
-                <div className="stat-card-new" style={{ borderColor: '#EF4444' }}>
-                  <span className="stat-icon-new"><Icon name="bell" size={24} /></span>
-                  <div className="stat-info">
-                    <span className="stat-number">{unreadCount}</span>
-                    <span className="stat-label-new">Notifications</span>
-                  </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <BoothLocationPicker
+                    value={boothForm.boothLocation}
+                    onChange={(location) => setBoothForm({ ...boothForm, boothLocation: location })}
+                    mapImageSrc="/platform-booth-map.png"
+                  />
                 </div>
               </div>
 
-              <section className="section-new">
-                <div className="section-header-new">
-                  <h2><Icon name="calendar" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Upcoming Bazaars</h2>
-                  <button className="btn-link" onClick={() => setActiveTab('bazaars')}>View All →</button>
-                </div>
-                {bazaars.length > 0 ? (
-                  <div className="events-grid-new">
-                    {bazaars.slice(0, 4).map((bazaar, index) => (
-                      <div 
-                        key={bazaar._id} 
-                        className="event-card-new"
-                        style={{ 
-                          animationDelay: `${index * 0.05}s`,
-                          borderTop: '4px solid #8B5CF6'
+              <div style={{ marginTop: 16 }}>
+                <strong>Attendees (max 5) - Upload ID for each attendee</strong>
+                {boothForm.attendees.map((a, idx) => (
+                  <div key={idx} style={{ border: '1px solid #ddd', padding: '12px', borderRadius: '8px', margin: '12px 0' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                      <input style={{ padding: 8 }} placeholder="Name" value={a.name} onChange={e => boothUpdateAttendee(idx, 'name', e.target.value)} />
+                      <input style={{ padding: 8 }} placeholder="Email" value={a.email} onChange={e => boothUpdateAttendee(idx, 'email', e.target.value)} />
+                    </div>
+                    <div style={{ marginBottom: 8 }}>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: 4, fontSize: '14px' }}>
+                        Upload ID Image (Required)
+                      </label>
+                      <input 
+                        type="file" 
+                        accept="image/*" 
+                        style={{ padding: 8, width: '100%' }}
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) handleIdImageUpload(idx, file, true);
                         }}
-                      >
-                        <div className="event-card-header-new">
-                          <span className="event-icon">
-                            <Icons.bazaar size={20} />
-                          </span>
-                          <span className="event-type-tag" style={{ background: '#8B5CF6' }}>
-                            Bazaar
-                          </span>
+                      />
+                      {a.idImage && (
+                        <div style={{ marginTop: 8 }}>
+                          <img 
+                            src={a.idImage} 
+                            alt="ID Preview" 
+                            style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
+                          />
+                          <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ ID uploaded</p>
                         </div>
-                        
-                        <h3 className="event-title-new">{bazaar.name}</h3>
-                        <p className="event-desc-new">{bazaar.description?.slice(0, 100)}...</p>
-                        
-                        <div className="event-details-new">
-                          <div className="event-detail-item">
-                            <Icon name="date" size={16} />
-                            <span>{formatDate(bazaar.startDate)}</span>
-                          </div>
-                          {bazaar.location && (
-                            <div className="event-detail-item">
-                              <Icon name="location" size={16} />
-                              <span>{bazaar.location}</span>
-                            </div>
-                          )}
-                          {bazaar.registrationDeadline && (
-                            <div className="event-detail-item">
-                              <Icon name="time" size={16} />
-                              <span>Deadline: {formatDate(bazaar.registrationDeadline)}</span>
-                            </div>
-                          )}
-                        </div>
+                      )}
+                    </div>
+                    {boothForm.attendees.length > 1 && (
+                      <button type="button" onClick={() => boothRemoveAttendee(idx)} style={{ padding: '6px 12px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Remove Attendee</button>
+                    )}
+                  </div>
+                ))}
+                {boothForm.attendees.length < 5 && (
+                  <button type="button" onClick={boothAddAttendee} style={{ padding: '8px 16px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Add attendee</button>
+                )}
+              </div>
 
-                        <div className="event-actions-new">
-                          {hasAppliedToBazaar(bazaar) ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
-                              <button 
-                                className="btn-secondary"
-                                disabled
-                                style={{ opacity: 0.7, cursor: 'not-allowed' }}
-                              >
-                                <Icon name="check" size={16} style={{ marginRight: 6 }} />
-                                Applied ({getBazaarApplicationStatus(bazaar) || 'pending'})
-                              </button>
-                              {getBazaarApplicationStatus(bazaar) === 'pending' && (
-                                <button 
-                                  className="btn-secondary"
-                                  onClick={() => {
-                                    const app = myApplications.find(a => 
-                                      (a.type === 'bazaar' || a.appType === 'bazaar') &&
-                                      (a.bazaarId === bazaar._id || a.bazaarName === bazaar.name)
-                                    );
-                                    if (app) {
-                                      handleCancelApplication(app._id, app.appType || app.type, app.bazaarName);
-                                    }
+              <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
+                <button className="action-btn primary" onClick={submitBoothForm} style={{ padding: '10px 16px' }}>Submit Booth Application</button>
+                <button className="action-btn" onClick={() => setShowBoothForm(false)} style={{ padding: '10px 16px' }}>Cancel</button>
+              </div>
+            </div>
+          )}
+          
+          {showAcceptedApplications && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 800 }}>
+              <h3 style={{ marginTop: 0 }}>My Accepted Applications</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>View all your approved bazaar and booth applications.</p>
+              
+              {loadingApplications && <p>Loading applications...</p>}
+              
+              {!loadingApplications && acceptedApplications.length === 0 && (
+                <p style={{ color: '#666', fontStyle: 'italic' }}>No accepted applications yet.</p>
+              )}
+              
+              {!loadingApplications && acceptedApplications.length > 0 && (
+                <div className="event-list">
+                  {acceptedApplications.map((app, index) => (
+                    <div key={app.id || index} className="event-card" style={{ marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                        <h4 style={{ margin: 0, color: '#2c3e50' }}>
+                          {app.type === 'bazaar' ? app.bazaarName : 'Booth Setup'}
+                        </h4>
+                        <span style={{ 
+                          background: '#28a745', 
+                          color: 'white', 
+                          padding: '4px 8px', 
+                          borderRadius: '4px', 
+                          fontSize: '12px',
+                          fontWeight: '600'
+                        }}>
+                          ✓ Approved
+                        </span>
+                      </div>
+                      
+                      {app.type === 'bazaar' ? (
+                        <div>
+                          <p><strong>Location:</strong> {app.location}</p>
+                          <p><strong>Start Date:</strong> {formatDate(app.startDate)}</p>
+                          <p><strong>End Date:</strong> {formatDate(app.endDate)}</p>
+                          {app.description && <p><strong>Description:</strong> {app.description}</p>}
+                        </div>
+                      ) : (
+                        <div>
+                          <p><strong>Duration:</strong> {app.durationWeeks} week{app.durationWeeks > 1 ? 's' : ''}</p>
+                          <p><strong>Booth Location:</strong> {app.boothLocation}</p>
+                        </div>
+                      )}
+                      
+                      <p><strong>Booth Size:</strong> {app.boothSize}</p>
+                      <p><strong>Attendees:</strong> {app.attendees.length} person{app.attendees.length > 1 ? 's' : ''}</p>
+                      
+                      <div style={{ marginTop: '8px', fontSize: '14px', color: '#666' }}>
+                        <p style={{ margin: '4px 0' }}><strong>Applied:</strong> {formatDate(app.appliedAt)}</p>
+                        <p style={{ margin: '4px 0' }}><strong>Approved:</strong> {formatDate(app.approvedAt)}</p>
+                      </div>
+                      
+                      <div style={{ marginTop: '12px' }}>
+                        <strong>Attendee Details:</strong>
+                        <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+                          {app.attendees.map((attendee, idx) => (
+                            <li key={idx} style={{ margin: '4px 0' }}>
+                              {attendee.name} ({attendee.email})
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      
+                      {/* Payment Section */}
+                      {app.participationFee > 0 && (
+                        <div style={{ 
+                          marginTop: '16px', 
+                          padding: '16px', 
+                          background: app.paymentStatus === 'completed' ? '#d4edda' : '#fff3cd',
+                          border: `1px solid ${app.paymentStatus === 'completed' ? '#c3e6cb' : '#ffeaa7'}`,
+                          borderRadius: '8px'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <strong style={{ fontSize: '16px' }}>Participation Fee:</strong>
+                            <span style={{ fontSize: '18px', fontWeight: '700', color: '#28a745' }}>
+                              ${app.participationFee.toFixed(2)}
+                            </span>
+                          </div>
+                          <p style={{ margin: '4px 0', fontSize: '14px', color: '#666' }}>
+                            <strong>Payment Deadline:</strong> {formatDate(app.paymentDeadline)}
+                          </p>
+                          <p style={{ margin: '4px 0', fontSize: '14px' }}>
+                            <strong>Status:</strong> 
+                            <span style={{ 
+                              marginLeft: '8px',
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              background: app.paymentStatus === 'completed' ? '#28a745' : 
+                                         (new Date(app.paymentDeadline) < new Date() ? '#dc3545' : '#ffc107'),
+                              color: 'white',
+                              fontWeight: '600',
+                              fontSize: '12px'
+                            }}>
+                              {app.paymentStatus === 'completed' ? '✓ Paid' : 
+                               (new Date(app.paymentDeadline) < new Date() ? '⚠ Overdue' : '⏳ Pending')}
+                            </span>
+                          </p>
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                            {app.paymentStatus !== 'completed' && (
+                              <>
+                                <button
+                                  onClick={() => handlePaymentClick(app)}
+                                  style={{
+                                    padding: '10px 20px',
+                                    background: '#007bff',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: '600',
+                                    fontSize: '14px'
                                   }}
-                                  style={{ fontSize: '0.875rem', padding: '0.5rem' }}
+                                >
+                                  Pay Fees
+                                </button>
+                                <button
+                                  onClick={() => handleCancelApplication(app)}
+                                  style={{
+                                    padding: '10px 20px',
+                                    background: '#dc3545',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: '600',
+                                    fontSize: '14px'
+                                  }}
                                 >
                                   Cancel Application
                                 </button>
-                              )}
-                            </div>
-                          ) : (
-                            <button 
-                              className="btn-register"
-                              onClick={() => openApplyModal(bazaar)}
-                            >
-                              Apply for Booth
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="empty-state-new">
-                    <Icon name="calendar" size={48} />
-                    <p>No upcoming bazaars</p>
-                  </div>
-                )}
-              </section>
-
-              {myApplications.length > 0 && (
-                <section className="section-new">
-                  <div className="section-header-new">
-                    <h2><Icon name="ticket" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Recent Applications</h2>
-                    <button className="btn-link" onClick={() => setActiveTab('applications')}>View All →</button>
-                  </div>
-                  <div className="registrations-preview">
-                    {myApplications.slice(0, 3).map(app => (
-                      <div key={app._id} className="reg-preview-card">
-                        <span className="reg-icon">
-                          <Icons.bazaar size={20} />
-                        </span>
-                        <div className="reg-info">
-                          <h4>{app.bazaarName || 'Bazaar Application'}</h4>
-                          <span className="reg-type">{app.boothType || app.boothSize || 'N/A'}</span>
-                        </div>
-                        <span className={`reg-status ${app.status || 'pending'}`}>{app.status || 'pending'}</span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-          )}
-
-          {/* BAZAARS */}
-          {activeTab === 'bazaars' && (
-            <div className="bazaars-page">
-              <h2 className="page-title-new"><Icon name="calendar" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Upcoming Bazaars</h2>
-              {bazaars.length > 0 ? (
-                <div className="events-grid-new">
-                  {bazaars.map((bazaar, index) => (
-                    <div 
-                      key={bazaar._id} 
-                      className="event-card-new"
-                      style={{ 
-                        animationDelay: `${index * 0.05}s`,
-                        borderTop: '4px solid #8B5CF6'
-                      }}
-                    >
-                      <div className="event-card-header-new">
-                        <span className="event-icon">
-                          <Icons.bazaar size={20} />
-                        </span>
-                        <span className="event-type-tag" style={{ background: '#8B5CF6' }}>
-                          Bazaar
-                        </span>
-                      </div>
-                      
-                      <h3 className="event-title-new">{bazaar.name}</h3>
-                      <p className="event-desc-new">{bazaar.description}</p>
-                      
-                      <div className="event-details-new">
-                        <div className="event-detail-item">
-                          <Icon name="date" size={16} />
-                          <span>{formatDate(bazaar.startDate)} - {formatDate(bazaar.endDate)}</span>
-                        </div>
-                        {bazaar.location && (
-                          <div className="event-detail-item">
-                            <Icon name="location" size={16} />
-                            <span>{bazaar.location}</span>
-                          </div>
-                        )}
-                        {bazaar.registrationDeadline && (
-                          <div className="event-detail-item">
-                            <Icon name="time" size={16} />
-                            <span>Deadline: {formatDate(bazaar.registrationDeadline)}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="event-actions-new">
-                        {hasAppliedToBazaar(bazaar) ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
-                            <button 
-                              className="btn-secondary"
-                              disabled
-                              style={{ opacity: 0.7, cursor: 'not-allowed' }}
-                            >
-                              <Icon name="check" size={16} style={{ marginRight: 6 }} />
-                              Applied ({getBazaarApplicationStatus(bazaar) || 'pending'})
-                            </button>
-                            {getBazaarApplicationStatus(bazaar) === 'pending' && (
-                              <button 
-                                className="btn-secondary"
-                                onClick={() => {
-                                  const app = myApplications.find(a => 
-                                    (a.type === 'bazaar' || a.appType === 'bazaar') &&
-                                    (a.bazaarId === bazaar._id || a.bazaarName === bazaar.name)
-                                  );
-                                  if (app) {
-                                    handleCancelApplication(app._id, app.appType || app.type, app.bazaarName);
-                                  }
-                                }}
-                                style={{ fontSize: '0.875rem', padding: '0.5rem' }}
-                              >
-                                Cancel Application
-                              </button>
+                              </>
                             )}
                           </div>
-                        ) : (
-                          <button 
-                            className="btn-register"
-                            onClick={() => openApplyModal(bazaar)}
-                          >
-                            Apply for Booth
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-state-new full">
-                  <Icon name="calendar" size={48} />
-                  <h3>No Upcoming Bazaars</h3>
-                  <p>Check back later for new bazaar opportunities!</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* APPLICATIONS */}
-          {activeTab === 'applications' && (
-            <div className="applications-page">
-              <h2 className="page-title-new"><Icon name="ticket" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />My Applications</h2>
-              {myApplications.length > 0 ? (
-                <div className="events-grid-new">
-                  {myApplications.map((app, index) => (
-                    <div 
-                      key={app._id} 
-                      className="event-card-new"
-                      style={{ 
-                        animationDelay: `${index * 0.05}s`,
-                        borderTop: `4px solid ${getStatusColor(app.status)}`
-                      }}
-                    >
-                      <div className="event-card-header-new">
-                        <span className="event-icon">
-                          {app.type === 'loyalty' ? (
-                            <Icons.star size={20} />
-                          ) : (
-                            <Icons.bazaar size={20} />
-                          )}
-                        </span>
-                        <span className="event-type-tag" style={{ background: getStatusColor(app.status) }}>
-                          {app.type === 'loyalty' ? 'Loyalty Program' : app.status}
-                        </span>
-                      </div>
-                      
-                      <h3 className="event-title-new">{app.bazaarName || 'Application'}</h3>
-                      <p className="event-desc-new">
-                        {app.type === 'loyalty' 
-                          ? `Discount: ${app.discountRate || 'N/A'}% | Promo Code: ${app.promoCode || 'N/A'}`
-                          : app.type === 'bazaar' 
-                          ? `Booth Size: ${app.boothSize || 'N/A'} | Location: ${app.location || 'TBD'}`
-                          : `Standalone Booth | Location: ${app.boothLocation || 'TBD'}`
-                        }
-                      </p>
-                      
-                      <div className="event-details-new">
-                        <div className="event-detail-item">
-                          <Icon name="date" size={16} />
-                          <span>Applied: {formatDate(app.createdAt || app.appliedAt)}</span>
-                        </div>
-                        {app.type === 'loyalty' && app.termsAndConditions && (
-                          <div className="event-detail-item">
-                            <Icon name="info" size={16} />
-                            <span>Terms: {app.termsAndConditions.slice(0, 50)}...</span>
-                          </div>
-                        )}
-                        {app.startDate && app.type !== 'loyalty' && (
-                          <div className="event-detail-item">
-                            <Icon name="calendar" size={16} />
-                            <span>Event: {formatDate(app.startDate)}</span>
-                          </div>
-                        )}
-                        {app.attendees && app.attendees.length > 0 && app.type !== 'loyalty' && (
-                          <div className="event-detail-item">
-                            <Icon name="people" size={16} />
-                            <span>{app.attendees.length} attendee(s)</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {app.status === 'pending' && app.type !== 'loyalty' && (
-                        <div className="event-actions-new">
-                          <button 
-                            className="btn-secondary"
-                            onClick={() => handleCancelApplication(app._id, app.appType || app.type, app.bazaarName)}
-                          >
-                            Cancel Application
-                          </button>
                         </div>
                       )}
                     </div>
                   ))}
                 </div>
-              ) : (
-                <div className="empty-state-new full">
-                  <Icon name="ticket" size={48} />
-                  <h3>No Applications Yet</h3>
-                  <p>Apply to a bazaar to get started!</p>
-                  <button className="btn-primary" onClick={() => setActiveTab('bazaars')}>
-                    Browse Bazaars
-                  </button>
-                </div>
               )}
             </div>
           )}
-
-          {/* BOOTHS */}
-          {activeTab === 'booths' && (
-            <div className="booths-page">
-              <h2 className="page-title-new"><Icon name="bazaar" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />My Booths</h2>
-              {approvedApplications.length > 0 ? (
-                <div className="events-grid-new">
-                  {approvedApplications.map((booth, index) => (
-                    <div 
-                      key={booth._id} 
-                      className="event-card-new"
-                      style={{ 
-                        animationDelay: `${index * 0.05}s`,
-                        borderTop: '4px solid #10B981'
-                      }}
-                    >
-                      <div className="event-card-header-new">
-                        <span className="event-icon">
-                          <Icons.bazaar size={20} />
-                        </span>
-                        <span className="event-type-tag" style={{ background: '#10B981' }}>
-                          Active
-                        </span>
-                      </div>
-                      
-                      <h3 className="event-title-new">{booth.bazaarName || 'Booth'}</h3>
-                      <p className="event-desc-new">
-                        {booth.type === 'bazaar' 
-                          ? `Booth Size: ${booth.boothSize || 'N/A'}`
-                          : `Standalone Booth | Duration: ${booth.durationWeeks || 'N/A'} weeks`
-                        }
-                      </p>
-                      
-                      <div className="event-details-new">
-                        {booth.location && (
-                          <div className="event-detail-item">
-                            <Icon name="location" size={16} />
-                            <span>{booth.location}</span>
-                          </div>
-                        )}
-                        {booth.boothLocation && (
-                          <div className="event-detail-item">
-                            <Icon name="location" size={16} />
-                            <span>{booth.boothLocation}</span>
-                          </div>
-                        )}
-                        {booth.startDate && (
-                          <div className="event-detail-item">
-                            <Icon name="date" size={16} />
-                            <span>{formatDate(booth.startDate)}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-state-new full">
-                  <Icon name="bazaar" size={48} />
-                  <h3>No Active Booths</h3>
-                  <p>Your approved applications will appear here</p>
-                  <button className="btn-primary" onClick={() => setActiveTab('bazaars')}>
-                    Browse Bazaars
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* LOYALTY */}
-          {activeTab === 'loyalty' && (
-            <div className="loyalty-page">
-              <h2 className="page-title-new"><Icon name="star" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Loyalty Program</h2>
-              <div className="event-card-new" style={{ maxWidth: '800px', margin: '0 auto' }}>
-                <div style={{ textAlign: 'center', padding: '2rem' }}>
-                  <Icon name="star" size={64} style={{ color: '#F59E0B', marginBottom: '1rem' }} />
-                  <h3 style={{ marginBottom: '1rem' }}>Join Our Loyalty Program</h3>
-                  <p style={{ marginBottom: '2rem', color: '#6B7280' }}>
-                    Partner with GUC to offer exclusive discounts to students and staff!
-                  </p>
-                  <div style={{ textAlign: 'left', marginBottom: '2rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
-                      <Icon name="check" size={20} style={{ color: '#10B981', marginRight: '0.75rem' }} />
-                      <span>Increased visibility at campus events</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
-                      <Icon name="check" size={20} style={{ color: '#10B981', marginRight: '0.75rem' }} />
-                      <span>Featured in student newsletters</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
-                      <Icon name="check" size={20} style={{ color: '#10B981', marginRight: '0.75rem' }} />
-                      <span>Priority booth placement</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
-                      <Icon name="check" size={20} style={{ color: '#10B981', marginRight: '0.75rem' }} />
-                      <span>Direct marketing to 10,000+ students</span>
-                    </div>
-                  </div>
-                  {loyaltyApplication && (loyaltyApplication.status === 'approved' || loyaltyApplication.status === 'pending') ? (
-                    <div style={{ textAlign: 'center' }}>
-                      <div style={{ 
-                        padding: '1rem', 
-                        background: loyaltyApplication.status === 'approved' ? '#10B981' : '#F59E0B',
-                        color: 'white',
-                        borderRadius: '8px',
-                        marginBottom: '1rem'
-                      }}>
-                        <Icon name="check" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
-                        <strong>
-                          {loyaltyApplication.status === 'approved' 
-                            ? 'Application Approved!' 
-                            : 'Application Pending Review'}
-                        </strong>
-                      </div>
-                      {loyaltyApplication.status === 'approved' && (
-                        <div style={{ textAlign: 'left', background: '#F9FAFB', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-                          <p><strong>Discount Rate:</strong> {loyaltyApplication.discountRate}%</p>
-                          <p><strong>Promo Code:</strong> {loyaltyApplication.promoCode}</p>
-                          <p><strong>Terms:</strong> {loyaltyApplication.termsAndConditions}</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <button 
-                      className="btn-primary"
-                      onClick={() => setShowLoyaltyModal(true)}
-                    >
-                      Apply to Loyalty Program
-                    </button>
-                  )}
-                </div>
+          
+          {showAllApplications && (
+            <div className="form-card" style={{ margin: '12px 0', width: '100%', maxWidth: 800 }}>
+              <h3 style={{ marginTop: 0 }}>All My Applications</h3>
+              <p style={{ marginTop: 0, color: '#555' }}>View all your applications with their current status.</p>
+              
+              {/* Status Filter */}
+              <div style={{ marginBottom: '16px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <label style={{ fontWeight: '600' }}>Filter by status:</label>
+                <select 
+                  value={statusFilter} 
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  style={{ padding: '6px 12px', borderRadius: '4px', border: '1px solid #ddd' }}
+                >
+                  <option value="all">All Applications</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
               </div>
-            </div>
-          )}
-
-          {/* NOTIFICATIONS */}
-          {activeTab === 'notifications' && (
-            <div className="notifications-page">
-              <h2 className="page-title-new"><Icon name="bell" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Notifications</h2>
-              {notifications.length > 0 ? (
-                <div className="notifications-list-new">
-                  {notifications.map((notif, index) => {
-                    const getNotifIcon = () => {
-                      if (notif.type?.includes('vendor') || notif.type?.includes('application')) return Icons.bazaar;
-                      if (notif.type?.includes('approved')) return Icons.success;
-                      if (notif.type?.includes('rejected')) return Icons.error;
-                      return Icons.bell;
-                    };
-                    const NotifIcon = getNotifIcon();
+              
+              {loadingAllApplications && <p>Loading applications...</p>}
+              
+              {!loadingAllApplications && getFilteredApplications().length === 0 && (
+                <p style={{ color: '#666', fontStyle: 'italic' }}>
+                  {statusFilter === 'all' ? 'No applications found.' : `No ${statusFilter} applications found.`}
+                </p>
+              )}
+              
+              {!loadingAllApplications && getFilteredApplications().length > 0 && (
+                <div className="event-list">
+                  {getFilteredApplications().map((app, index) => {
+                    const statusBadge = getStatusBadge(app.status);
                     return (
-                    <div 
-                      key={notif._id} 
-                      className={`notification-card ${notif.isRead ? '' : 'unread'}`}
-                      style={{ animationDelay: `${index * 0.05}s` }}
-                    >
-                      <span className="notif-icon">
-                        <NotifIcon size={20} />
-                      </span>
-                      <div className="notif-content">
-                        <h4>{notif.title}</h4>
-                        <p>{notif.message}</p>
-                        <span className="notif-time">{formatDate(notif.createdAt)}</span>
+                      <div key={app.id || index} className="event-card" style={{ marginBottom: '16px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                          <h4 style={{ margin: 0, color: '#2c3e50' }}>
+                            {app.type === 'bazaar' ? app.bazaarName : 'Booth Setup'}
+                          </h4>
+                          <span style={{ 
+                            ...statusBadge.style,
+                            padding: '4px 8px', 
+                            borderRadius: '4px', 
+                            fontSize: '12px',
+                            fontWeight: '600'
+                          }}>
+                            {statusBadge.label}
+                          </span>
+                        </div>
+                        
+                        {app.type === 'bazaar' ? (
+                          <div>
+                            <p><strong>Location:</strong> {app.location}</p>
+                            <p><strong>Start Date:</strong> {formatDate(app.startDate)}</p>
+                            <p><strong>End Date:</strong> {formatDate(app.endDate)}</p>
+                            {app.description && <p><strong>Description:</strong> {app.description}</p>}
+                          </div>
+                        ) : (
+                          <div>
+                            <p><strong>Duration:</strong> {app.durationWeeks} week{app.durationWeeks > 1 ? 's' : ''}</p>
+                            <p><strong>Booth Location:</strong> {app.boothLocation}</p>
+                          </div>
+                        )}
+                        
+                        <p><strong>Booth Size:</strong> {app.boothSize}</p>
+                        <p><strong>Attendees:</strong> {app.attendees.length} person{app.attendees.length > 1 ? 's' : ''}</p>
+                        
+                        <div style={{ marginTop: '8px', fontSize: '14px', color: '#666' }}>
+                          <p style={{ margin: '4px 0' }}><strong>Applied:</strong> {formatDate(app.appliedAt)}</p>
+                          {app.status !== 'pending' && (
+                            <p style={{ margin: '4px 0' }}>
+                              <strong>{app.status === 'approved' ? 'Approved' : 'Reviewed'}:</strong> {formatDate(app.reviewedAt)}
+                            </p>
+                          )}
+                          {app.status === 'rejected' && app.rejectionReason && (
+                            <div style={{ marginTop: '8px', padding: '8px', background: '#f8d7da', borderRadius: '4px', border: '1px solid #f5c6cb' }}>
+                              <p style={{ margin: 0, color: '#721c24', fontWeight: '600' }}>Rejection Reason:</p>
+                              <p style={{ margin: '4px 0 0 0', color: '#721c24' }}>{app.rejectionReason}</p>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div style={{ marginTop: '12px' }}>
+                          <strong>Attendee Details:</strong>
+                          <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+                            {app.attendees.map((attendee, idx) => (
+                              <li key={idx} style={{ margin: '4px 0' }}>
+                                {attendee.name} ({attendee.email})
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       </div>
-                      {!notif.isRead && <span className="unread-dot"></span>}
-                    </div>
                     );
                   })}
                 </div>
-              ) : (
-                <div className="empty-state-new full">
-                  <Icon name="bell" size={48} />
-                  <h3>No notifications</h3>
-                  <p>You're all caught up!</p>
-                </div>
               )}
             </div>
           )}
-        </>
-      )}
+          
+          {showList && !loading && !error && (
+            bazaars.length === 0 ? (
+              <p>No upcoming bazaars.</p>
+            ) : (
+              <div className="event-list">
+                {bazaars.map(b => (
+                  <div key={b._id} className="event-card">
+                    <h4>{b.name}</h4>
+                    <p><strong>Location:</strong> {b.location}</p>
+                    <p><strong>Starts:</strong> {formatDate(b.startDate)}</p>
+                    <p><strong>Ends:</strong> {formatDate(b.endDate)}</p>
+                    <p><strong>Register by:</strong> {formatDate(b.registrationDeadline)}</p>
+                    <p>{b.description}</p>
+                    <button className="action-btn" onClick={() => openApply(b._id)}>Apply</button>
 
-      {/* APPLY MODAL */}
-      <Modal
-        isOpen={showApplyModal}
-        onClose={() => {
-          setShowApplyModal(false);
-          setSelectedBazaar(null);
-          setApplicationData({
-            boothSize: '2x2',
-            attendees: [{ name: '', email: '', idImage: '' }]
-          });
-          setApplicationMessage({ type: '', text: '' });
-        }}
-        title={`Apply to ${selectedBazaar?.name || 'Bazaar'}`}
-        size="lg"
-        className="apply-bazaar-modal"
-      >
-        <form onSubmit={handleApply} className="apply-bazaar-form">
-          {applicationMessage.text && (
-            <div className={`modal-message-new ${applicationMessage.type}`} style={{ marginBottom: '1rem' }}>
-              {applicationMessage.text}
-            </div>
-          )}
+                    {showApplyFor === b._id && (
+                      <div className="form-card" style={{ marginTop: 12 }}>
+                        <div style={{ marginBottom: 8 }}>
+                          <label>Booth Size:&nbsp;</label>
+                          <select value={form.boothSize} onChange={e => setForm({ ...form, boothSize: e.target.value })}>
+                            <option value="2x2">2x2</option>
+                            <option value="4x4">4x4</option>
+                          </select>
+                        </div>
+                        <div>
+                          <strong>Attendees (max 5) - Upload ID for each attendee</strong>
+                          {form.attendees.map((a, idx) => (
+                            <div key={idx} style={{ border: '1px solid #ddd', padding: '12px', borderRadius: '8px', margin: '12px 0' }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                                <input placeholder="Name" value={a.name} onChange={e => updateAttendee(idx, 'name', e.target.value)} style={{ padding: 8 }} />
+                                <input placeholder="Email" value={a.email} onChange={e => updateAttendee(idx, 'email', e.target.value)} style={{ padding: 8 }} />
+                              </div>
+                              <div style={{ marginBottom: 8 }}>
+                                <label style={{ display: 'block', fontWeight: 600, marginBottom: 4, fontSize: '14px' }}>
+                                  Upload ID Image (Required)
+                                </label>
+                                <input 
+                                  type="file" 
+                                  accept="image/*" 
+                                  style={{ padding: 8, width: '100%' }}
+                                  onChange={(e) => {
+                                    const file = e.target.files[0];
+                                    if (file) handleIdImageUpload(idx, file, false);
+                                  }}
+                                />
+                                {a.idImage && (
+                                  <div style={{ marginTop: 8 }}>
+                                    <img 
+                                      src={a.idImage} 
+                                      alt="ID Preview" 
+                                      style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '4px' }}
+                                    />
+                                    <p style={{ fontSize: '12px', color: '#28a745', marginTop: 4 }}>✓ ID uploaded</p>
+                                  </div>
+                                )}
+                              </div>
+                              {form.attendees.length > 1 && (
+                                <button type="button" onClick={() => removeAttendee(idx)} style={{ padding: '6px 12px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Remove Attendee</button>
+                              )}
+                            </div>
+                          ))}
+                          {form.attendees.length < 5 && (
+                            <button type="button" onClick={addAttendee} style={{ padding: '8px 16px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Add attendee</button>
+                          )}
+                        </div>
 
-          <div className="form-group">
-            <label className="form-label">Booth Size *</label>
-            <select
-              className="form-input"
-              value={applicationData.boothSize}
-              onChange={(e) => setApplicationData({ ...applicationData, boothSize: e.target.value })}
-              required
-            >
-              <option value="2x2">2x2 (Standard)</option>
-              <option value="4x4">4x4 (Premium)</option>
-            </select>
-          </div>
-
-          <div className="form-group">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <label className="form-label">Attendees (1-5 required) *</label>
-              {applicationData.attendees.length < 5 && (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={handleAddAttendee}
-                  style={{ padding: '0.25rem 0.75rem', fontSize: '0.875rem' }}
-                >
-                  <Icon name="plus" size={14} style={{ marginRight: 4 }} />
-                  Add Attendee
-                </button>
-              )}
-            </div>
-            
-            {applicationData.attendees.map((attendee, index) => (
-              <div key={index} className="attendee-form-card" style={{ 
-                border: '1px solid #E5E7EB', 
-                borderRadius: '12px', 
-                padding: '1rem', 
-                marginBottom: '1rem',
-                background: '#F9FAFB'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>Attendee {index + 1}</h4>
-                  {applicationData.attendees.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAttendee(index)}
-                      style={{ 
-                        background: 'transparent', 
-                        border: 'none', 
-                        color: '#EF4444', 
-                        cursor: 'pointer',
-                        padding: '0.25rem'
-                      }}
-                      title="Remove attendee"
-                    >
-                      <Icon name="close" size={16} />
-                    </button>
-                  )}
-                </div>
-                
-                <div className="form-row" style={{ marginBottom: '0.75rem' }}>
-                  <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>Full Name *</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      value={attendee.name}
-                      onChange={(e) => handleAttendeeChange(index, 'name', e.target.value)}
-                      placeholder="Enter full name"
-                      required
-                    />
+                        <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
+                          <button className="action-btn primary" disabled={submitting} onClick={() => submitApplication(b._id)}>
+                            {submitting ? 'Submitting...' : 'Submit Application'}
+                          </button>
+                          <button className="action-btn" onClick={() => setShowApplyFor(null)}>Cancel</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>Email *</label>
-                    <input
-                      type="email"
-                      className="form-input"
-                      value={attendee.email}
-                      onChange={(e) => handleAttendeeChange(index, 'email', e.target.value)}
-                      placeholder="email@example.com"
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ fontSize: '0.75rem' }}>ID Image *</label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const file = e.target.files[0];
-                      if (file) handleImageUpload(index, file);
-                    }}
-                    className="form-input"
-                    style={{ padding: '0.5rem' }}
-                    required={!attendee.idImage}
-                  />
-                  {attendee.idImage && (
-                    <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <img 
-                        src={attendee.idImage} 
-                        alt="ID preview" 
-                        style={{ width: '60px', height: '60px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #E5E7EB' }}
-                      />
-                      <span style={{ fontSize: '0.75rem', color: '#10B981' }}>
-                        <Icon name="check" size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-                        ID uploaded
-                      </span>
-                    </div>
-                  )}
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-
-          <div className="modal-footer-new">
-            <button 
-              type="button"
-              className="btn-secondary" 
-              onClick={() => {
-                setShowApplyModal(false);
-                setSelectedBazaar(null);
-                setApplicationData({
-                  boothSize: '2x2',
-                  attendees: [{ name: '', email: '', idImage: '' }]
-                });
-              }}
-            >
-              Cancel
-            </button>
-            <button 
-              type="submit" 
-              className="btn-primary"
-              disabled={applying}
-            >
-              {applying ? 'Submitting...' : 'Submit Application'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* CONFIRMATION MODAL */}
-      <ConfirmationModal
-        isOpen={confirmationModal.isOpen}
-        onClose={() => setConfirmationModal({ ...confirmationModal, isOpen: false })}
-        onConfirm={confirmationModal.onConfirm || (() => {})}
-        title={confirmationModal.title}
-        message={confirmationModal.message}
-        details={confirmationModal.details}
-        type={confirmationModal.type}
-        confirmText={confirmationModal.confirmText}
-      />
-
-      {/* LOYALTY APPLICATION MODAL */}
-      <Modal
-        isOpen={showLoyaltyModal}
-        onClose={() => {
-          setShowLoyaltyModal(false);
-          setLoyaltyFormData({ discountRate: '', promoCode: '', termsAndConditions: '' });
-          setLoyaltyMessage({ type: '', text: '' });
-        }}
-        title="Apply to Loyalty Program"
-        size="md"
-        className="loyalty-application-modal"
-      >
-        <form onSubmit={handleLoyaltyApplication} className="loyalty-application-form">
-          {loyaltyMessage.text && (
-            <div className={`modal-message-new ${loyaltyMessage.type}`} style={{ marginBottom: '1rem' }}>
-              {loyaltyMessage.text}
-            </div>
+            )
           )}
-
-          <div className="form-group">
-            <label className="form-label">Discount Rate (%) *</label>
-            <input
-              type="number"
-              className="form-input"
-              value={loyaltyFormData.discountRate}
-              onChange={(e) => setLoyaltyFormData({ ...loyaltyFormData, discountRate: e.target.value })}
-              placeholder="e.g., 10"
-              min="0"
-              max="100"
-              step="0.1"
-              required
-            />
-            <small className="form-hint">Enter a discount percentage between 0 and 100</small>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Promo Code *</label>
-            <input
-              type="text"
-              className="form-input"
-              value={loyaltyFormData.promoCode}
-              onChange={(e) => setLoyaltyFormData({ ...loyaltyFormData, promoCode: e.target.value.toUpperCase() })}
-              placeholder="e.g., GUC10"
-              required
-            />
-            <small className="form-hint">This code will be used by students to get the discount</small>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Terms and Conditions *</label>
-            <textarea
-              className="form-textarea"
-              value={loyaltyFormData.termsAndConditions}
-              onChange={(e) => setLoyaltyFormData({ ...loyaltyFormData, termsAndConditions: e.target.value })}
-              placeholder="Enter the terms and conditions for your discount offer..."
-              rows={5}
-              required
-            />
-            <small className="form-hint">Describe any restrictions, validity period, or special conditions</small>
-          </div>
-
-          <div className="modal-footer-new">
-            <button 
-              type="button"
-              className="btn-secondary" 
-              onClick={() => {
-                setShowLoyaltyModal(false);
-                setLoyaltyFormData({ discountRate: '', promoCode: '', termsAndConditions: '' });
-                setLoyaltyMessage({ type: '', text: '' });
-              }}
-            >
-              Cancel
-            </button>
-            <button 
-              type="submit" 
-              className="btn-primary"
-              disabled={submittingLoyalty}
-            >
-              {submittingLoyalty ? 'Submitting...' : 'Submit Application'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* TOAST */}
-      <Toast
-        isVisible={toast.isVisible}
-        message={toast.message}
-        type={toast.type}
-        onClose={() => setToast({ ...toast, isVisible: false })}
-        duration={toast.type === 'error' ? 6000 : 5000}
-      />
-    </DashboardLayout>
+        </div>
+      </main>
+      
+      {/* Payment Modal */}
+      {paymentModalOpen && selectedApplication && (
+        <PaymentModal
+          open={paymentModalOpen}
+          onClose={() => {
+            setPaymentModalOpen(false);
+            setSelectedApplication(null);
+          }}
+          registration={{
+            _id: selectedApplication.id,
+            kind: selectedApplication.type === 'bazaar' ? 'bazaar' : 'booth',
+            eventId: selectedApplication.id
+          }}
+          amount={selectedApplication.participationFee}
+          eventName={selectedApplication.type === 'bazaar' ? selectedApplication.bazaarName : 'Booth Setup'}
+          onPaymentSuccess={handlePaymentSuccess}
+          isVendorPayment={true}
+          applicationId={selectedApplication.id}
+          applicationType={selectedApplication.type}
+        />
+      )}
+    </div>
   );
 };
 

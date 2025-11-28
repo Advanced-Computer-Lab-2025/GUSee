@@ -3,7 +3,8 @@
 
 const HARDCODED_ADMINS = {
   'admin@guc.edu.eg': {
-    _id: 'admin-user',
+    // Use a valid 24-char hex string so Mongoose can cast to ObjectId when needed
+    _id: '000000000000000000000001',
     firstName: 'System',
     lastName: 'Administrator',
     email: 'admin@guc.edu.eg',
@@ -11,7 +12,8 @@ const HARDCODED_ADMINS = {
     status: 'active'
   },
   'events@guc.edu.eg': {
-    _id: 'event-office-user', 
+    // Use a valid 24-char hex string so Mongoose can cast to ObjectId when needed
+    _id: '000000000000000000000002', 
     firstName: 'Event',
     lastName: 'Office',
     email: 'events@guc.edu.eg',
