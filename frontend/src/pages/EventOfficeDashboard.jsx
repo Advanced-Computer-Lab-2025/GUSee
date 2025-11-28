@@ -42,6 +42,7 @@ const EventOfficeDashboard = () => {
   const [workshops, setWorkshops] = useState([]);
   const [conferences, setConferences] = useState([]);
   const [gymSessions, setGymSessions] = useState([]);
+  const [archivedEvents, setArchivedEvents] = useState([]);
   const [vendorApplications, setVendorApplications] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -132,12 +133,30 @@ const EventOfficeDashboard = () => {
         eventOfficeAPI.getGymSessions().catch(() => ({ sessions: [] })),
         eventOfficeAPI.getVendorApplications().catch(() => ({ results: [] }))
       ]);
-      
-      setBazaars(bazaarsRes?.bazaars || []);
-      setTrips(tripsRes?.trips || []);
-      setWorkshops(workshopsRes?.workshops || []);
-      setConferences(conferencesRes?.conferences || []);
-      setGymSessions(gymRes?.sessions || []);
+
+      const archivedBucket = [];
+
+      const { active: activeBazaars, archived: archivedBazaars } = partitionByArchived(bazaarsRes?.bazaars || [], 'bazaar');
+      setBazaars(activeBazaars);
+      archivedBucket.push(...archivedBazaars);
+
+      const { active: activeTrips, archived: archivedTrips } = partitionByArchived(tripsRes?.trips || [], 'trip');
+      setTrips(activeTrips);
+      archivedBucket.push(...archivedTrips);
+
+      const { active: activeWorkshops, archived: archivedWorkshops } = partitionByArchived(workshopsRes?.workshops || [], 'workshop');
+      setWorkshops(activeWorkshops);
+      archivedBucket.push(...archivedWorkshops);
+
+      const { active: activeConferences, archived: archivedConferences } = partitionByArchived(conferencesRes?.conferences || [], 'conference');
+      setConferences(activeConferences);
+      archivedBucket.push(...archivedConferences);
+
+      const { active: activeGymSessions, archived: archivedGymSessions } = partitionByArchived(gymRes?.sessions || [], 'gymSession');
+      setGymSessions(activeGymSessions);
+      archivedBucket.push(...archivedGymSessions);
+
+      setArchivedEvents(archivedBucket);
       
       // Parse vendor applications - backend returns { data: { bazaarApplications: { applications: [] }, boothApplications: { applications: [] } } }
       let apps = [];
@@ -206,6 +225,7 @@ const EventOfficeDashboard = () => {
     removeFromList(setWorkshops, idStr);
     removeFromList(setConferences, idStr);
     removeFromList(setGymSessions, idStr);
+    removeFromList(setArchivedEvents, idStr);
   };
 
   const removeEventLocally = (eventType, eventId) => {
@@ -231,6 +251,55 @@ const EventOfficeDashboard = () => {
     }
   };
 
+  const archiveEventHandlers = {
+    bazaar: eventAPI.archiveBazaar,
+    trip: eventAPI.archiveTrip,
+    workshop: eventAPI.archiveWorkshop,
+    conference: eventAPI.archiveConference
+  };
+
+  const hasEventEnded = (event) => {
+    if (!event) return false;
+    const reference = event.endDate || event.startDate;
+    if (!reference) return false;
+    return new Date(reference) < new Date();
+  };
+
+  const addToArchivedEvents = (event, eventType) => {
+    if (!event) return;
+    const normalizedType = (eventType || event.kind || '').toLowerCase();
+    const archivable = {
+      ...event,
+      kind: normalizedType || event.kind,
+      status: 'archived'
+    };
+    setArchivedEvents(prev => {
+      const idStr = cleanseId(archivable._id || archivable.id);
+      const without = prev.filter(item => cleanseId(item._id || item.id) !== idStr);
+      return [...without, archivable];
+    });
+  };
+
+  const isArchivedEvent = (event) =>
+    event?.status === 'archived' || event?.isArchived || event?.archived;
+
+  const partitionByArchived = (items = [], fallbackKind) => {
+    const active = [];
+    const archived = [];
+    items.forEach(item => {
+      const entry = { ...item };
+      if (!entry.kind && fallbackKind) {
+        entry.kind = fallbackKind;
+      }
+      if (isArchivedEvent(entry)) {
+        archived.push(entry);
+      } else {
+        active.push(entry);
+      }
+    });
+    return { active, archived };
+  };
+
   const deleteEventByType = async (eventType, eventId, eventName) => {
     const normalizedType = (eventType || '').toLowerCase();
     const handler = deleteEventHandlers[normalizedType];
@@ -254,6 +323,30 @@ const EventOfficeDashboard = () => {
     }
   };
 
+  const archiveEventByType = async (eventType, eventId, eventName) => {
+    const normalizedType = (eventType || '').toLowerCase();
+    const handler = archiveEventHandlers[normalizedType];
+    if (!handler) {
+      showToast('Unsupported event type for archiving.', 'error');
+      return;
+    }
+    if (!eventId) {
+      showToast('Event identifier missing. Please refresh and try again.', 'error');
+      return;
+    }
+
+    try {
+      await handler(eventId);
+      removeEventLocally(normalizedType, eventId);
+      addToArchivedEvents({ _id: eventId, name: eventName }, normalizedType);
+      showToast(`${eventName || 'Event'} archived successfully`, 'success');
+      setTimeout(() => loadData(), 300);
+    } catch (error) {
+      console.error('Error archiving event:', error);
+      showToast(error.message || 'Failed to archive event.', 'error');
+    }
+  };
+
   const confirmEventDeletion = (eventType, event) => {
     const eventName = event?.name || 'Event';
     const eventId = event?._id || event?.id;
@@ -272,6 +365,32 @@ const EventOfficeDashboard = () => {
       onConfirm: () => {
         setConfirmationModal(prev => ({ ...prev, isOpen: false }));
         deleteEventByType(normalizedType, eventId, eventName);
+      }
+    });
+  };
+
+  const confirmEventArchive = (eventType, event) => {
+    if (!hasEventEnded(event)) {
+      showToast('Only past events can be archived.', 'warning');
+      return;
+    }
+    const eventName = event?.name || 'Event';
+    const eventId = event?._id || event?.id;
+    const normalizedType = (eventType || event?.kind || '').toLowerCase();
+
+    setConfirmationModal({
+      isOpen: true,
+      title: `Archive ${eventName}?`,
+      message: `This moves "${eventName}" out of all live lists and into Archived Events.`,
+      details: [
+        'Only Events Office can access archived events.',
+        'You can review archived records anytime from the Archived Events tab.'
+      ],
+      type: 'info',
+      confirmText: 'Archive Event',
+      onConfirm: () => {
+        setConfirmationModal(prev => ({ ...prev, isOpen: false }));
+        archiveEventByType(normalizedType, eventId, eventName);
       }
     });
   };
@@ -619,6 +738,7 @@ const EventOfficeDashboard = () => {
     { id: 'home', label: 'Dashboard', icon: 'home', onClick: () => setActiveTab('home') },
     { divider: true, label: 'Events' },
     { id: 'browse-events', label: 'Browse Events', icon: 'calendar', onClick: () => setActiveTab('browse-events') },
+    { id: 'archived-events', label: 'Archived Events', icon: 'archive', onClick: () => setActiveTab('archived-events'), badge: archivedEvents.length || null },
     { id: 'bazaars', label: 'Bazaars', icon: 'bazaar', onClick: () => setActiveTab('bazaars'), badge: (bazaars && bazaars.length) ? bazaars.length : null },
     { id: 'trips', label: 'Trips', icon: 'trip', onClick: () => setActiveTab('trips'), badge: (trips && trips.length) ? trips.length : null },
     { id: 'workshops', label: 'Workshops', icon: 'workshop', onClick: () => setActiveTab('workshops'), badge: (workshops && workshops.length) ? workshops.filter(w => w.status === 'pending').length : null },
@@ -947,6 +1067,25 @@ const EventOfficeDashboard = () => {
                               </button>
                               <button
                                 className="btn-secondary"
+                                onClick={() => confirmEventArchive('bazaar', bazaar)}
+                                disabled={!hasEventEnded(bazaar)}
+                                style={{
+                                  width: '100%',
+                                  padding: '10px 16px',
+                                  background: hasEventEnded(bazaar) ? '#2563EB' : '#9CA3AF',
+                                  color: 'white',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  fontWeight: 600,
+                                  fontSize: '14px',
+                                  cursor: hasEventEnded(bazaar) ? 'pointer' : 'not-allowed'
+                                }}
+                                title={!hasEventEnded(bazaar) ? 'You can only archive events that have finished' : 'Move bazaar to archived list'}
+                              >
+                                Archive Bazaar
+                              </button>
+                              <button
+                                className="btn-secondary"
                                 onClick={() => confirmEventDeletion('bazaar', bazaar)}
                                 style={{
                                   width: '100%',
@@ -1074,6 +1213,25 @@ const EventOfficeDashboard = () => {
                           </button>
                           <button
                             className="btn-secondary"
+                            onClick={() => confirmEventArchive('trip', trip)}
+                            disabled={!hasEventEnded(trip)}
+                            style={{
+                              width: '100%',
+                              padding: '10px 16px',
+                              background: hasEventEnded(trip) ? '#2563EB' : '#9CA3AF',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '8px',
+                              fontWeight: 600,
+                              fontSize: '14px',
+                              cursor: hasEventEnded(trip) ? 'pointer' : 'not-allowed'
+                            }}
+                            title={!hasEventEnded(trip) ? 'You can only archive trips that have finished' : 'Move trip to archived list'}
+                          >
+                            Archive Trip
+                          </button>
+                          <button
+                            className="btn-secondary"
                             onClick={() => confirmEventDeletion('trip', trip)}
                             style={{
                               width: '100%',
@@ -1195,13 +1353,22 @@ const EventOfficeDashboard = () => {
                             )}
                           </div>
                         )}
-                        <div className="event-actions-new" style={{ marginTop: '0.5rem' }}>
+                        <div className="event-actions-new" style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem' }}>
                           <button
                             className="btn-secondary"
-                            style={{ background: '#EF4444', color: 'white', width: '100%' }}
+                            style={{ background: hasEventEnded(workshop) ? '#2563EB' : '#9CA3AF', color: 'white', flex: 1 }}
+                            disabled={!hasEventEnded(workshop)}
+                            onClick={() => confirmEventArchive('workshop', workshop)}
+                            title={!hasEventEnded(workshop) ? 'Only completed workshops can be archived' : 'Archive workshop'}
+                          >
+                            Archive
+                          </button>
+                          <button
+                            className="btn-secondary"
+                            style={{ background: '#EF4444', color: 'white', flex: 1 }}
                             onClick={() => confirmEventDeletion('workshop', workshop)}
                           >
-                            Delete Workshop
+                            Delete
                           </button>
                         </div>
                         {workshop.revisionNotes && (
@@ -1309,6 +1476,15 @@ const EventOfficeDashboard = () => {
                         >
                           <Icon name="edit" size={16} style={{ marginRight: 6 }} />
                           Edit Details
+                        </button>
+                        <button
+                          className="btn-secondary"
+                          style={{ background: hasEventEnded(conf) ? '#2563EB' : '#9CA3AF', color: '#fff' }}
+                          disabled={!hasEventEnded(conf)}
+                          onClick={() => confirmEventArchive('conference', conf)}
+                          title={!hasEventEnded(conf) ? 'Only completed conferences can be archived' : 'Archive conference'}
+                        >
+                          Archive Conference
                         </button>
                         <button
                           className="btn-secondary"
@@ -1596,6 +1772,75 @@ const EventOfficeDashboard = () => {
             </div>
           )}
 
+          {/* ARCHIVED EVENTS */}
+          {activeTab === 'archived-events' && (
+            <div className="events-page-new">
+              <div className="section-header-new">
+                <h2 className="page-title-new">
+                  <Icon name="archive" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
+                  Archived Events
+                </h2>
+                <span className="stat-badge">{archivedEvents.length} archived</span>
+              </div>
+              {archivedEvents.length > 0 ? (
+                <div className="events-grid-new">
+                  {archivedEvents
+                    .slice()
+                    .sort((a, b) => new Date(b.endDate || b.startDate || 0) - new Date(a.endDate || a.startDate || 0))
+                    .map((event, index) => (
+                      <div key={`${event._id || event.id}-${index}`} className="event-card-new" style={{ animationDelay: `${index * 0.03}s` }}>
+                        <div className="event-card-header-new">
+                          <span className="event-icon">
+                            <Icon name={event.kind || 'calendar'} size={20} />
+                          </span>
+                          <span className="event-type-tag" style={{ background: '#6B7280' }}>
+                            {event.kind || 'event'}
+                          </span>
+                        </div>
+                        <h3 className="event-title-new">{event.name || 'Untitled Event'}</h3>
+                        {event.description && (
+                          <p className="event-desc-new">
+                            {event.description.length > 120 ? `${event.description.slice(0, 120)}...` : event.description}
+                          </p>
+                        )}
+                        <div className="event-details-new">
+                          {event.startDate && (
+                            <div className="event-detail-item">
+                              <Icon name="date" size={16} />
+                              <span>{formatDate(event.startDate)}</span>
+                            </div>
+                          )}
+                          {event.endDate && (
+                            <div className="event-detail-item">
+                              <Icon name="time" size={16} />
+                              <span>Ended {formatDate(event.endDate)}</span>
+                            </div>
+                          )}
+                          {event.location && (
+                            <div className="event-detail-item">
+                              <Icon name="location" size={16} />
+                              <span>{event.location}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="event-actions-new" style={{ marginTop: 12 }}>
+                          <span className="stat-badge" style={{ background: '#E5E7EB', color: '#374151' }}>
+                            Archived
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <div className="empty-state-new full">
+                  <Icon name="archive" size={48} />
+                  <h3>No Archived Events</h3>
+                  <p>Once events finish, you can archive them here for safekeeping.</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* BROWSE EVENTS */}
           {activeTab === 'browse-events' && (
             <AllEventsView 
@@ -1607,6 +1852,15 @@ const EventOfficeDashboard = () => {
                 if (eventId) {
                   removeEventLocally(normalizedType, eventId);
                 }
+                loadData();
+              }}
+              onEventArchived={(archivedEvent, rawType) => {
+                const eventId = (archivedEvent?._id || archivedEvent?.id || '').toString();
+                const normalizedType = (rawType || archivedEvent?.kind || '').toLowerCase();
+                if (eventId) {
+                  removeEventLocally(normalizedType, eventId);
+                }
+                addToArchivedEvents(archivedEvent, normalizedType);
                 loadData();
               }}
             />

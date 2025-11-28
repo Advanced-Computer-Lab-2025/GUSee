@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { adminAPI } from '../services/api';
+import { adminAPI, eventAPI } from '../services/api';
 import BazaarVendorList from './BazaarVendorList';
 
-const AllEventsView = ({ headers, API_ROOT, searchParams = {}, onEventDeleted }) => {
+const AllEventsView = ({ headers, API_ROOT, searchParams = {}, onEventDeleted, onEventArchived }) => {
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -43,7 +43,8 @@ const AllEventsView = ({ headers, API_ROOT, searchParams = {}, onEventDeleted })
   }, []);
 
   const isAdmin = userRole === "admin";
-  const isAdminOrEventsOffice = isAdmin || userRole === "event_office";
+  const isEventsOffice = userRole === "event_office";
+  const isAdminOrEventsOffice = isAdmin || isEventsOffice;
 
   const loadEvents = async () => {
     setLoading(true);
@@ -136,6 +137,24 @@ const confirmDeleteEvent = (event) => {
   setDeleteDialog({ open: true, event, submitting: false, error: '' });
 };
 
+const [archiveDialog, setArchiveDialog] = useState({
+  open: false,
+  event: null,
+  submitting: false,
+  error: ''
+});
+
+const closeArchiveDialog = () => {
+  if (archiveDialog.submitting) return;
+  setArchiveDialog({ open: false, event: null, submitting: false, error: '' });
+};
+
+const confirmArchiveEvent = (event) => {
+  if (!isEventsOffice) return;
+  if (!hasEventPassed(event)) return;
+  setArchiveDialog({ open: true, event, submitting: false, error: '' });
+};
+
 const handleDeleteEvent = async () => {
   if (!deleteDialog.event) return;
 
@@ -213,7 +232,66 @@ const handleDeleteEvent = async () => {
   }
 };
 
-  const getEventTypeColor = (type) => {
+const archiveEndpointMap = {
+  bazaar: eventAPI.archiveBazaar,
+  trip: eventAPI.archiveTrip,
+  conference: eventAPI.archiveConference,
+  workshop: eventAPI.archiveWorkshop,
+  gymsession: eventAPI.archiveGymSession,
+  'gym-session': eventAPI.archiveGymSession,
+  gym: eventAPI.archiveGymSession
+};
+
+const hasEventPassed = (event) => {
+  const now = new Date();
+  const end = event?.endDate || event?.startDate;
+  if (!end) return false;
+  return new Date(end) < now;
+};
+
+const handleArchiveEvent = async () => {
+  if (!archiveDialog.event) return;
+  const event = archiveDialog.event;
+  const eventId = event._id || event.id;
+  const rawType = event.kind || event.type || '';
+  const normalizedType = rawType.toLowerCase();
+
+  const handler = archiveEndpointMap[normalizedType];
+  if (!handler) {
+    setArchiveDialog(prev => ({ ...prev, error: 'Unsupported event type for archiving.' }));
+    return;
+  }
+
+  if (!eventId) {
+    setArchiveDialog(prev => ({ ...prev, error: 'Missing event identifier.' }));
+    return;
+  }
+
+  try {
+    setArchiveDialog(prev => ({ ...prev, submitting: true, error: '' }));
+    await handler(eventId);
+
+    setEvents(prevEvents => prevEvents.filter(evt => {
+      const currentId = evt._id || evt.id;
+      return String(currentId) !== String(eventId);
+    }));
+
+    if (typeof onEventDeleted === 'function') {
+      onEventDeleted(event, rawType);
+    }
+    if (typeof onEventArchived === 'function') {
+      onEventArchived(event, rawType);
+    }
+
+    closeArchiveDialog();
+    loadEvents();
+  } catch (err) {
+    console.error('💥 ARCHIVE ERROR:', err);
+    setArchiveDialog(prev => ({ ...prev, submitting: false, error: err?.message || 'Failed to archive event.' }));
+  }
+};
+
+const getEventTypeColor = (type) => {
     const colors = {
       bazaar: '#4CAF50',
       trip: '#2196F3',
@@ -977,25 +1055,46 @@ const handleDeleteEvent = async () => {
                   </div>
                   
                  {/* Delete Button - Bottom Right Corner - Hide for booths */}
-                 {isAdminOrEventsOffice && event.kind !== 'booth' && (
-                  <button
-                    onClick={() => confirmDeleteEvent(event)}
-                    disabled={deleteDialog.submitting}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 6,
-                      border: '1px solid #d32f2f',
-                      background: '#fff',
-                      color: '#d32f2f',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: deleteDialog.submitting ? 'not-allowed' : 'pointer',
-                      opacity: deleteDialog.submitting ? 0.6 : 1
-                    }}
-                  >
-                    Delete
-                  </button>
-                 )}
+                 <div style={{ display: 'flex', gap: 8 }}>
+                   {isEventsOffice && event.kind !== 'booth' && (
+                     <button
+                       onClick={() => confirmArchiveEvent(event)}
+                       disabled={!hasEventPassed(event) || archiveDialog.submitting}
+                       style={{
+                         padding: '6px 12px',
+                         borderRadius: 6,
+                         border: '1px solid #2563EB',
+                         background: hasEventPassed(event) ? '#2563EB' : '#CBD5F5',
+                         color: '#fff',
+                         fontSize: 12,
+                         fontWeight: 600,
+                         cursor: hasEventPassed(event) && !archiveDialog.submitting ? 'pointer' : 'not-allowed',
+                         opacity: archiveDialog.submitting ? 0.6 : 1
+                       }}
+                     >
+                       Archive
+                     </button>
+                   )}
+                   {isAdminOrEventsOffice && event.kind !== 'booth' && (
+                     <button
+                       onClick={() => confirmDeleteEvent(event)}
+                       disabled={deleteDialog.submitting}
+                       style={{
+                         padding: '6px 12px',
+                         borderRadius: 6,
+                         border: '1px solid #d32f2f',
+                         background: '#fff',
+                         color: '#d32f2f',
+                         fontSize: 12,
+                         fontWeight: 600,
+                         cursor: deleteDialog.submitting ? 'not-allowed' : 'pointer',
+                         opacity: deleteDialog.submitting ? 0.6 : 1
+                       }}
+                     >
+                       Delete
+                     </button>
+                   )}
+                 </div>
                 </div>
               </div>
             ))}
@@ -1329,6 +1428,63 @@ const handleDeleteEvent = async () => {
               }}
             >
               {deleteDialog.submitting ? 'Deleting...' : 'Delete'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Archive Confirmation Modal */}
+      <Modal open={archiveDialog.open} onClose={closeArchiveDialog} size="sm">
+        <div style={{ paddingBottom: 8 }}>
+          <h3 style={{ marginTop: 0 }}>Archive Event</h3>
+          <p style={{ color: '#4B5563', lineHeight: 1.5 }}>
+            Archive <strong>{archiveDialog.event?.name}</strong>? This moves the event out of all live lists
+            and into the archived section (Events Office only). You can still view it later under Archived Events.
+          </p>
+          {!hasEventPassed(archiveDialog.event) && (
+            <div style={{ padding: 10, borderRadius: 8, background: '#FEF3C7', color: '#92400E', marginTop: 8 }}>
+              Only events that have already ended can be archived.
+            </div>
+          )}
+          {archiveDialog.error && (
+            <div style={{
+              marginTop: 8,
+              padding: 10,
+              borderRadius: 8,
+              background: '#FEE2E2',
+              color: '#B91C1C'
+            }}>
+              {archiveDialog.error}
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+            <button
+              onClick={closeArchiveDialog}
+              disabled={archiveDialog.submitting}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 6,
+                border: '1px solid #D1D5DB',
+                background: '#fff',
+                cursor: archiveDialog.submitting ? 'not-allowed' : 'pointer'
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleArchiveEvent}
+              disabled={!hasEventPassed(archiveDialog.event) || archiveDialog.submitting}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 6,
+                border: 'none',
+                background: '#2563EB',
+                color: '#fff',
+                fontWeight: 600,
+                cursor: !hasEventPassed(archiveDialog.event) || archiveDialog.submitting ? 'not-allowed' : 'pointer'
+              }}
+            >
+              {archiveDialog.submitting ? 'Archiving...' : 'Archive'}
             </button>
           </div>
         </div>
