@@ -120,21 +120,38 @@ const EventOfficeDashboard = () => {
         return;
       }
       
-      const [
-        bazaarsRes, 
-        tripsRes, 
-        workshopsRes, 
-        conferencesRes, 
-        gymRes,
-        vendorAppsRes
-      ] = await Promise.all([
-        eventAPI.getBazaars().catch(() => ({ bazaars: [] })),
-        eventAPI.getTrips().catch(() => ({ trips: [] })),
-        eventAPI.getWorkshops().catch(() => ({ workshops: [] })),
-        eventAPI.getConferences().catch(() => ({ conferences: [] })),
-        eventOfficeAPI.getGymSessions().catch(() => ({ sessions: [] })),
-        eventOfficeAPI.getVendorApplications().catch(() => ({ results: [] }))
+      const loadWithTimeout = (promise, timeout = 10000) => {
+        return Promise.race([
+          promise,
+          new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Request timeout')), timeout)
+          )
+        ]).catch(err => {
+          console.warn('Request failed or timed out:', err);
+          return null;
+        });
+      };
+  
+      // Load critical data first, then non-critical
+      const [bazaarsRes, tripsRes, workshopsRes] = await Promise.all([
+        loadWithTimeout(eventAPI.getBazaars()),
+        loadWithTimeout(eventAPI.getTrips()),
+        loadWithTimeout(eventAPI.getWorkshops())
       ]);
+  
+      // Load less critical data after
+      const [conferencesRes, gymRes, vendorAppsRes] = await Promise.all([
+        loadWithTimeout(eventAPI.getConferences()),
+        loadWithTimeout(eventOfficeAPI.getGymSessions()),
+        loadWithTimeout(eventOfficeAPI.getVendorApplications())
+      ]);
+  
+      // Process responses with fallbacks
+      const bazaarsData = bazaarsRes?.bazaars || [];
+      const tripsData = tripsRes?.trips || [];
+      const workshopsData = workshopsRes?.workshops || [];
+      const conferencesData = conferencesRes?.conferences || [];
+      const gymData = gymRes?.sessions || [];
 
       const archivedBucket = [];
 
@@ -1519,15 +1536,18 @@ const EventOfficeDashboard = () => {
           )}
 
           {/* VENDORS */}
-         {activeTab === 'vendors' && (
+          {activeTab === 'vendors' && (
   <div className="vendors-page-new">
     <h2 className="page-title-new">
       <Icon name="people" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
       Vendor Applications
     </h2>
     
-    {/* USE THE COMPONENT THAT SHOWS ID IMAGES */}
-    <VendorApplicationsList />
+    {/* PASS THE ALREADY LOADED DATA */}
+    <VendorApplicationsList 
+      initialApplications={vendorApplications}
+      adminView={false}
+    />
   </div>
 )}
 

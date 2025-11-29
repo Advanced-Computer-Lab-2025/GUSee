@@ -69,43 +69,57 @@ const getRegistrationCount = (doc) => {
 router.get('/bazaars', async (req, res) => {
   try {
     console.log('📋 Fetching all bazaars...');
-    const BazaarApplication = require('../models/BazaarApplication');
     
-    const bazaars = await Bazaar.find({ deleted: { $ne: true } }).sort({ createdAt: -1 }).lean();
+    // Get bazaars first
+    const bazaars = await Bazaar.find({ deleted: { $ne: true } })
+      .sort({ createdAt: -1 })
+      .lean();
+    
     console.log(`✅ Found ${bazaars.length} bazaars`);
 
-    // Fetch approved vendors for each bazaar
-    const bazaarsWithVendors = await Promise.all(
-      bazaars.map(async (bazaar) => {
-        // Get all approved applications for this bazaar
-        const approvedApplications = await BazaarApplication.find({
-          bazaarId: bazaar._id,
-          status: 'approved',
-          cancelled: { $ne: true }
-        })
-          .populate('vendorId', 'companyName email logo status')
-          .select('vendorId boothSize attendees participationFee paymentStatus')
-          .lean();
+    // Get all approved applications in one query instead of per-bazaar
+    const bazaarIds = bazaars.map(b => b._id);
+    const approvedApplications = await BazaarApplication.find({
+      bazaarId: { $in: bazaarIds },
+      status: 'approved',
+      cancelled: { $ne: true }
+    })
+    .populate('vendorId', 'companyName email logo status')
+    .select('vendorId boothSize attendees participationFee paymentStatus bazaarId')
+    .lean();
 
-        // Format vendors list
-        const vendors = approvedApplications.map(app => ({
-          _id: app.vendorId?._id || app.vendorId,
-          companyName: app.vendorId?.companyName || 'Unknown Vendor',
-          email: app.vendorId?.email || '',
-          logo: app.vendorId?.logo || null,
-          boothSize: app.boothSize,
-          attendees: app.attendees || [],
-          participationFee: app.participationFee || 0,
-          paymentStatus: app.paymentStatus || 'pending'
-        }));
+    // Group applications by bazaarId for efficient lookup
+    const applicationsByBazaar = {};
+    approvedApplications.forEach(app => {
+      const bazaarId = app.bazaarId.toString();
+      if (!applicationsByBazaar[bazaarId]) {
+        applicationsByBazaar[bazaarId] = [];
+      }
+      applicationsByBazaar[bazaarId].push(app);
+    });
 
-        return {
-          ...bazaar,
-          vendors: vendors,
-          vendorCount: vendors.length
-        };
-      })
-    );
+    // Build response with vendors
+    const bazaarsWithVendors = bazaars.map(bazaar => {
+      const bazaarId = bazaar._id.toString();
+      const applications = applicationsByBazaar[bazaarId] || [];
+      
+      const vendors = applications.map(app => ({
+        _id: app.vendorId?._id || app.vendorId,
+        companyName: app.vendorId?.companyName || 'Unknown Vendor',
+        email: app.vendorId?.email || '',
+        logo: app.vendorId?.logo || null,
+        boothSize: app.boothSize,
+        attendees: app.attendees || [],
+        participationFee: app.participationFee || 0,
+        paymentStatus: app.paymentStatus || 'pending'
+      }));
+
+      return {
+        ...bazaar,
+        vendors: vendors,
+        vendorCount: vendors.length
+      };
+    });
 
     res.json({
       message: 'Bazaars fetched successfully',
