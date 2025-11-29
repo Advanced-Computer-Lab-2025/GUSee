@@ -853,7 +853,8 @@ const VendorDashboard = () => {
                           fontSize: '12px',
                           fontWeight: '600'
                         }}>
-                          ✓ Approved
+                          <Icon name="success" size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+                          Approved
                         </span>
                       </div>
                       
@@ -1694,6 +1695,7 @@ const VendorDashboard = () => {
           setSelectedBazaar(null);
           setForm({ boothSize: '2x2', attendees: [{ name: '', email: '', idImage: '' }] });
           setError('');
+          setMessage({ type: '', text: '' });
         }}
         title={selectedBazaar ? `Apply to ${selectedBazaar.name}` : 'Apply to Bazaar'}
         size="lg"
@@ -1779,7 +1781,10 @@ const VendorDashboard = () => {
                           alt="ID Preview" 
                           style={{ maxWidth: '200px', maxHeight: '150px', border: '1px solid #ddd', borderRadius: '8px', objectFit: 'cover' }}
                         />
-                        <p style={{ fontSize: '12px', color: '#28a745', marginTop: 8, fontWeight: 500 }}>✓ ID uploaded successfully</p>
+                        <p style={{ fontSize: '12px', color: '#28a745', marginTop: 8, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <Icon name="success" size={14} />
+                          ID uploaded successfully
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1807,6 +1812,12 @@ const VendorDashboard = () => {
               )}
             </div>
 
+            {message.text && (
+              <div className={`modal-message-new ${message.type}`}>
+                {message.text}
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', paddingTop: '1rem', borderTop: '1px solid #e5e7eb' }}>
               <button 
                 className="btn-secondary" 
@@ -1815,6 +1826,7 @@ const VendorDashboard = () => {
                   setSelectedBazaar(null);
                   setForm({ boothSize: '2x2', attendees: [{ name: '', email: '', idImage: '' }] });
                   setError('');
+                  setMessage({ type: '', text: '' });
                 }}
                 disabled={submitting}
                 style={{ padding: '10px 20px' }}
