@@ -2103,17 +2103,27 @@ export const eventOfficeAPI = {
   // Get all vendors (for polls)
   getAllVendors: async () => {
     const sessionId = getSessionId();
+  
+    // Always send Content-Type
+    const headers = {
+      'Content-Type': 'application/json',
+    };
+  
+    // Only send auth headers if there is a REAL session
+    if (sessionId) {
+      headers['session-id'] = sessionId;
+      headers['Authorization'] = `Session ${sessionId}`;
+    }
+  
     const response = await fetch(`${API_BASE}/vendor`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      credentials: 'include'
+      headers,
+      credentials: 'include',
     });
+  
     return handleResponse(response);
   },
+  
 
   // Vendor Applications
   getVendorApplications: async () => {
@@ -2320,20 +2330,35 @@ export const eventOfficeAPI = {
   },
 
   // Vendor Polls
-  createVendorPoll: async (pollData) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/polls`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      credentials: 'include',
-      body: JSON.stringify(pollData)
-    });
-    return handleResponse(response);
-  },
+// Vendor Polls
+
+// Vendor Polls
+createVendorPoll: async (pollData) => {
+  const sessionId = getSessionId();
+
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+
+  // Only send auth headers if we actually have a session
+  if (sessionId) {
+    headers['session-id'] = sessionId;
+    headers['Authorization'] = `Session ${sessionId}`;
+  }
+
+  const response = await fetch(`${API_BASE}/polls`, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: JSON.stringify(pollData),
+  });
+
+  return handleResponse(response);
+},
+
+
+
+
 
   createGymSession: async (sessionData) => {
     const sessionId = getSessionId();

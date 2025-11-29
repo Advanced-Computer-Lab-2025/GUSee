@@ -1,23 +1,23 @@
+// vendorPollRoutes.js
 const express = require('express');
 const router = express.Router();
 const vendorPollController = require('../controllers/vendorPollController');
 const requireLogin = require('../middleware/requireLogin');
 const requireEventOffice = require('../middleware/requireEventOffice');
 
-// ---- Public / read-only poll routes (NO login) ----
+// ----- Public / student-facing -----
 router.get('/active', vendorPollController.getActivePolls);
+router.get('/:pollId', vendorPollController.getPollById);
 router.get('/:pollId/results', vendorPollController.getPollResults);
 
-// If you want poll details to be public too, use this:
-router.get('/:pollId', vendorPollController.getPollById);
-
-// ---- Voting routes (still require login; students/staff must be logged in) ----
+// ----- Voting (must be logged in as student) -----
 router.post('/vote', requireLogin, vendorPollController.voteForVendor);
 router.post('/remove-vote', requireLogin, vendorPollController.removeVote);
 
-// ---- Admin/Event Office routes (NO auth middleware to avoid session error) ----
-router.post('/', vendorPollController.createVendorPoll);
-router.get('/', vendorPollController.getAllPolls);
-router.patch('/:pollId/close', vendorPollController.closePoll);
+// ----- Admin / Event Office (NO middleware for create/list/close) -----
+router.post('/', vendorPollController.createVendorPoll);       // CREATE poll
+router.get('/', vendorPollController.getAllPolls);            // LIST all polls
+router.patch('/:pollId/close', vendorPollController.closePoll); // CLOSE poll
 
 module.exports = router;
+

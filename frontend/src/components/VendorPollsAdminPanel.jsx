@@ -78,12 +78,12 @@ export default function VendorPollsAdminPanel() {
   useEffect(() => {
     loadVendors();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startDate, endDate]);
+  }, []);
   
   const loadPolls = async () => {
     try {
-      setLoading(true);
-      setError('');
+      // setLoading(true);
+      // setError('');
       const res = await fetch(`${API_ROOT}/api/polls/active`, {
         headers: authHeaders,
         credentials: 'include',
