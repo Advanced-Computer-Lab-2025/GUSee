@@ -7,30 +7,9 @@ import ConfirmationModal from '../components/ConfirmationModal';
 import Toast from '../components/Toast';
 import GymSessionManagement from '../components/GymSessionManagement';
 import EventOfficeVendorPollsView from '../components/EventOfficeVendorPollsView';
-import AllEventsView from '../components/AllEventsView';
-import EditBazaarForm from '../components/EditBazaarForm';
-import EditTripForm from '../components/EditTripForm';
-import EditConferenceForm from '../components/EditConferenceForm';
-import { resolveConferenceLocation, getConferenceLocationLabel } from '../utils/conferenceLocation';
 import { Icon, Icons } from '../utils/icons';
 import './StudentDashboard.css';
 import './EventOfficeDashboard.css';
-// In your current EventOfficeDashboard imports, ensure you have:
-import VendorApplicationsList from '../components/VendorApplicationsList';
-
-// API base for direct calls
-const API_ROOT = (import.meta?.env?.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
-
-// Get auth headers helper
-const getAuthHeaders = () => {
-  const sessionId = localStorage.getItem("sessionId") || "";
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Session ${sessionId}`,
-    "x-session-id": sessionId,
-    "session-id": sessionId,
-  };
-};
 
 const EventOfficeDashboard = () => {
   const [activeTab, setActiveTab] = useState('home');
@@ -39,12 +18,10 @@ const EventOfficeDashboard = () => {
   
   // Data
   const [bazaars, setBazaars] = useState([]);
-  const [expandedBazaarVendors, setExpandedBazaarVendors] = useState({});
   const [trips, setTrips] = useState([]);
   const [workshops, setWorkshops] = useState([]);
   const [conferences, setConferences] = useState([]);
   const [gymSessions, setGymSessions] = useState([]);
-  const [archivedEvents, setArchivedEvents] = useState([]);
   const [vendorApplications, setVendorApplications] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -78,12 +55,6 @@ const EventOfficeDashboard = () => {
   const [showEditRequestModal, setShowEditRequestModal] = useState(false);
   const [editRequestItem, setEditRequestItem] = useState(null);
   const [revisionNotes, setRevisionNotes] = useState('');
-  const [showEditBazaarModal, setShowEditBazaarModal] = useState(false);
-  const [editingBazaar, setEditingBazaar] = useState(null);
-  const [showEditTripModal, setShowEditTripModal] = useState(false);
-  const [editingTrip, setEditingTrip] = useState(null);
-  const [showEditConferenceModal, setShowEditConferenceModal] = useState(false);
-  const [editingConference, setEditingConference] = useState(null);
   
   // Toast and Confirmation
   const [toast, setToast] = useState({ isVisible: false, message: '', type: 'info' });
@@ -110,55 +81,84 @@ const EventOfficeDashboard = () => {
     }
   }, []);
 
+  // Helper function to add timeout to API calls
+  const withTimeout = (promise, timeoutMs = 10000, fallback = null) => {
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error(`Request timeout after ${timeoutMs}ms`)), timeoutMs)
+      )
+    ]).catch(err => {
+      console.warn('Request timeout or error:', err.message);
+      return fallback;
+    });
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
+      setError(null);
       const sessionId = localStorage.getItem('sessionId');
       if (!sessionId) {
         showToast('Session expired. Please log in again.', 'error');
         setTimeout(() => window.location.href = '/auth', 2000);
+        setLoading(false);
         return;
       }
       
-      const [
-        bazaarsRes, 
-        tripsRes, 
-        workshopsRes, 
-        conferencesRes, 
-        gymRes,
-        vendorAppsRes
-      ] = await Promise.all([
-        eventAPI.getBazaars().catch(() => ({ bazaars: [] })),
-        eventAPI.getTrips().catch(() => ({ trips: [] })),
-        eventAPI.getWorkshops().catch(() => ({ workshops: [] })),
-        eventAPI.getConferences().catch(() => ({ conferences: [] })),
-        eventOfficeAPI.getGymSessions().catch(() => ({ sessions: [] })),
-        eventOfficeAPI.getVendorApplications().catch(() => ({ results: [] }))
+      console.log('🔄 [EventOfficeDashboard] Starting data load...');
+      
+      // Use Promise.allSettled with timeouts to ensure all requests complete
+      const results = await Promise.allSettled([
+        withTimeout(eventAPI.getBazaars(), 10000, { bazaars: [] }).catch(err => { 
+          console.error('❌ Bazaars error:', err); 
+          return { bazaars: [] }; 
+        }),
+        withTimeout(eventAPI.getTrips(), 10000, { trips: [] }).catch(err => { 
+          console.error('❌ Trips error:', err); 
+          return { trips: [] }; 
+        }),
+        withTimeout(eventAPI.getWorkshops(), 10000, { workshops: [] }).catch(err => { 
+          console.error('❌ Workshops error:', err); 
+          return { workshops: [] }; 
+        }),
+        withTimeout(eventAPI.getConferences(), 10000, { conferences: [] }).catch(err => { 
+          console.error('❌ Conferences error:', err); 
+          return { conferences: [] }; 
+        }),
+        withTimeout(eventOfficeAPI.getGymSessions(), 10000, { sessions: [] }).catch(err => { 
+          console.error('❌ Gym sessions error:', err); 
+          return { sessions: [] }; 
+        }),
+        withTimeout(eventOfficeAPI.getVendorApplications(), 10000, { data: { bazaarApplications: { applications: [] }, boothApplications: { applications: [] } } }).catch(err => { 
+          console.error('❌ Vendor apps error:', err); 
+          return { data: { bazaarApplications: { applications: [] }, boothApplications: { applications: [] } } }; 
+        })
       ]);
-
-      const archivedBucket = [];
-
-      const { active: activeBazaars, archived: archivedBazaars } = partitionByArchived(bazaarsRes?.bazaars || [], 'bazaar');
-      setBazaars(activeBazaars);
-      archivedBucket.push(...archivedBazaars);
-
-      const { active: activeTrips, archived: archivedTrips } = partitionByArchived(tripsRes?.trips || [], 'trip');
-      setTrips(activeTrips);
-      archivedBucket.push(...archivedTrips);
-
-      const { active: activeWorkshops, archived: archivedWorkshops } = partitionByArchived(workshopsRes?.workshops || [], 'workshop');
-      setWorkshops(activeWorkshops);
-      archivedBucket.push(...archivedWorkshops);
-
-      const { active: activeConferences, archived: archivedConferences } = partitionByArchived(conferencesRes?.conferences || [], 'conference');
-      setConferences(activeConferences);
-      archivedBucket.push(...archivedConferences);
-
-      const { active: activeGymSessions, archived: archivedGymSessions } = partitionByArchived(gymRes?.sessions || [], 'gymSession');
-      setGymSessions(activeGymSessions);
-      archivedBucket.push(...archivedGymSessions);
-
-      setArchivedEvents(archivedBucket);
+      
+      console.log('✅ [EventOfficeDashboard] All API calls completed');
+      
+      // Extract results safely
+      const bazaarsRes = results[0].status === 'fulfilled' ? results[0].value : { bazaars: [] };
+      const tripsRes = results[1].status === 'fulfilled' ? results[1].value : { trips: [] };
+      const workshopsRes = results[2].status === 'fulfilled' ? results[2].value : { workshops: [] };
+      const conferencesRes = results[3].status === 'fulfilled' ? results[3].value : { conferences: [] };
+      const gymRes = results[4].status === 'fulfilled' ? results[4].value : { sessions: [] };
+      const vendorAppsRes = results[5].status === 'fulfilled' ? results[5].value : { data: { bazaarApplications: { applications: [] }, boothApplications: { applications: [] } } };
+      
+      console.log('📊 [EventOfficeDashboard] Setting state with data:', {
+        bazaars: bazaarsRes?.bazaars?.length || 0,
+        trips: tripsRes?.trips?.length || 0,
+        workshops: workshopsRes?.workshops?.length || 0,
+        conferences: conferencesRes?.conferences?.length || 0,
+        gymSessions: gymRes?.sessions?.length || 0
+      });
+      
+      setBazaars(bazaarsRes?.bazaars || []);
+      setTrips(tripsRes?.trips || []);
+      setWorkshops(workshopsRes?.workshops || []);
+      setConferences(conferencesRes?.conferences || []);
+      setGymSessions(gymRes?.sessions || []);
       
       // Parse vendor applications - backend returns { data: { bazaarApplications: { applications: [] }, boothApplications: { applications: [] } } }
       let apps = [];
@@ -183,218 +183,32 @@ const EventOfficeDashboard = () => {
       console.log(`📋 Total vendor applications: ${apps.length}`);
       setVendorApplications(apps);
 
-      // Load notifications
-      try {
-        const notifsRes = await notificationAPI.getNotifications({ limit: 50 }).catch(() => ({ notifications: [] }));
-        const notifs = notifsRes?.notifications || notifsRes || [];
-        setNotifications(Array.isArray(notifs) ? notifs : []);
-        setUnreadCount(notifsRes?.unreadCount || notifs.filter(n => !n.isRead).length);
-      } catch (e) {
-        console.error('Notifications error:', e);
-        setNotifications([]);
-        setUnreadCount(0);
-      }
+      // Load notifications separately with timeout (non-blocking)
+      withTimeout(notificationAPI.getNotifications({ limit: 50 }), 5000, { notifications: [] })
+        .then(notifsRes => {
+          const notifs = notifsRes?.notifications || notifsRes || [];
+          setNotifications(Array.isArray(notifs) ? notifs : []);
+          setUnreadCount(notifsRes?.unreadCount || notifs.filter(n => !n.isRead).length);
+        })
+        .catch(e => {
+          console.error('Notifications error:', e);
+          setNotifications([]);
+          setUnreadCount(0);
+        });
+      
+      console.log('✅ [EventOfficeDashboard] Data load complete');
     } catch (error) {
-      console.error('Error loading data:', error);
-      showToast('Failed to load data. Please refresh.', 'error');
+      console.error('❌ [EventOfficeDashboard] Error loading data:', error);
+      setError(error.message || 'Failed to load data');
+      showToast('Failed to load some data. Please refresh.', 'error');
     } finally {
+      console.log('🏁 [EventOfficeDashboard] Setting loading to false');
       setLoading(false);
     }
   };
 
   const showToast = (message, type = 'info') => {
     setToast({ isVisible: true, message, type });
-  };
-
-  const deleteEventHandlers = {
-    bazaar: eventAPI.deleteBazaar,
-    trip: eventAPI.deleteTrip,
-    workshop: eventAPI.deleteWorkshop,
-    conference: eventAPI.deleteConference
-  };
-
-  const cleanseId = (value) => (value ? value.toString() : '');
-
-  const removeFromList = (setter, idStr) => {
-    setter(prev => prev.filter(item => cleanseId(item?._id || item?.id) !== idStr));
-  };
-
-  const removeEventEverywhere = (eventId) => {
-    if (!eventId) return;
-    const idStr = cleanseId(eventId);
-    removeFromList(setBazaars, idStr);
-    removeFromList(setTrips, idStr);
-    removeFromList(setWorkshops, idStr);
-    removeFromList(setConferences, idStr);
-    removeFromList(setGymSessions, idStr);
-    removeFromList(setArchivedEvents, idStr);
-  };
-
-  const removeEventLocally = (eventType, eventId) => {
-    if (!eventId) return;
-    const idStr = cleanseId(eventId);
-    const type = (eventType || '').toLowerCase();
-    switch (type) {
-      case 'bazaar':
-        removeFromList(setBazaars, idStr);
-        break;
-      case 'trip':
-        removeFromList(setTrips, idStr);
-        break;
-      case 'workshop':
-        removeFromList(setWorkshops, idStr);
-        break;
-      case 'conference':
-        removeFromList(setConferences, idStr);
-        break;
-      default:
-        removeEventEverywhere(idStr);
-        break;
-    }
-  };
-
-  const archiveEventHandlers = {
-    bazaar: eventAPI.archiveBazaar,
-    trip: eventAPI.archiveTrip,
-    workshop: eventAPI.archiveWorkshop,
-    conference: eventAPI.archiveConference
-  };
-
-  const hasEventEnded = (event) => {
-    if (!event) return false;
-    const reference = event.endDate || event.startDate;
-    if (!reference) return false;
-    return new Date(reference) < new Date();
-  };
-
-  const addToArchivedEvents = (event, eventType) => {
-    if (!event) return;
-    const normalizedType = (eventType || event.kind || '').toLowerCase();
-    const archivable = {
-      ...event,
-      kind: normalizedType || event.kind,
-      status: 'archived'
-    };
-    setArchivedEvents(prev => {
-      const idStr = cleanseId(archivable._id || archivable.id);
-      const without = prev.filter(item => cleanseId(item._id || item.id) !== idStr);
-      return [...without, archivable];
-    });
-  };
-
-  const isArchivedEvent = (event) =>
-    event?.status === 'archived' || event?.isArchived || event?.archived;
-
-  const partitionByArchived = (items = [], fallbackKind) => {
-    const active = [];
-    const archived = [];
-    items.forEach(item => {
-      const entry = { ...item };
-      if (!entry.kind && fallbackKind) {
-        entry.kind = fallbackKind;
-      }
-      if (isArchivedEvent(entry)) {
-        archived.push(entry);
-      } else {
-        active.push(entry);
-      }
-    });
-    return { active, archived };
-  };
-
-  const deleteEventByType = async (eventType, eventId, eventName) => {
-    const normalizedType = (eventType || '').toLowerCase();
-    const handler = deleteEventHandlers[normalizedType];
-    if (!handler) {
-      showToast('Unsupported event type for deletion.', 'error');
-      return;
-    }
-    if (!eventId) {
-      showToast('Event identifier missing. Please refresh and try again.', 'error');
-      return;
-    }
-
-    try {
-      await handler(eventId);
-      removeEventLocally(normalizedType, eventId);
-      showToast(`${eventName || 'Event'} deleted successfully`, 'success');
-      setTimeout(() => loadData(), 300);
-    } catch (error) {
-      console.error('Error deleting event:', error);
-      showToast(error.message || 'Failed to delete event.', 'error');
-    }
-  };
-
-  const archiveEventByType = async (eventType, eventId, eventName) => {
-    const normalizedType = (eventType || '').toLowerCase();
-    const handler = archiveEventHandlers[normalizedType];
-    if (!handler) {
-      showToast('Unsupported event type for archiving.', 'error');
-      return;
-    }
-    if (!eventId) {
-      showToast('Event identifier missing. Please refresh and try again.', 'error');
-      return;
-    }
-
-    try {
-      await handler(eventId);
-      removeEventLocally(normalizedType, eventId);
-      addToArchivedEvents({ _id: eventId, name: eventName }, normalizedType);
-      showToast(`${eventName || 'Event'} archived successfully`, 'success');
-      setTimeout(() => loadData(), 300);
-    } catch (error) {
-      console.error('Error archiving event:', error);
-      showToast(error.message || 'Failed to archive event.', 'error');
-    }
-  };
-
-  const confirmEventDeletion = (eventType, event) => {
-    const eventName = event?.name || 'Event';
-    const eventId = event?._id || event?.id;
-    const normalizedType = (eventType || event?.kind || '').toLowerCase();
-
-    setConfirmationModal({
-      isOpen: true,
-      title: `Delete ${eventName}?`,
-      message: `This will permanently remove "${eventName}" and all of its registrations.`,
-      details: [
-        'This action cannot be undone.',
-        'The event will disappear from all dashboards and lists.'
-      ],
-      type: 'danger',
-      confirmText: 'Delete Event',
-      onConfirm: () => {
-        setConfirmationModal(prev => ({ ...prev, isOpen: false }));
-        deleteEventByType(normalizedType, eventId, eventName);
-      }
-    });
-  };
-
-  const confirmEventArchive = (eventType, event) => {
-    if (!hasEventEnded(event)) {
-      showToast('Only past events can be archived.', 'warning');
-      return;
-    }
-    const eventName = event?.name || 'Event';
-    const eventId = event?._id || event?.id;
-    const normalizedType = (eventType || event?.kind || '').toLowerCase();
-
-    setConfirmationModal({
-      isOpen: true,
-      title: `Archive ${eventName}?`,
-      message: `This moves "${eventName}" out of all live lists and into Archived Events.`,
-      details: [
-        'Only Events Office can access archived events.',
-        'You can review archived records anytime from the Archived Events tab.'
-      ],
-      type: 'info',
-      confirmText: 'Archive Event',
-      onConfirm: () => {
-        setConfirmationModal(prev => ({ ...prev, isOpen: false }));
-        archiveEventByType(normalizedType, eventId, eventName);
-      }
-    });
   };
 
   const formatDate = (date) => {
@@ -423,7 +237,7 @@ const EventOfficeDashboard = () => {
 
   const openCreateModal = (type) => {
     setCreateType(type);
-    setFormData(type === 'conference' ? { fundingSource: 'GUC' } : {});
+    setFormData({});
     setShowCreateModal(true);
   };
 
@@ -434,33 +248,9 @@ const EventOfficeDashboard = () => {
       const payload = {
         ...formData,
         capacity: formData.capacity ? parseInt(formData.capacity) : undefined,
+        price: formData.price ? parseFloat(formData.price) : 0,
         registrationDeadline: formData.registrationDeadline || formData.endDate
       };
-
-    if (createType === 'trip') {
-      payload.price = formData.price ? parseFloat(formData.price) : 0;
-    } else {
-      delete payload.price;
-    }
-
-    if (createType === 'conference') {
-      payload.requiredBudget = formData.requiredBudget ? parseFloat(formData.requiredBudget) : undefined;
-      payload.fundingSource = formData.fundingSource || 'GUC';
-    }
-
-    payload.location = (formData.location || '').trim();
-
-    if (createType === 'conference') {
-      const { location: normalizedLocation, venue } = resolveConferenceLocation(formData.location);
-      payload.location = normalizedLocation;
-      if (venue) {
-        payload.venue = venue;
-      } else {
-        delete payload.venue;
-      }
-    } else if (!payload.location) {
-      payload.location = undefined;
-    }
       
       switch (createType) {
         case 'bazaar':
@@ -739,8 +529,6 @@ const EventOfficeDashboard = () => {
   const menuItems = [
     { id: 'home', label: 'Dashboard', icon: 'home', onClick: () => setActiveTab('home') },
     { divider: true, label: 'Events' },
-    { id: 'browse-events', label: 'Browse Events', icon: 'calendar', onClick: () => setActiveTab('browse-events') },
-    { id: 'archived-events', label: 'Archived Events', icon: 'archive', onClick: () => setActiveTab('archived-events'), badge: archivedEvents.length || null },
     { id: 'bazaars', label: 'Bazaars', icon: 'bazaar', onClick: () => setActiveTab('bazaars'), badge: (bazaars && bazaars.length) ? bazaars.length : null },
     { id: 'trips', label: 'Trips', icon: 'trip', onClick: () => setActiveTab('trips'), badge: (trips && trips.length) ? trips.length : null },
     { id: 'workshops', label: 'Workshops', icon: 'workshop', onClick: () => setActiveTab('workshops'), badge: (workshops && workshops.length) ? workshops.filter(w => w.status === 'pending').length : null },
@@ -908,207 +696,30 @@ const EventOfficeDashboard = () => {
               </div>
               {bazaars.length > 0 ? (
                 <div className="events-grid-new">
-                  {bazaars.map((bazaar, i) => {
-                    const vendors = bazaar.vendors || [];
-                    const vendorCount = bazaar.vendorCount || vendors.length || 0;
-                    const isExpanded = expandedBazaarVendors[bazaar._id] || false;
-                    
-                    return (
-                      <div key={bazaar._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
-                        <div className="event-card-header-new">
-                          <span className="event-icon">
-                            <Icon name="bazaar" size={20} />
-                          </span>
-                          <span className="event-type-tag" style={{ background: getStatusColor(bazaar.status || 'active') }}>
-                            {bazaar.status || 'active'}
-                          </span>
-                        </div>
-                        <h3 className="event-title-new">{bazaar.name}</h3>
-                        <p className="event-desc-new">{bazaar.description || 'No description'}</p>
-                        <div className="event-details-new">
-                          <div className="event-detail-item">
-                            <Icon name="date" size={16} />
-                            <span>{formatDate(bazaar.startDate)}</span>
-                          </div>
-                          <div className="event-detail-item">
-                            <Icon name="location" size={16} />
-                            <span>{bazaar.location || 'N/A'}</span>
-                          </div>
-                          <div className="event-detail-item">
-                            <Icon name="vendor" size={16} />
-                            <span>{vendorCount} Registered Vendor{vendorCount !== 1 ? 's' : ''}</span>
-                          </div>
-                        </div>
-                        
-                        {/* Vendor List Section */}
-                        {vendorCount > 0 && (
-                          <div style={{ marginTop: 12, borderTop: '1px solid #E5E7EB', paddingTop: 12 }}>
-                            <button
-                              onClick={() => setExpandedBazaarVendors({
-                                ...expandedBazaarVendors,
-                                [bazaar._id]: !isExpanded
-                              })}
-                              style={{
-                                width: '100%',
-                                padding: '8px 12px',
-                                background: '#F9FAFB',
-                                border: '1px solid #E5E7EB',
-                                borderRadius: 6,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                fontSize: 14,
-                                fontWeight: 500,
-                                color: '#374151'
-                              }}
-                            >
-                              <span>
-                                <Icon name="vendor" size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />
-                                View Registered Vendors ({vendorCount})
-                              </span>
-                              <span>{isExpanded ? '▼' : '▶'}</span>
-                            </button>
-                            
-                            {isExpanded && (
-                              <div style={{ marginTop: 12, maxHeight: '300px', overflowY: 'auto' }}>
-                                {vendors.length > 0 ? (
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                                    {vendors.map((vendor, idx) => {
-                                      const companyName = vendor.companyName || vendor.name || 'Unknown Vendor';
-                                      return (
-                                        <div
-                                          key={vendor._id || idx}
-                                          style={{
-                                            padding: '8px 12px',
-                                            background: '#F3F4F6',
-                                            borderRadius: 6,
-                                            fontSize: 14,
-                                            color: '#374151',
-                                            fontWeight: 500
-                                          }}
-                                        >
-                                          {companyName}
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                ) : (
-                                  <div style={{ textAlign: 'center', padding: 16, color: '#6B7280', fontSize: 14 }}>
-                                    No vendors found
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                        
-                        {vendorCount === 0 && (
-                          <div style={{ 
-                            marginTop: 12, 
-                            padding: 12, 
-                            background: '#FEF3C7', 
-                            borderRadius: 6,
-                            fontSize: 13,
-                            color: '#92400E',
-                            textAlign: 'center'
-                          }}>
-                            No vendors registered yet
-                          </div>
-                        )}
-                        
-                        {/* Edit Button - Only show if start date has not passed */}
-                        {(() => {
-                          if (!bazaar.startDate) {
-                            return null; // Don't show button if no start date
-                          }
-                          const bazaarStartDate = new Date(bazaar.startDate);
-                          const now = new Date();
-                          // Can edit only if start date is in the future (has not passed yet)
-                          const canEdit = bazaarStartDate > now;
-                          
-                          return (
-                            <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB', display: 'flex', gap: 8, flexDirection: 'column' }}>
-                              <button 
-                                className="btn-primary"
-                                onClick={() => {
-                                  // Double-check that editing is allowed before opening modal
-                                  const bazaarStartDate = new Date(bazaar.startDate);
-                                  const now = new Date();
-                                  if (bazaarStartDate <= now) {
-                                    showToast('Cannot edit bazaar that has already started', 'error');
-                                    return;
-                                  }
-                                  setEditingBazaar(bazaar);
-                                  setShowEditBazaarModal(true);
-                                }}
-                                disabled={!canEdit}
-                                style={{
-                                  width: '100%',
-                                  padding: '10px 16px',
-                                  background: canEdit ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#9CA3AF',
-                                  color: 'white',
-                                  border: 'none',
-                                  borderRadius: '8px',
-                                  fontWeight: 600,
-                                  fontSize: '14px',
-                                  cursor: canEdit ? 'pointer' : 'not-allowed',
-                                  transition: 'all 0.2s',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  gap: '8px',
-                                  opacity: canEdit ? 1 : 0.6
-                                }}
-                                onMouseEnter={(e) => canEdit && (e.target.style.opacity = '0.9')}
-                                onMouseLeave={(e) => canEdit && (e.target.style.opacity = '1')}
-                                title={!canEdit ? 'Cannot edit bazaar that has already started' : 'Edit bazaar details'}
-                              >
-                                <Icon name="edit" size={16} />
-                                {canEdit ? 'Edit Bazaar' : 'Bazaar Started'}
-                              </button>
-                              <button
-                                className="btn-secondary"
-                                onClick={() => confirmEventArchive('bazaar', bazaar)}
-                                disabled={!hasEventEnded(bazaar)}
-                                style={{
-                                  width: '100%',
-                                  padding: '10px 16px',
-                                  background: hasEventEnded(bazaar) ? '#2563EB' : '#9CA3AF',
-                                  color: 'white',
-                                  border: 'none',
-                                  borderRadius: '8px',
-                                  fontWeight: 600,
-                                  fontSize: '14px',
-                                  cursor: hasEventEnded(bazaar) ? 'pointer' : 'not-allowed'
-                                }}
-                                title={!hasEventEnded(bazaar) ? 'You can only archive events that have finished' : 'Move bazaar to archived list'}
-                              >
-                                Archive Bazaar
-                              </button>
-                              <button
-                                className="btn-secondary"
-                                onClick={() => confirmEventDeletion('bazaar', bazaar)}
-                                style={{
-                                  width: '100%',
-                                  padding: '10px 16px',
-                                  background: '#EF4444',
-                                  color: 'white',
-                                  border: 'none',
-                                  borderRadius: '8px',
-                                  fontWeight: 600,
-                                  fontSize: '14px',
-                                  cursor: 'pointer'
-                                }}
-                              >
-                                Delete Bazaar
-                              </button>
-                            </div>
-                          );
-                        })()}
+                  {bazaars.map((bazaar, i) => (
+                    <div key={bazaar._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
+                      <div className="event-card-header-new">
+                        <span className="event-icon">
+                          <Icon name="bazaar" size={20} />
+                        </span>
+                        <span className="event-type-tag" style={{ background: getStatusColor(bazaar.status || 'active') }}>
+                          {bazaar.status || 'active'}
+                        </span>
                       </div>
-                    );
-                  })}
+                      <h3 className="event-title-new">{bazaar.name}</h3>
+                      <p className="event-desc-new">{bazaar.description || 'No description'}</p>
+                      <div className="event-details-new">
+                        <div className="event-detail-item">
+                          <Icon name="date" size={16} />
+                          <span>{formatDate(bazaar.startDate)}</span>
+                        </div>
+                        <div className="event-detail-item">
+                          <Icon name="location" size={16} />
+                          <span>{bazaar.location || 'N/A'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="empty-state-new full">
@@ -1162,96 +773,6 @@ const EventOfficeDashboard = () => {
                           <span>{trip.participants?.length || 0}/{trip.capacity || 'N/A'}</span>
                         </div>
                       </div>
-                      
-                      {/* Edit Button - Only show if start date has not passed */}
-                      {(() => {
-                        if (!trip.startDate) {
-                          return null; // Don't show button if no start date
-                        }
-                        const tripStartDate = new Date(trip.startDate);
-                        const now = new Date();
-                        // Can edit only if start date is in the future (has not passed yet)
-                        const canEdit = tripStartDate > now;
-                        
-                        return (
-                        <div className="event-actions-new" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #E5E7EB', display: 'flex', gap: 8, flexDirection: 'column' }}>
-                          <button 
-                            className="btn-primary"
-                            onClick={() => {
-                              // Double-check that editing is allowed before opening modal
-                              const tripStartDate = new Date(trip.startDate);
-                              const now = new Date();
-                              if (tripStartDate <= now) {
-                                showToast('Cannot edit trip that has already started', 'error');
-                                return;
-                              }
-                              setEditingTrip(trip);
-                              setShowEditTripModal(true);
-                            }}
-                            disabled={!canEdit}
-                            style={{
-                              width: '100%',
-                              padding: '10px 16px',
-                              background: canEdit ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#9CA3AF',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '8px',
-                              fontWeight: 600,
-                              fontSize: '14px',
-                              cursor: canEdit ? 'pointer' : 'not-allowed',
-                              transition: 'all 0.2s',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '8px',
-                              opacity: canEdit ? 1 : 0.6
-                            }}
-                            onMouseEnter={(e) => canEdit && (e.target.style.opacity = '0.9')}
-                            onMouseLeave={(e) => canEdit && (e.target.style.opacity = '1')}
-                            title={!canEdit ? 'Cannot edit trip that has already started' : 'Edit trip details'}
-                          >
-                            <Icon name="edit" size={16} />
-                            {canEdit ? 'Edit Trip' : 'Trip Started'}
-                          </button>
-                          <button
-                            className="btn-secondary"
-                            onClick={() => confirmEventArchive('trip', trip)}
-                            disabled={!hasEventEnded(trip)}
-                            style={{
-                              width: '100%',
-                              padding: '10px 16px',
-                              background: hasEventEnded(trip) ? '#2563EB' : '#9CA3AF',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '8px',
-                              fontWeight: 600,
-                              fontSize: '14px',
-                              cursor: hasEventEnded(trip) ? 'pointer' : 'not-allowed'
-                            }}
-                            title={!hasEventEnded(trip) ? 'You can only archive trips that have finished' : 'Move trip to archived list'}
-                          >
-                            Archive Trip
-                          </button>
-                          <button
-                            className="btn-secondary"
-                            onClick={() => confirmEventDeletion('trip', trip)}
-                            style={{
-                              width: '100%',
-                              padding: '10px 16px',
-                              background: '#EF4444',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '8px',
-                              fontWeight: 600,
-                              fontSize: '14px',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            Delete Trip
-                          </button>
-                        </div>
-                        );
-                      })()}
                     </div>
                   ))}
                 </div>
@@ -1355,24 +876,6 @@ const EventOfficeDashboard = () => {
                             )}
                           </div>
                         )}
-                        <div className="event-actions-new" style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem' }}>
-                          <button
-                            className="btn-secondary"
-                            style={{ background: hasEventEnded(workshop) ? '#2563EB' : '#9CA3AF', color: 'white', flex: 1 }}
-                            disabled={!hasEventEnded(workshop)}
-                            onClick={() => confirmEventArchive('workshop', workshop)}
-                            title={!hasEventEnded(workshop) ? 'Only completed workshops can be archived' : 'Archive workshop'}
-                          >
-                            Archive
-                          </button>
-                          <button
-                            className="btn-secondary"
-                            style={{ background: '#EF4444', color: 'white', flex: 1 }}
-                            onClick={() => confirmEventDeletion('workshop', workshop)}
-                          >
-                            Delete
-                          </button>
-                        </div>
                         {workshop.revisionNotes && (
                           <div style={{ marginTop: '0.5rem', padding: '0.5rem', background: '#FEF3C7', borderRadius: '6px', fontSize: '0.875rem' }}>
                             <strong>Revision Notes:</strong> {workshop.revisionNotes}
@@ -1404,11 +907,7 @@ const EventOfficeDashboard = () => {
               </div>
               {conferences.length > 0 ? (
                 <div className="events-grid-new">
-                  {conferences.map((conf, i) => {
-                    const locationLabel = getConferenceLocationLabel(conf);
-                    const baseLocation =
-                      conf.venue && conf.location && conf.location !== 'Other' ? conf.location : null;
-                    return (
+                  {conferences.map((conf, i) => (
                     <div key={conf._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
                       <div className="event-card-header-new">
                         <span className="event-icon">
@@ -1425,80 +924,15 @@ const EventOfficeDashboard = () => {
                           <Icon name="date" size={16} />
                           <span>{formatDate(conf.startDate)}</span>
                         </div>
-                        {locationLabel && (
+                        {conf.location && (
                           <div className="event-detail-item">
                             <Icon name="location" size={16} />
-                            <span>
-                              {locationLabel}
-                              {baseLocation ? ` • Base: ${baseLocation}` : ''}
-                            </span>
+                            <span>{conf.location}</span>
                           </div>
                         )}
-                        {conf.agenda && (
-                          <div className="event-detail-item">
-                            <Icon name="info" size={16} />
-                            <span>Agenda: {conf.agenda.length > 90 ? `${conf.agenda.slice(0, 90)}...` : conf.agenda}</span>
-                          </div>
-                        )}
-                        {conf.websiteLink && (
-                          <div className="event-detail-item">
-                            <Icon name="link" size={16} />
-                            <a 
-                              href={conf.websiteLink} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              style={{ color: '#2563EB' }}
-                            >
-                              Conference Site
-                            </a>
-                          </div>
-                        )}
-                        {conf.requiredBudget !== undefined && conf.requiredBudget !== null && (
-                          <div className="event-detail-item">
-                            <Icon name="money" size={16} />
-                            <span>
-                              Budget: EGP {conf.requiredBudget} ({(conf.fundingSource || 'GUC').toUpperCase()})
-                            </span>
-                          </div>
-                        )}
-                        {conf.extraResources && (
-                          <div className="event-detail-item">
-                            <Icon name="info" size={16} />
-                            <span>Resources: {conf.extraResources}</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="event-actions-new" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <button 
-                          className="btn-primary"
-                          onClick={() => {
-                            setEditingConference(conf);
-                            setShowEditConferenceModal(true);
-                          }}
-                        >
-                          <Icon name="edit" size={16} style={{ marginRight: 6 }} />
-                          Edit Details
-                        </button>
-                        <button
-                          className="btn-secondary"
-                          style={{ background: hasEventEnded(conf) ? '#2563EB' : '#9CA3AF', color: '#fff' }}
-                          disabled={!hasEventEnded(conf)}
-                          onClick={() => confirmEventArchive('conference', conf)}
-                          title={!hasEventEnded(conf) ? 'Only completed conferences can be archived' : 'Archive conference'}
-                        >
-                          Archive Conference
-                        </button>
-                        <button
-                          className="btn-secondary"
-                          style={{ background: '#EF4444', color: '#fff' }}
-                          onClick={() => confirmEventDeletion('conference', conf)}
-                        >
-                          Delete Conference
-                        </button>
                       </div>
                     </div>
-                    );
-                  })}
+                  ))}
                 </div>
               ) : (
                 <div className="empty-state-new full">
@@ -1519,17 +953,74 @@ const EventOfficeDashboard = () => {
           )}
 
           {/* VENDORS */}
-         {activeTab === 'vendors' && (
-  <div className="vendors-page-new">
-    <h2 className="page-title-new">
-      <Icon name="people" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
-      Vendor Applications
-    </h2>
-    
-    {/* USE THE COMPONENT THAT SHOWS ID IMAGES */}
-    <VendorApplicationsList />
-  </div>
-)}
+          {activeTab === 'vendors' && (
+            <div className="vendors-page-new">
+              <h2 className="page-title-new"><Icon name="people" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />Vendor Applications</h2>
+              {vendorApplications.length > 0 ? (
+                <div className="events-grid-new">
+                  {vendorApplications.map((app, i) => (
+                    <div key={app._id} className="event-card-new" style={{ animationDelay: `${i * 0.05}s` }}>
+                      <div className="event-card-header-new">
+                        <span className="event-icon">
+                          <Icon name="vendor" size={20} />
+                        </span>
+                        <span className="event-type-tag" style={{ background: getStatusColor(app.status) }}>
+                          {app.status}
+                        </span>
+                      </div>
+                      <h3 className="event-title-new">{app.vendorId?.companyName || app.companyName || 'Vendor'}</h3>
+                      <p className="event-desc-new">{app.vendorId?.email || app.email || 'N/A'}</p>
+                      <div className="event-details-new">
+                        <div className="event-detail-item">
+                          <Icon name="bazaar" size={16} />
+                          <span>Type: {app.appType || (app.bazaarId ? 'Bazaar' : 'Booth')}</span>
+                        </div>
+                        {app.bazaarId && (
+                          <div className="event-detail-item">
+                            <Icon name="info" size={16} />
+                            <span>Bazaar: {app.bazaarId?.name || 'N/A'}</span>
+                          </div>
+                        )}
+                        <div className="event-detail-item">
+                          <Icon name="date" size={16} />
+                          <span>Applied: {formatDate(app.createdAt)}</span>
+                        </div>
+                        {app.rejectionReason && (
+                          <div className="event-detail-item" style={{ color: '#EF4444' }}>
+                            <Icon name="error" size={16} />
+                            <span>Reason: {app.rejectionReason}</span>
+                          </div>
+                        )}
+                      </div>
+                      {app.status === 'pending' && (
+                        <div className="event-actions-new">
+                          <button 
+                            className="btn-register"
+                            style={{ background: '#10B981', marginRight: '0.5rem' }}
+                            onClick={() => handleApprove(app.appType || (app.bazaarId ? 'bazaar' : 'booth'), app._id)}
+                          >
+                            Approve
+                          </button>
+                          <button 
+                            className="btn-secondary"
+                            onClick={() => handleReject(app.appType || (app.bazaarId ? 'bazaar' : 'booth'), app._id)}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-state-new full">
+                  <Icon name="people" size={48} />
+                  <h3>No Applications</h3>
+                  <p>No vendor applications to review.</p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* VENDOR POLLS */}
           {activeTab === 'polls' && (
@@ -1716,100 +1207,6 @@ const EventOfficeDashboard = () => {
               )}
             </div>
           )}
-
-          {/* ARCHIVED EVENTS */}
-          {activeTab === 'archived-events' && (
-            <div className="events-page-new">
-              <div className="section-header-new">
-                <h2 className="page-title-new">
-                  <Icon name="archive" size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
-                  Archived Events
-                </h2>
-                <span className="stat-badge">{archivedEvents.length} archived</span>
-              </div>
-              {archivedEvents.length > 0 ? (
-                <div className="events-grid-new">
-                  {archivedEvents
-                    .slice()
-                    .sort((a, b) => new Date(b.endDate || b.startDate || 0) - new Date(a.endDate || a.startDate || 0))
-                    .map((event, index) => (
-                      <div key={`${event._id || event.id}-${index}`} className="event-card-new" style={{ animationDelay: `${index * 0.03}s` }}>
-                        <div className="event-card-header-new">
-                          <span className="event-icon">
-                            <Icon name={event.kind || 'calendar'} size={20} />
-                          </span>
-                          <span className="event-type-tag" style={{ background: '#6B7280' }}>
-                            {event.kind || 'event'}
-                          </span>
-                        </div>
-                        <h3 className="event-title-new">{event.name || 'Untitled Event'}</h3>
-                        {event.description && (
-                          <p className="event-desc-new">
-                            {event.description.length > 120 ? `${event.description.slice(0, 120)}...` : event.description}
-                          </p>
-                        )}
-                        <div className="event-details-new">
-                          {event.startDate && (
-                            <div className="event-detail-item">
-                              <Icon name="date" size={16} />
-                              <span>{formatDate(event.startDate)}</span>
-                            </div>
-                          )}
-                          {event.endDate && (
-                            <div className="event-detail-item">
-                              <Icon name="time" size={16} />
-                              <span>Ended {formatDate(event.endDate)}</span>
-                            </div>
-                          )}
-                          {event.location && (
-                            <div className="event-detail-item">
-                              <Icon name="location" size={16} />
-                              <span>{event.location}</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="event-actions-new" style={{ marginTop: 12 }}>
-                          <span className="stat-badge" style={{ background: '#E5E7EB', color: '#374151' }}>
-                            Archived
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              ) : (
-                <div className="empty-state-new full">
-                  <Icon name="archive" size={48} />
-                  <h3>No Archived Events</h3>
-                  <p>Once events finish, you can archive them here for safekeeping.</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* BROWSE EVENTS */}
-          {activeTab === 'browse-events' && (
-            <AllEventsView 
-              headers={getAuthHeaders()}
-              API_ROOT={API_ROOT}
-              onEventDeleted={(deletedEvent, rawType) => {
-                const eventId = (deletedEvent?._id || deletedEvent?.id || '').toString();
-                const normalizedType = (rawType || deletedEvent?.kind || '').toLowerCase();
-                if (eventId) {
-                  removeEventLocally(normalizedType, eventId);
-                }
-                loadData();
-              }}
-              onEventArchived={(archivedEvent, rawType) => {
-                const eventId = (archivedEvent?._id || archivedEvent?.id || '').toString();
-                const normalizedType = (rawType || archivedEvent?.kind || '').toLowerCase();
-                if (eventId) {
-                  removeEventLocally(normalizedType, eventId);
-                }
-                addToArchivedEvents(archivedEvent, normalizedType);
-                loadData();
-              }}
-            />
-          )}
         </>
       )}
 
@@ -1862,7 +1259,7 @@ const EventOfficeDashboard = () => {
                 value={formData.capacity || ''}
                 onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
               />
-              {createType === 'trip' && (
+              {(createType === 'trip' || createType === 'conference') && (
                 <Input
                   label="Price (EGP)"
                   type="number"
@@ -1900,69 +1297,14 @@ const EventOfficeDashboard = () => {
             </div>
           )}
           <div className="form-group">
-            <label className="form-label">{createType === 'conference' ? 'Short Description *' : 'Description'}</label>
+            <label className="form-label">Description</label>
             <textarea
               className="form-textarea"
               value={formData.description || ''}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              rows={createType === 'conference' ? 3 : 4}
-              required={createType === 'conference'}
+              rows={4}
             />
           </div>
-          {createType === 'conference' && (
-            <>
-              <div className="form-group">
-                <label className="form-label">Full Agenda *</label>
-                <textarea
-                  className="form-textarea"
-                  value={formData.agenda || ''}
-                  onChange={(e) => setFormData({ ...formData, agenda: e.target.value })}
-                  rows={4}
-                  required
-                  placeholder="Outline the full conference agenda..."
-                />
-              </div>
-              <Input
-                label="Conference Website Link"
-                type="url"
-                value={formData.websiteLink || ''}
-                onChange={(e) => setFormData({ ...formData, websiteLink: e.target.value })}
-                placeholder="https://example.com"
-              />
-              <div className="form-row">
-                <Input
-                  label="Required Budget (EGP)"
-                  type="number"
-                  value={formData.requiredBudget || ''}
-                  onChange={(e) => setFormData({ ...formData, requiredBudget: e.target.value })}
-                  required
-                  min="0"
-                />
-                <div className="form-group" style={{ flex: 1 }}>
-                  <label className="form-label">Funding Source *</label>
-                  <select
-                    className="form-input"
-                    value={formData.fundingSource || 'GUC'}
-                    onChange={(e) => setFormData({ ...formData, fundingSource: e.target.value })}
-                    required
-                  >
-                    <option value="GUC">GUC</option>
-                    <option value="external">External</option>
-                  </select>
-                </div>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Extra Required Resources</label>
-                <textarea
-                  className="form-textarea"
-                  value={formData.extraResources || ''}
-                  onChange={(e) => setFormData({ ...formData, extraResources: e.target.value })}
-                  rows={3}
-                  placeholder="List any additional resources needed..."
-                />
-              </div>
-            </>
-          )}
           <Modal.Footer>
             <Button variant="secondary" onClick={() => setShowCreateModal(false)}>Cancel</Button>
             <Button type="submit" variant="primary" loading={creating}>Create</Button>
@@ -2032,86 +1374,6 @@ const EventOfficeDashboard = () => {
           }}>Cancel</Button>
           <Button variant="primary" onClick={proceedWithEditRequest}>Send Request</Button>
         </Modal.Footer>
-      </Modal>
-
-      {/* EDIT BAZAAR MODAL */}
-      <Modal
-        isOpen={showEditBazaarModal}
-        onClose={() => {
-          setShowEditBazaarModal(false);
-          setEditingBazaar(null);
-        }}
-        title="Edit Bazaar"
-        size="lg"
-      >
-        {editingBazaar && (
-          <EditBazaarForm
-            bazaar={editingBazaar}
-            onSuccess={() => {
-              setShowEditBazaarModal(false);
-              setEditingBazaar(null);
-              showToast('Bazaar updated successfully!', 'success');
-              loadData();
-            }}
-            onCancel={() => {
-              setShowEditBazaarModal(false);
-              setEditingBazaar(null);
-            }}
-          />
-        )}
-      </Modal>
-
-      {/* EDIT TRIP MODAL */}
-      <Modal
-        isOpen={showEditTripModal}
-        onClose={() => {
-          setShowEditTripModal(false);
-          setEditingTrip(null);
-        }}
-        title="Edit Trip"
-        size="lg"
-      >
-        {editingTrip && (
-          <EditTripForm
-            trip={editingTrip}
-            onSuccess={() => {
-              setShowEditTripModal(false);
-              setEditingTrip(null);
-              showToast('Trip updated successfully!', 'success');
-              loadData();
-            }}
-            onCancel={() => {
-              setShowEditTripModal(false);
-              setEditingTrip(null);
-            }}
-          />
-        )}
-      </Modal>
-
-      <Modal
-        isOpen={showEditConferenceModal}
-        onClose={() => {
-          setShowEditConferenceModal(false);
-          setEditingConference(null);
-        }}
-        title="Edit Conference"
-        size="lg"
-      >
-        {editingConference && (
-          <EditConferenceForm
-            conference={editingConference}
-            onSuccess={() => {
-              setShowEditConferenceModal(false);
-              setEditingConference(null);
-              showToast('Conference updated successfully!', 'success');
-              loadData();
-            }}
-            onCancel={() => {
-              setShowEditConferenceModal(false);
-              setEditingConference(null);
-            }}
-          />
-        )}
       </Modal>
 
       {/* TOAST */}
