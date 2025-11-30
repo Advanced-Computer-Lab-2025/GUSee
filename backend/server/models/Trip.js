@@ -39,14 +39,19 @@ const tripSchema = new mongoose.Schema({
     required: true 
   },
   createdBy: {
-    type: String,  // Changed from ObjectId to String
-    required: true,
-    default: 'events-office-system'  // Default value for hardcoded account
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
   },
   status: {
     type: String,
-    enum: ['upcoming', 'ongoing', 'completed', 'cancelled', 'archived'],
+    enum: ['upcoming', 'ongoing', 'completed', 'cancelled'],
     default: 'upcoming'
+  },
+  registeredCount: {
+    type: Number,
+    default: 0,
+    min: 0
   },
   createdAt: { 
     type: Date, 
@@ -55,47 +60,19 @@ const tripSchema = new mongoose.Schema({
   updatedAt: { 
     type: Date, 
     default: Date.now 
-  },
-  deleted: {
-    type: Boolean,
-    default: false
-  },
-  deletedAt: {
-    type: Date
-  },
-  participants: [{
-    type: String,
-    default: []
-  }],
-  allowedRoles: [{
-    type: String,
-    enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
-    default: []
-  }],
-  // ADD RATINGS AND COMMENTS FIELDS
-  ratings: [{
-    userId: { type: String, required: true },
-    rating: { type: Number, required: true, min: 1, max: 5 },
-    comment: String,
-    createdAt: { type: Date, default: Date.now }
-  }],
-  comments: [{
-    userId: { type: String, required: true },
-    comment: { type: String, required: true },
-    createdAt: { type: Date, default: Date.now }
-  }],
-  averageRating: { type: Number, default: 0 },
-  totalRatings: { type: Number, default: 0 },
-  totalComments: { type: Number, default: 0 }
+  }
 });
 
+// Update updatedAt before saving
 tripSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   next();
 });
 
-tripSchema.methods.hasStarted = function() {
-  return new Date() >= this.startDate;
-};
+// Index for efficient queries
+tripSchema.index({ startDate: 1 });
+tripSchema.index({ status: 1 });
+tripSchema.index({ createdBy: 1 });
 
 module.exports = mongoose.model('Trip', tripSchema);
+

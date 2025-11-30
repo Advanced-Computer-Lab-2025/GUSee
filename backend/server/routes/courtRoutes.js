@@ -1,12 +1,13 @@
 const express = require('express');
 const router = express.Router();
-const courtController = require('../controllers/courtController');
+const { getAllCourts, bookCourt } = require('../controllers/courtController');
+const requireRegistrationAuth = require('../middleware/requireRegistrationAuth');
 
-// ALL routes are public for now - no authentication
-router.get('/courts', courtController.getCourts);
-router.get('/availability', courtController.getCourtAvailability);
-router.post('/reservations', courtController.makeReservation);
-router.get('/reservations/my', courtController.getUserReservations);
-router.delete('/reservations/:reservationId', courtController.cancelReservation);
+// Get all courts with availability (accessible to Student, Staff, Events Office, TA, Professor)
+router.get('/all', requireRegistrationAuth, getAllCourts);
+
+// Book a court (Student only)
+router.post('/book', requireRegistrationAuth, bookCourt);
 
 module.exports = router;
+

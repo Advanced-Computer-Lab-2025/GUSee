@@ -3,70 +3,55 @@ const mongoose = require('mongoose');
 const conferenceSchema = new mongoose.Schema({
   name: { 
     type: String, 
-    required: [true, 'Conference name is required'],
+    required: true, 
     trim: true 
   },
   startDate: { 
     type: Date, 
-    required: [true, 'Start date is required'] 
+    required: true 
   },
   endDate: { 
     type: Date, 
-    required: [true, 'End date is required'] 
+    required: true 
   },
   description: { 
     type: String, 
-    required: [true, 'Description is required'],
+    required: true, 
     trim: true 
   },
-  agenda: { 
+  fullAgenda: { 
     type: String, 
-    required: [true, 'Agenda is required'],
+    required: true, 
     trim: true 
   },
   websiteLink: { 
     type: String, 
+    required: true, 
     trim: true 
   },
   requiredBudget: { 
     type: Number, 
-    required: [true, 'Required budget is required'],
-    min: [0, 'Budget cannot be negative']
+    required: true, 
+    min: 0 
   },
   fundingSource: { 
     type: String, 
     enum: ['external', 'GUC'],
-    required: [true, 'Funding source is required']
+    required: true 
   },
-  extraResources: { 
+  extraRequiredResources: { 
     type: String, 
     trim: true 
   },
-  location: {
-    type: String,
-    enum: ['GUC Cairo', 'GUC Berlin', 'Online', 'Other'],
-    default: 'GUC Cairo'
-  },
   createdBy: {
-    type: String,  // CHANGED FROM ObjectId to String
-    required: true,
-    default: 'events-office-system'  // Added default like other models
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
   },
   status: {
     type: String,
-    enum: ['draft', 'published', 'cancelled', 'completed', 'archived'],
-    default: 'draft'
-  },
-  isPublic: {
-    type: Boolean,
-    default: false
-  },
-  capacity: {
-    type: Number,
-    min: 1
-  },
-  registrationDeadline: {
-    type: Date
+    enum: ['upcoming', 'ongoing', 'completed', 'cancelled'],
+    default: 'upcoming'
   },
   createdAt: { 
     type: Date, 
@@ -75,56 +60,19 @@ const conferenceSchema = new mongoose.Schema({
   updatedAt: { 
     type: Date, 
     default: Date.now 
-  },
-  deleted: {
-    type: Boolean,
-    default: false
-  },
-  deletedAt: {
-    type: Date
-  },
-  attendees: [{
-    type: String,
-    default: []
-  }],
-  allowedRoles: [{
-    type: String,
-    enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
-    default: []
-  }],
-  // ADD RATINGS AND COMMENTS FIELDS
-  ratings: [{
-    userId: { type: String, required: true },
-    rating: { type: Number, required: true, min: 1, max: 5 },
-    comment: String,
-    createdAt: { type: Date, default: Date.now }
-  }],
-  comments: [{
-    userId: { type: String, required: true },
-    comment: { type: String, required: true },
-    createdAt: { type: Date, default: Date.now }
-  }],
-  averageRating: { type: Number, default: 0 },
-  totalRatings: { type: Number, default: 0 },
-  totalComments: { type: Number, default: 0 },
-  qrCode: {
-    type: String,
-    default: null
-  },
-  qrCodeGeneratedAt: {
-    type: Date,
-    default: null
   }
 });
 
+// Update updatedAt before saving
 conferenceSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   next();
 });
 
-// Remove the populate references since we're using strings now
-conferenceSchema.index({ status: 1 });
+// Index for efficient queries
 conferenceSchema.index({ startDate: 1 });
+conferenceSchema.index({ status: 1 });
 conferenceSchema.index({ createdBy: 1 });
 
 module.exports = mongoose.model('Conference', conferenceSchema);
+

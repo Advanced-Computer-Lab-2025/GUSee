@@ -1,22 +1,17 @@
 const express = require('express');
 const cors = require('cors');
 const authRoutes = require('./server/routes/authRoutes');
-const eventRoutes = require('./server/routes/eventRoutes');
+const verificationRoutes = require('./server/routes/verificationRoutes');
+const bazaarRoutes = require('./server/routes/bazaarRoutes');
 const workshopRoutes = require('./server/routes/workshopRoutes');
-const publicEventRoutes = require('./server/routes/publicEventRoutes');
-const vendorRoutes = require('./server/routes/vendorRoutes');
-const secureEventRoutes = require('./server/routes/secureEventRoutes');
-const adminRoutes = require('./server/routes/admin');
-const registrationRoutes = require("./server/routes/registrationRoutes");
-const gymScheduleRoutes = require("./server/routes/gymScheduleRoutes");
-const courtRoutes = require('./server/routes/courtRoutes');
-const verificationRoutes = require('./server/routes/verificationRoutes'); // ADD THIS
-const notificationRoutes = require('./server/routes/notificationRoutes');
+const eventRoutes = require('./server/routes/eventRoutes');
+const registrationRoutes = require('./server/routes/registrationRoutes');
+const bazaarApplicationRoutes = require('./server/routes/bazaarApplicationRoutes');
+const ratingRoutes = require('./server/routes/ratingRoutes');
 const paymentRoutes = require('./server/routes/paymentRoutes');
-const loyaltyRoutes = require('./server/routes/loyaltyRoutes');
-const vendorPollRoutes = require('./server/routes/vendorPollRoutes');
-const adminGymRoutes = require('./server/routes/adminGymRoutes');
-const { setupCertificateCronJob } = require('./server/cron/certificateCron');
+const vendorPaymentRoutes = require('./server/routes/vendorPaymentRoutes');
+const gymSessionRoutes = require('./server/routes/gymSessionRoutes');
+const courtRoutes = require('./server/routes/courtRoutes');
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -45,24 +40,17 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Routes
 app.use('/api/auth', authRoutes);
-app.use('/api/verify', verificationRoutes); // ADD THIS - verification routes
-app.use('/api/events', eventRoutes);
+app.use('/api/verify', verificationRoutes);
+app.use('/api/events', bazaarRoutes);
 app.use('/api/workshops', workshopRoutes);
-app.use('/api/events', publicEventRoutes);
-app.use('/api/secure/events', secureEventRoutes);
-app.use("/api/secure/gym", gymScheduleRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/vendor', vendorRoutes);
-app.use('/api/courts', courtRoutes);
-app.use("/api/secure/registrations", registrationRoutes);
-app.use('/api/notifications', notificationRoutes);
+app.use('/api', eventRoutes);
+app.use('/api/registrations', registrationRoutes);
+app.use('/api/applications', bazaarApplicationRoutes);
+app.use('/api/ratings', ratingRoutes);
 app.use('/api/payments', paymentRoutes);
-app.use('/api/loyalty', loyaltyRoutes);
-app.use('/api/polls', vendorPollRoutes);
-app.use('/api/admin', adminGymRoutes);
-
-setupCertificateCronJob();
-console.log('🕐 Certificate cron job started');
+app.use('/api/vendor-payments', vendorPaymentRoutes);
+app.use('/api/gym-sessions', gymSessionRoutes);
+app.use('/api/courts', courtRoutes);
 
 app.get('/', (req, res) => {
   res.send('Backend is running!');

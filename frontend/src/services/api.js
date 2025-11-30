@@ -138,2498 +138,866 @@ export const authAPI = {
   },
 };
 
-// Event-related API functions WITH session-id
-export const eventAPI = {
-  // Bazaar operations
-  // Unified event filtering with advanced options
-// Unified event filtering with advanced options
-filterEvents: async (filters = {}) => {
-  console.log('🔄 Filtering events with:', filters);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    // Build query parameters
-    const params = new URLSearchParams();
-    
-    if (filters.search) params.append('search', filters.search);
-    if (filters.type && filters.type !== 'all') params.append('type', filters.type);
-    if (filters.location) params.append('location', filters.location);
-    if (filters.professor) params.append('professor', filters.professor);
-    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
-    if (filters.dateTo) params.append('dateTo', filters.dateTo);
-    if (filters.sortBy) params.append('sortBy', filters.sortBy);
-    if (filters.sortOrder) params.append('sortOrder', filters.sortOrder);
-
-    const url = `${API_BASE}/events/filter?${params.toString()}`;
-    console.log('📡 Making request to:', url);
-    
-    const response = await fetch(url, {
-      method: 'GET',
+export const adminAPI = {
+  createAdminAccount: async (accountData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/create-admin-account`, {
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
+      credentials: 'include',
+      body: JSON.stringify(accountData),
     });
+    
+    return handleResponse(response);
+  },
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('❌ Filter request failed:', errorText);
-      throw new Error(`Failed to filter events: ${response.status}`);
-    }
-
-    const result = await response.json();
-    console.log('✅ Filter response received:', { 
-      success: result.success, 
-      eventCount: result.events?.length,
-      total: result.total 
-    });
-    return result;
-  } catch (error) {
-    console.error('❌ Network error filtering events:', error);
-    throw error;
-  }
-},
-
-// In your eventAPI object, add this function:
-getEventReviews: async (eventType, eventId) => {
-  console.log('🔄 Fetching event reviews:', eventType, eventId);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    // Use secure endpoint for authenticated users
-    const response = await fetch(`${API_BASE}/secure/events/${eventType}/${eventId}/reviews`, {
+  getPendingRegistrationRequests: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/registration-requests`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
         'session-id': sessionId || '',
-        'x-session-id': sessionId || '',
-        'Authorization': `Session ${sessionId || ''}`
+        'x-session-id': sessionId || ''
       },
-      credentials: 'include'
+      credentials: 'include',
     });
-
+    
     return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error fetching event reviews:', error);
-    throw error;
-  }
-},
-  attendanceReport: async (options = {}) => {
-    console.log('🔄 Fetching attendance report...', options);
-
-    const sessionId = getSessionId();
-    const params = new URLSearchParams();
-
-    if (options.kind && options.kind !== 'all') {
-      params.append('kind', options.kind);
-    }
-    if (options.includeDeleted) {
-      params.append('includeDeleted', 'true');
-    }
-    if (options.search && options.search.trim() !== '') {
-      params.append('search', options.search.trim());
-    }
-    if (options.dateFrom) {
-      params.append('dateFrom', options.dateFrom);
-    }
-    if (options.dateTo) {
-      params.append('dateTo', options.dateTo);
-    }
-
-    const query = params.toString();
-    const url = `${API_BASE}/events/reports/attendance${query ? `?${query}` : ''}`;
-
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        }
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching attendance report:', error);
-      throw error;
-    }
-  },
-  salesReport: async (options = {}) => {
-    console.log('💰 [API] Fetching sales report with options:', options);
-
-    const sessionId = getSessionId();
-    const params = new URLSearchParams();
-
-    // ALWAYS include these parameters if they exist
-    if (options.kind && options.kind !== 'all') {
-      params.append('kind', options.kind);
-    }
-    if (options.search && options.search.trim() !== '') {
-      params.append('search', options.search.trim());
-    }
-    if (options.dateFrom) {
-      params.append('dateFrom', options.dateFrom);
-    }
-    if (options.dateTo) {
-      params.append('dateTo', options.dateTo);
-    }
-    // CRITICAL FIX: Always include sortByRevenue if provided
-    if (options.sortByRevenue) {
-      params.append('sortByRevenue', options.sortByRevenue);
-    }
-
-    const query = params.toString();
-    const url = `${API_BASE}/events/reports/sales${query ? `?${query}` : ''}`; // For eventAPI
-    // OR for adminAPI: const url = `${API_BASE}/admin/reports/sales${query ? `?${query}` : ''}`;
-    
-    console.log('🔍 [API] Final URL:', url);
-
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      const result = await handleResponse(response);
-      console.log('✅ [API] Sales report fetched successfully');
-      return result;
-    } catch (error) {
-      console.error('❌ [API] Network error fetching sales report:', error);
-      throw error;
-    }
-  },
-  createBazaar: async (bazaarData) => {
-    console.log('🔄 Creating bazaar:', bazaarData);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/bazaars/create`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session' // Fallback for testing
-        },
-        body: JSON.stringify(bazaarData),
-      });
-
-      console.log('🔧 Bazaar creation response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Bazaar creation failed:', errorText);
-        throw new Error(`Failed to create bazaar: ${response.status} ${response.statusText}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Bazaar created successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error creating bazaar:', error);
-      throw error;
-    }
   },
 
-  editBazaar: async (bazaarId, bazaarData) => {
-    console.log('🔄 Editing bazaar:', bazaarId, bazaarData);
-    
+  approveRegistrationRequest: async (requestId, assignedRole) => {
     const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(bazaarData),
-      });
-
-      console.log('🔧 Bazaar edit response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Bazaar edit failed:', errorText);
-        throw new Error(`Failed to edit bazaar: ${response.status}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Bazaar edited successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error editing bazaar:', error);
-      throw error;
-    }
-  },
-
-  getBazaars: async () => {
-    console.log('🔄 Fetching bazaars...');
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/bazaars`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      console.log('🔧 Bazaar fetch response status:', response.status);
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch bazaars: ${response.status}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Bazaars fetched successfully. Count:', result.bazaars?.length);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error fetching bazaars:', error);
-      throw error;
-    }
-  },
-
-  deleteBazaar: async (bazaarId) => {
-    console.log('🔄 Deleting bazaar:', bazaarId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      console.log('🔧 Bazaar deletion response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Bazaar deletion failed:', errorText);
-        throw new Error(`Failed to delete bazaar: ${response.status} ${response.statusText}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Bazaar deleted successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error deleting bazaar:', error);
-      throw error;
-    }
-  },
-
-  // Trip operations
-  createTrip: async (tripData) => {
-    console.log('🔄 Creating trip:', tripData);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/trips/create`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(tripData),
-      });
-
-      console.log('🔧 Trip creation response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Trip creation failed:', errorText);
-        throw new Error(`Failed to create trip: ${response.status} ${response.statusText}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Trip created successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error creating trip:', error);
-      throw error;
-    }
-  },
-
-  editTrip: async (tripId, tripData) => {
-    console.log('🔄 Editing trip:', tripId, tripData);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/trips/${tripId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(tripData),
-      });
-
-      console.log('🔧 Trip edit response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Trip edit failed:', errorText);
-        throw new Error(`Failed to edit trip: ${response.status}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Trip edited successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error editing trip:', error);
-      throw error;
-    }
-  },
-
-  getTrips: async () => {
-    console.log('🔄 Fetching trips...');
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/trips`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      console.log('🔧 Trip fetch response status:', response.status);
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch trips: ${response.status}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Trips fetched successfully. Count:', result.trips?.length);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error fetching trips:', error);
-      throw error;
-    }
-  },
-
-  deleteTrip: async (tripId) => {
-    console.log('🔄 Deleting trip:', tripId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/trips/${tripId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      console.log('🔧 Trip deletion response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Trip deletion failed:', errorText);
-        throw new Error(`Failed to delete trip: ${response.status} ${response.statusText}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Trip deleted successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error deleting trip:', error);
-      throw error;
-    }
-  },
-
-  // Workshop operations - COMPLETE SECTION
-getWorkshops: async () => {
-  console.log('🔄 Fetching workshops...');
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error fetching workshops:', error);
-    throw error;
-  }
-},
-
-getAllWorkshops: async () => {
-  console.log('🔄 Fetching all workshops...');
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error fetching all workshops:', error);
-    throw error;
-  }
-},
-
-getPendingWorkshops: async () => {
-  console.log('🔄 Fetching pending workshops...');
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/admin/pending`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error fetching pending workshops:', error);
-    throw error;
-  }
-},
-
-getApprovedWorkshops: async () => {
-  console.log('🔄 Fetching approved workshops...');
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/admin/approved`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error fetching approved workshops:', error);
-    throw error;
-  }
-},
-
-acceptWorkshop: async (workshopId) => {
-  console.log('🔄 Accepting workshop:', workshopId);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/${workshopId}/approve`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error accepting workshop:', error);
-    throw error;
-  }
-},
-
-rejectWorkshop: async (workshopId, rejectionReason) => {
-  console.log('🔄 Rejecting workshop:', workshopId, rejectionReason);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/${workshopId}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-      body: JSON.stringify({ rejectionReason }),
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error rejecting workshop:', error);
-    throw error;
-  }
-},
-
-requestWorkshopEdits: async (workshopId, revisionNotes) => {
-  console.log('🔄 Requesting workshop edits:', workshopId, revisionNotes);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/${workshopId}/request-edits`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-      body: JSON.stringify({ revisionNotes }),
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error requesting workshop edits:', error);
-    throw error;
-  }
-},
-
-createWorkshop: async (workshopData) => {
-  console.log('🔄 Creating workshop:', workshopData);
-
-  const sessionId = getSessionId();
-
-  try {
-    const response = await fetch(`${API_BASE}/workshops`, {
+    const response = await fetch(`${API_BASE}/auth/registration-requests/${requestId}/approve`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-      body: JSON.stringify(workshopData),
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error creating workshop:', error);
-    throw error;
-  }
-},
-
-updateWorkshop: async (workshopId, workshopData) => {
-  console.log('🔄 Updating workshop:', workshopId, workshopData);
-
-  const sessionId = getSessionId();
-
-  try {
-    const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`,
-        'x-session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
       credentials: 'include',
-      body: JSON.stringify(workshopData),
+      body: JSON.stringify({ assignedRole }),
     });
-
+    
     return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error updating workshop:', error);
-    throw error;
-  }
-},
+  },
 
-getWorkshopsByProfessor: async (profId) => {
-  console.log('🔄 Fetching workshops by professor:', profId);
+  rejectRegistrationRequest: async (requestId, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/registration-requests/${requestId}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ rejectionReason }),
+    });
+    
+    return handleResponse(response);
+  },
 
-  const sessionId = getSessionId();
-
-  try {
-    const response = await fetch(`${API_BASE}/workshops/professor/${profId}`, {
+  getAllUsers: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/users`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
+      credentials: 'include',
     });
-
+    
     return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error fetching workshops by professor:', error);
-    throw error;
-  }
-},
+  },
 
-archiveWorkshop: async (workshopId) => {
-  console.log('🔄 Archiving workshop:', workshopId);
-
-  const sessionId = getSessionId();
-
-  try {
-    const response = await fetch(`${API_BASE}/workshops/${workshopId}/archive`, {
+  updateUserStatus: async (userId, status) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/users/${userId}/status`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
+      credentials: 'include',
+      body: JSON.stringify({ status }),
     });
-
+    
     return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error archiving workshop:', error);
-    throw error;
-  }
-},
+  },
 
-deleteWorkshop: async (workshopId) => {
-  console.log('🔄 Deleting workshop:', workshopId);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
+  deleteAdminAccount: async (userId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/users/${userId}`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
+      credentials: 'include',
     });
-
-    console.log('🔧 Workshop deletion response status:', response.status);
     
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('❌ Workshop deletion failed:', errorText);
-      throw new Error(`Failed to delete workshop: ${response.status} ${response.statusText}`);
-    }
-
-    const result = await response.json();
-    console.log('✅ Workshop deleted successfully:', result);
-    return result;
-  } catch (error) {
-    console.error('❌ Network error deleting workshop:', error);
-    throw error;
-  }
-},
-
-updateWorkshopRoles: async (workshopId, data) => {
-  console.log('🔄 Updating workshop roles:', workshopId, data);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/${workshopId}/roles`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-      body: JSON.stringify(data),
-    });
-
     return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error updating workshop roles:', error);
-    throw error;
-  }
-},
+  },
+};
 
-getWorkshopsByStatus: async (status) => {
-  console.log('🔄 Fetching workshops by status:', status);
-  
-  const sessionId = getSessionId();
-  
-  try {
-    const response = await fetch(`${API_BASE}/workshops/status/${status}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
-      },
-    });
-
-    return handleResponse(response);
-  } catch (error) {
-    console.error('❌ Network error fetching workshops by status:', error);
-    throw error;
-  }
-},
-
-  // Conference operations
-  getConferences: async () => {
-    console.log('🔄 Fetching conferences...');
-    
+export const bazaarAPI = {
+  createBazaar: async (bazaarData) => {
     const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/bazaars/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(bazaarData),
+    });
     
-    try {
-      const response = await fetch(`${API_BASE}/events/conferences`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
+    return handleResponse(response);
+  },
 
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching conferences:', error);
-      throw error;
-    }
+  createTrip: async (tripData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/trips/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(tripData),
+    });
+    
+    return handleResponse(response);
   },
 
   createConference: async (conferenceData) => {
-    console.log('🔄 Creating conference:', conferenceData);
-    
     const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/conferences/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(conferenceData),
+    });
     
-    try {
-      const response = await fetch(`${API_BASE}/events/conferences/create`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(conferenceData),
-      });
-
-      console.log('🔧 Conference creation response status:', response.status);
-
-      if (!response.ok) {
-        let errorText;
-        try {
-          const errorData = await response.json();
-          errorText = JSON.stringify(errorData);
-        } catch {
-          errorText = await response.text();
-        }
-        
-        console.error('❌ Conference creation failed:', {
-          status: response.status,
-          statusText: response.statusText,
-          error: errorText
-        });
-        
-        throw new Error(`Conference creation failed: ${response.status} ${response.statusText}. Details: ${errorText}`);
-      }
-
-      const result = await response.json();
-      console.log('✅ Conference created successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Network error creating conference:', error);
-      throw error;
-    }
+    return handleResponse(response);
   },
 
-  testConference: async () => {
-    console.log('🧪 Testing conference creation...');
-    
+  getUpcomingBazaars: async () => {
     const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/bazaars/upcoming`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
     
-    try {
-      const response = await fetch(`${API_BASE}/events/conferences/test`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify({ test: true }),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error testing conference:', error);
-      throw error;
-    }
+    return handleResponse(response);
   },
 
-  editConference: async (conferenceId, conferenceData) => {
-    console.log('🔄 Editing conference:', conferenceId, conferenceData);
-    
+  updateBazaar: async (bazaarId, bazaarData) => {
     const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(bazaarData),
+    });
     
-    try {
-      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(conferenceData),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error editing conference:', error);
-      throw error;
-    }
+    return handleResponse(response);
   },
 
-deleteConference: async (conferenceId) => {
-  console.log('🔄 Deleting conference:', conferenceId);
-  
-  const sessionId = getSessionId();
-  
-  try {
+  deleteBazaar: async (bazaarId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  updateTrip: async (tripId, tripData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/trips/${tripId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(tripData),
+    });
+    
+    return handleResponse(response);
+  },
+
+  updateConference: async (conferenceId, conferenceData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(conferenceData),
+    });
+    
+    return handleResponse(response);
+  },
+
+  deleteTrip: async (tripId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/trips/${tripId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  deleteConference: async (conferenceId) => {
+    const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
+      credentials: 'include',
     });
-
-    console.log('🔧 Conference deletion response status:', response.status);
     
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('❌ Conference deletion failed:', errorText);
-      throw new Error(`Failed to delete conference: ${response.status} ${response.statusText}`);
-    }
+    return handleResponse(response);
+  },
+};
 
-    const result = await response.json();
-    console.log('✅ Conference deleted successfully:', result);
-    return result;
-  } catch (error) {
-    console.error('❌ Network error deleting conference:', error);
-    throw error;
-  }
-},
-// Gym Session operations
-// Gym Session operations - FIXED ENDPOINTS
-  createGymSession: async (sessionData) => {
-    console.log('🔄 Creating gym session:', sessionData);
-    
+export const gymSessionAPI = {
+  createGymSession: async (gymSessionData) => {
     const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/gym-sessions`, { // CHANGED: removed /create
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(sessionData),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error creating gym session:', error);
-      throw error;
-    }
-  },
-
-  getGymSessions: async () => {
-    console.log('🔄 Fetching gym sessions...');
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/events/gym-sessions`, { // This should work if backend route exists
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching gym sessions:', error);
-      throw error;
-    }
-  },
-
-  // Archive operations
-  archiveBazaar: async (bazaarId) => {
-    console.log('🔄 Archiving bazaar:', bazaarId);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}/archive`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error archiving bazaar:', error);
-      throw error;
-    }
-  },
-
-  archiveTrip: async (tripId) => {
-    console.log('🔄 Archiving trip:', tripId);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/events/trips/${tripId}/archive`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error archiving trip:', error);
-      throw error;
-    }
-  },
-
-  archiveWorkshop: async (workshopId) => {
-    console.log('🔄 Archiving workshop:', workshopId);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/archive`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error archiving workshop:', error);
-      throw error;
-    }
-  },
-
-  archiveConference: async (conferenceId) => {
-    console.log('🔄 Archiving conference:', conferenceId);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}/archive`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error archiving conference:', error);
-      throw error;
-    }
-  },
-
-  archiveGymSession: async (gymSessionId) => {
-    console.log('🔄 Archiving gym session:', gymSessionId);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/events/gym-sessions/${gymSessionId}/archive`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error archiving gym session:', error);
-      throw error;
-    }
-  },
-
-    // Role Management operations
-  updateBazaarRoles: async (bazaarId, data) => {
-    console.log('🔄 Updating bazaar roles:', bazaarId, data);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}/roles`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(data),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error updating bazaar roles:', error);
-      throw error;
-    }
-  },
-
-  updateTripRoles: async (tripId, data) => {
-    console.log('🔄 Updating trip roles:', tripId, data);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/trips/${tripId}/roles`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(data),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error updating trip roles:', error);
-      throw error;
-    }
-  },
-
-  updateWorkshopRoles: async (workshopId, data) => {
-    console.log('🔄 Updating workshop roles:', workshopId, data);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/workshops/${workshopId}/roles`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(data),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error updating workshop roles:', error);
-      throw error;
-    }
-  },
-
-  updateConferenceRoles: async (conferenceId, data) => {
-    console.log('🔄 Updating conference roles:', conferenceId, data);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}/roles`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-        body: JSON.stringify(data),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error updating conference roles:', error);
-      throw error;
-    }
-  },
-
-  updateGymSessionRoles: async (sessionId, data) => {
-    console.log('🔄 Updating gym session roles:', sessionId, data);
-    
-    const sessionIdHeader = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/events/gym-sessions/${sessionId}/roles`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionIdHeader || 'test-session'
-        },
-        body: JSON.stringify(data),
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error updating gym session roles:', error);
-      throw error;
-    }
-  },
-
-  // Export registrations to XLSX
-  exportRegistrations: async (eventId, eventName) => {
-    console.log('🔄 Exporting registrations for event:', eventId);
-
-    const sessionId = getSessionId();
-
-    try {
-      // Build URL with optional eventId query parameter
-      const url = eventId
-        ? `${API_BASE}/events/export-registrations?eventId=${eventId}`
-        : `${API_BASE}/events/export-registrations`;
-
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to export registrations: ${response.status}`);
-      }
-
-      // Return the blob for download
-      const blob = await response.blob();
-      const urlObj = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = urlObj;
-      a.download = eventId ? `${eventName}_registrations.xlsx` : `all_event_registrations.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(urlObj);
-      document.body.removeChild(a);
-
-      console.log('✅ Registrations exported successfully');
-      return { message: 'Export completed successfully' };
-    } catch (error) {
-      console.error('❌ Network error exporting registrations:', error);
-      throw error;
-    }
-  },
-
-  // QR Code generation
-generateBazaarQRCode: async (bazaarId) => {
-  console.log('🔄 Generating QR code for bazaar:', bazaarId);
-
-  const sessionId = getSessionId();
-
-  try {
-    const response = await fetch(`${API_BASE}/events/bazaars/${bazaarId}/generate-qr`, {
+    const response = await fetch(`${API_BASE}/gym-sessions/create`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
+      credentials: 'include',
+      body: JSON.stringify(gymSessionData),
     });
-
-    const result = await handleResponse(response);
-    console.log('📦 QR Code API response:', result);
-
-    // Extract QR code from the nested bazaar object
-    const qrCodeData = result.bazaar?.qrCode || result.qrCode || result.data;
     
-    if (!qrCodeData) {
-      throw new Error('No QR code data found in response');
-    }
-
-    return { qrCode: qrCodeData };
-
-  } catch (error) {
-    console.error('❌ Network error generating QR code:', error);
-    throw error;
-  }
-},
-
-  generateConferenceQRCode: async (conferenceId) => {
-    console.log('🔄 Generating QR code for conference:', conferenceId);
-
-    const sessionId = getSessionId();
-
-    try {
-      const response = await fetch(`${API_BASE}/events/conferences/${conferenceId}/generate-qr`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      const result = await handleResponse(response);
-      console.log('📦 Conference QR Code API response:', result);
-
-      // Extract QR code from the nested conference object (same pattern as bazaar)
-      const qrCodeData = result.conference?.qrCode || result.qrCode || result.data;
-      
-      if (!qrCodeData) {
-        throw new Error('No QR code data found in response');
-      }
-
-      return { qrCode: qrCodeData };
-
-    } catch (error) {
-      console.error('❌ Network error generating conference QR code:', error);
-      throw error;
-    }
+    return handleResponse(response);
   },
-  // ====== GYM SESSIONS ======
-// ====== GYM SESSIONS (ADMIN MANAGEMENT) ======
-getGymSessions: async () => {
-  console.log('🔄 Admin loading gym sessions');
 
-  const sessionId = getSessionId();
+  getAllGymSessions: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/gym-sessions/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 
-  const response = await fetch(`${API_BASE}/admin/gym/sessions`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      'session-id': sessionId || 'test-session',
-      'Authorization': `Session ${sessionId || 'test-session'}`,
-    },
-  });
-
-  return handleResponse(response);
-},
-
-updateGymSession: async (sessionIdToUpdate, payload) => {
-  console.log('🔄 Admin updating gym session:', sessionIdToUpdate, payload);
-
-  const sessionId = getSessionId();
-
-  const response = await fetch(
-    `${API_BASE}/admin/gym/sessions/${sessionIdToUpdate}`,
-    {
+  updateGymSession: async (gymSessionId, gymSessionData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/gym-sessions/${gymSessionId}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`,
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
-      body: JSON.stringify(payload),
-    }
-  );
-
-  return handleResponse(response); // { success, message, session }
-},
-
-cancelGymSession: async (sessionIdToCancel) => {
-  console.log('🔄 Admin cancelling gym session:', sessionIdToCancel);
-
-  const sessionId = getSessionId();
-
-  const response = await fetch(
-    `${API_BASE}/admin/gym/sessions/${sessionIdToCancel}/cancel`,
-    {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`,
-      },
-    }
-  );
-
-  return handleResponse(response); // { success, message, session }
-},
-// ====== COURT RESERVATIONS (STUDENT) ======
-getCourtAvailability: async (date) => {
-  // date format: "YYYY-MM-DD"
-  const response = await fetch(`${API_BASE}/courts/availability?date=${encodeURIComponent(date)}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    }
-  });
-
-  return handleResponse(response);  // expects { courts, date }
-},
-
-reserveCourt: async ({ courtId, date, timeSlot, studentEmail }) => {
-  const response = await fetch(`${API_BASE}/courts/reservations`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ courtId, date, timeSlot, studentEmail }),
-  });
-
-  return handleResponse(response);  // expects { message, reservation }
-},
-
-getMyCourtReservations: async (studentEmail) => {
-  const response = await fetch(`${API_BASE}/courts/reservations?studentEmail=${encodeURIComponent(studentEmail)}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    }
-  });
-
-  return handleResponse(response);  // expects { reservations }
-},
-
-cancelCourtReservation: async (reservationId, studentEmail) => {
-  const response = await fetch(`${API_BASE}/courts/reservations/${reservationId}/cancel`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ studentEmail }),
-  });
-
-  return handleResponse(response);  // expects { message }
-},
-
-// Loyalty Partners
-getLoyaltyPartners: async () => {
-  const sessionId = getSessionId();
-  const response = await fetch(`${API_BASE}/loyalty/partners`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      'session-id': sessionId || 'test-session'
-    }
-  });
-  return handleResponse(response);
-},
-};
-
-// Vendor-specific API
-export const vendorAPI = {
-  getUpcomingBazaars: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/bazaars/upcoming`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
-      },
-    });
-    const primary = await handleResponse(response);
-    // Fallback: if no bazaars in DB, fetch public upcoming (which has dummy data)
-    if (!primary || !Array.isArray(primary.results) || primary.results.length === 0) {
-      try {
-        const pub = await fetch(`${API_BASE}/events/upcoming?type=bazaar`);
-        const pubData = await handleResponse(pub);
-        // Mark as fallback to let UI disable actions like Apply
-        const mapped = Array.isArray(pubData.results) ? pubData.results.map(r => ({ ...r, _source: 'dummy' })) : [];
-        return { count: mapped.length, results: mapped };
-      } catch {
-        // If public also fails, return the original
-        return primary;
-      }
-    }
-    return primary;
-  },
-  applyToBazaar: async (bazaarId, payload) => {
-    const sessionId = getSessionId();
-    console.log('📤 [vendorAPI.applyToBazaar] Calling:', `${API_BASE}/vendor/bazaars/${bazaarId}/apply`);
-    console.log('📤 [vendorAPI.applyToBazaar] Payload:', { ...payload, attendees: payload.attendees?.map(a => ({ ...a, idImage: a.idImage ? '[IMAGE_DATA]' : null })) });
-    
-    const response = await fetch(`${API_BASE}/vendor/bazaars/${bazaarId}/apply`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify(payload)
+      credentials: 'include',
+      body: JSON.stringify(gymSessionData),
     });
     
-    console.log('📥 [vendorAPI.applyToBazaar] Response status:', response.status);
     return handleResponse(response);
-  }
+  },
+
+  deleteGymSession: async (gymSessionId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/gym-sessions/${gymSessionId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  getGymSchedule: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/gym-sessions/schedule`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
-// Booth application API
-export const boothAPI = {
-  applyForBooth: async (payload) => {
+export const courtAPI = {
+  getAllCourts: async () => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/booth/apply`, {
+    const response = await fetch(`${API_BASE}/courts/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  bookCourt: async (bookingData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/courts/book`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
-      body: JSON.stringify(payload)
+      credentials: 'include',
+      body: JSON.stringify(bookingData),
     });
+    
     return handleResponse(response);
-  }
+  },
 };
 
-// Vendor applications API
-export const vendorApplicationsAPI = {
-  getMyAcceptedApplications: async () => {
+export const bazaarApplicationAPI = {
+  applyToBazaar: async (bazaarId, applicationData) => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/applications/accepted`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
-      }
-    });
-    return handleResponse(response);
-  },
-  getAllMyApplications: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/applications/all`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
-      }
-    });
-    return handleResponse(response);
-  },
-  cancelBazaarApplication: async (applicationId) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/applications/bazaar/${applicationId}`, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
-      }
-    });
-    return handleResponse(response);
-  },
-  cancelBoothApplication: async (applicationId) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/applications/booth/${applicationId}`, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
-      }
-    });
-    return handleResponse(response);
-  },
-  applyToLoyaltyProgram: async (formData) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/loyalty/apply`, {
+    const response = await fetch(`${API_BASE}/applications/bazaars/${bazaarId}/apply`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
-      body: JSON.stringify(formData)
+      credentials: 'include',
+      body: JSON.stringify(applicationData),
     });
+    
     return handleResponse(response);
   },
-  getMyLoyaltyApplication: async () => {
+
+  getMyApplications: async () => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/loyalty/application`, {
+    const response = await fetch(`${API_BASE}/applications/my-applications`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
-      }
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
     });
+    
     return handleResponse(response);
   },
-  cancelLoyaltyParticipation: async () => {
+
+  getPendingApplications: async () => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor/loyalty/cancel`, {
+    const response = await fetch(`${API_BASE}/applications/pending`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  approveApplication: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/applications/${applicationId}/approve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  rejectApplication: async (applicationId, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/applications/${applicationId}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ rejectionReason }),
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const workshopAPI = {
+  createWorkshop: async (workshopData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(workshopData),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getPendingWorkshops: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/pending`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  approveWorkshop: async (workshopId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/approve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  rejectWorkshop: async (workshopId, rejectionReason = '') => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ rejectionReason }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  requestEdits: async (workshopId, editRequestReason = '') => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/request-edits`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ editRequestReason }),
+    });
+    
+    return handleResponse(response);
+  },
+
+
+  deleteWorkshop: async (workshopId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        'x-session-id': sessionId || 'test-session'
-      }
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
     });
+    
     return handleResponse(response);
-  }
+  },
+
+  getMyWorkshops: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/my-workshops`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  updateWorkshop: async (workshopId, workshopData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(workshopData),
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const eventAPI = {
+  getAllEvents: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const registrationAPI = {
-  register: async ({ kind, eventId, fullName, email, schoolId, eventName }) => {
+  getEventDetails: async (eventType, eventId) => {
     const sessionId = getSessionId();
-    
-    // Ensure kind is properly normalized (backend expects camelCase)
-    let normalizedKind = kind;
-    if (kind) {
-      // If already correct, keep it
-      if (kind === 'gymSession') {
-        normalizedKind = 'gymSession';
-      } else {
-        // Otherwise normalize
-        const lowerKind = String(kind).toLowerCase().trim();
-        if (lowerKind === 'gymsession' || lowerKind === 'gym-session' || lowerKind === 'gym_session' || lowerKind === 'gym') {
-          normalizedKind = 'gymSession';
-        }
-        // Other types (bazaar, trip, workshop, conference) are already correct
-      }
-    }
-    
-    console.log('📝 [REGISTER API] Calling registration with:', {
-      originalKind: kind,
-      normalizedKind: normalizedKind,
-      eventId,
-      fullName,
-      email,
-      schoolId: schoolId || '(empty)',
-      eventName,
-      sessionId: sessionId ? 'present' : 'missing'
-    });
-    
-    try {
-      const res = await fetch(`${API_BASE}/secure/registrations`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'session-id': sessionId || '',
-          'x-session-id': sessionId || '',
-          'Authorization': `Session ${sessionId || ''}`
-        },
-        credentials: 'include',
-        body: JSON.stringify({ kind: normalizedKind, eventId, fullName, email, schoolId: schoolId || '', eventName }),
-      });
-      
-      console.log('📝 [REGISTER API] Response status:', res.status, res.statusText);
-      console.log('📝 [REGISTER API] Response headers:', Object.fromEntries(res.headers.entries()));
-      
-      return handleResponse(res);
-    } catch (error) {
-      console.error('❌ [REGISTER API] Network error:', error);
-      throw error;
-    }
-  },
-
-  mine: async () => {
-    const sessionId = getSessionId();
-    const res = await fetch(`${API_BASE}/secure/registrations/mine`, {
+    // Fetch from the events/all endpoint and find the specific event
+    const response = await fetch(`${API_BASE}/events/all`, {
       method: 'GET',
-      headers: { 
+      headers: {
         'Content-Type': 'application/json',
         'session-id': sessionId || '',
-        'x-session-id': sessionId || '',
-        'Authorization': `Session ${sessionId || ''}`
+        'x-session-id': sessionId || ''
       },
       credentials: 'include',
     });
-    return handleResponse(res);
+    
+    const data = await handleResponse(response);
+    const event = data.events.find(e => e.id === eventId && e.type === eventType);
+    
+    if (!event) {
+      throw new Error('Event not found');
+    }
+    
+    return { event };
   },
 
-  unregisterById: async (registrationId) => {
+  registerForEvent: async (eventType, eventId, registrationData) => {
     const sessionId = getSessionId();
-    const res = await fetch(`${API_BASE}/secure/registrations/${registrationId}`, {
-      method: 'DELETE',
-      headers: { 
+    let endpoint;
+    if (eventType === 'workshop') {
+      endpoint = `${API_BASE}/registrations/workshops/${eventId}/register`;
+    } else if (eventType === 'trip') {
+      endpoint = `${API_BASE}/registrations/trips/${eventId}/register`;
+    } else if (eventType === 'gymSession') {
+      endpoint = `${API_BASE}/registrations/gym-sessions/${eventId}/register`;
+    } else {
+      throw new Error(`Unsupported event type: ${eventType}`);
+    }
+    
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
         'Content-Type': 'application/json',
         'session-id': sessionId || '',
-        'x-session-id': sessionId || '',
-        'Authorization': `Session ${sessionId || ''}`
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(registrationData),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getMyRegistrations: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/registrations/my-registrations`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
       credentials: 'include',
     });
-    return handleResponse(res);
+    
+    return handleResponse(response);
   },
 };
 
-// Admin API for user/system management
-export const adminAPI = {
-  // Get all users
-  getUsers: async () => {
+export const ratingAPI = {
+  getEventRatings: async (eventType, eventId) => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/users`, {
+    const response = await fetch(`${API_BASE}/ratings/events/${eventType}/${eventId}/ratings`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Get registration requests
-  getRegistrationRequests: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/registration-requests`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Approve registration request
-  approveRequest: async (id, role) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/registration-requests/${id}/approve`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
-      body: JSON.stringify({ role })
-    });
-    return handleResponse(response);
-  },
-
-  // Reject registration request
-  rejectRequest: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/registration-requests/${id}/reject`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Block user
-  blockUser: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/users/${id}/block`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Unblock user
-  unblockUser: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/users/${id}/unblock`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Delete user
-  deleteUser: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Create admin/event_office account
-  createAccount: async (userData) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/users`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify(userData)
-    });
-    return handleResponse(response);
-  },
-
-  // Get vendor applications (bazaar)
-  getVendorApplications: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/bazaar-applications`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  getBoothApplications: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/booth-applications`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  getLoyaltyApplications: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/loyalty-applications`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Approve bazaar application
-  approveBazaarApplication: async (id, participationFee) => {
-    const sessionId = getSessionId();
-    // Always send a number (same as events office)
-    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/approve`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ participationFee: Number(participationFee) })
-    });
-    return handleResponse(response);
-  },
-
-  // Reject bazaar application
-  rejectBazaarApplication: async (id, rejectionReason) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ rejectionReason })
-    });
-    return handleResponse(response);
-  },
-
-  // Approve booth application
-  approveBoothApplication: async (id, participationFee) => {
-    const sessionId = getSessionId();
-    // Always send a number (same as events office)
-    const response = await fetch(`${API_BASE}/admin/booth-applications/${id}/approve`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ participationFee: Number(participationFee) })
-    });
-    return handleResponse(response);
-  },
-
-  // Reject booth application
-  rejectBoothApplication: async (id, rejectionReason) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/booth-applications/${id}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ rejectionReason })
-    });
-    return handleResponse(response);
-  },
-
-  approveLoyaltyApplication: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/loyalty-applications/${id}/approve`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  rejectLoyaltyApplication: async (id, rejectionReason) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/loyalty-applications/${id}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ rejectionReason })
-    });
-    return handleResponse(response);
-  },
-
-  getAttendanceReport: async (filters = {}) => {
-    const sessionId = getSessionId();
-    if (!sessionId) {
-      throw new Error('No session ID found. Please log in again.');
-    }
-    const params = new URLSearchParams();
-    if (filters.kind) params.append('kind', filters.kind);
-    if (filters.search) params.append('search', filters.search);
-    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
-    if (filters.dateTo) params.append('dateTo', filters.dateTo);
-    
-    const url = `${API_BASE}/admin/reports/attendance${params.toString() ? `?${params.toString()}` : ''}`;
-    console.log('📊 Fetching attendance report:', url);
-    console.log('🔑 Using session ID:', sessionId);
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId,
-        'Authorization': `Session ${sessionId}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  getSalesReport: async (filters = {}) => {
-    const sessionId = getSessionId();
-    if (!sessionId) {
-      throw new Error('No session ID found. Please log in again.');
-    }
-    const params = new URLSearchParams();
-    if (filters.kind) params.append('kind', filters.kind);
-    if (filters.search) params.append('search', filters.search);
-    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
-    if (filters.dateTo) params.append('dateTo', filters.dateTo);
-    if (filters.sortByRevenue) params.append('sortByRevenue', filters.sortByRevenue);
-    
-    const url = `${API_BASE}/admin/reports/sales${params.toString() ? `?${params.toString()}` : ''}`;
-    console.log('📊 Fetching sales report:', url);
-    console.log('🔑 Using session ID:', sessionId);
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId,
-        'Authorization': `Session ${sessionId}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  getEngagementReport: async (filters = {}) => {
-    const sessionId = getSessionId();
-    if (!sessionId) {
-      throw new Error('No session ID found. Please log in again.');
-    }
-    const params = new URLSearchParams();
-    if (filters.role) params.append('role', filters.role);
-    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
-    if (filters.dateTo) params.append('dateTo', filters.dateTo);
-    if (filters.sortBy) params.append('sortBy', filters.sortBy);
-    
-    const url = `${API_BASE}/admin/reports/engagement${params.toString() ? `?${params.toString()}` : ''}`;
-    console.log('📊 Fetching engagement report:', url);
-    console.log('🔑 Using session ID:', sessionId);
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId,
-        'Authorization': `Session ${sessionId}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  // Delete a standalone comment from an event (Admin only)
-  deleteComment: async (eventType, eventId, commentId) => {
-    console.log('🔄 Admin deleting comment:', commentId, 'from', eventType, eventId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/comments/${commentId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session',
-          'Authorization': `Session ${sessionId || 'test-session'}`
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error deleting comment:', error);
-      throw error;
-    }
-  },
-
-  // Delete comment from a rating (keeps the rating) - Admin only
-  deleteRatingComment: async (eventType, eventId, ratingId) => {
-    console.log('🔄 Admin deleting comment from rating:', ratingId, 'on', eventType, eventId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/ratings/${ratingId}/comment`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session',
-          'Authorization': `Session ${sessionId || 'test-session'}`
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error deleting rating comment:', error);
-      throw error;
-    }
-  },
-};
-
-// Events Office API
-export const eventOfficeAPI = {
-  // Get all vendors (for polls)
-  getAllVendors: async () => {
-    const sessionId = getSessionId();
-  
-    // Always send Content-Type
-    const headers = {
-      'Content-Type': 'application/json',
-    };
-  
-    // Only send auth headers if there is a REAL session
-    if (sessionId) {
-      headers['session-id'] = sessionId;
-      headers['Authorization'] = `Session ${sessionId}`;
-    }
-  
-    const response = await fetch(`${API_BASE}/vendor`, {
-      method: 'GET',
-      headers,
       credentials: 'include',
     });
-  
-    return handleResponse(response);
-  },
-  
-
-  // Vendor Applications
-  getVendorApplications: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/vendor-applications`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  approveBazaarApplication: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/bazaar-applications/${id}/approve`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  rejectBazaarApplication: async (id, rejectionReason) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/bazaar-applications/${id}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ rejectionReason })
-    });
-    return handleResponse(response);
-  },
-
-  approveBoothApplication: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/booth-applications/${id}/approve`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  rejectBoothApplication: async (id, rejectionReason) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/booth-applications/${id}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ rejectionReason })
-    });
-    return handleResponse(response);
-  },
-
-  // Workshop Management
-  getPendingWorkshops: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/workshops/pending`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  getWorkshopsNeedingRevision: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/workshops/needing-revision`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  approveWorkshop: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/workshops/${id}/accept`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  rejectWorkshop: async (id, rejectionReason) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/workshops/${id}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ rejectionReason })
-    });
-    return handleResponse(response);
-  },
-
-  requestWorkshopEdits: async (id, revisionNotes) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/workshops/${id}/request-edits`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify({ revisionNotes })
-    });
-    return handleResponse(response);
-  },
-
-  // Reports
-  getAttendanceReport: async (filters = {}) => {
-    const sessionId = getSessionId();
-    if (!sessionId) {
-      throw new Error('No session ID found. Please log in again.');
-    }
-    const params = new URLSearchParams();
-    if (filters.kind) params.append('kind', filters.kind);
-    if (filters.search) params.append('search', filters.search);
-    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
-    if (filters.dateTo) params.append('dateTo', filters.dateTo);
     
-    const url = `${API_BASE}/events/reports/attendance${params.toString() ? `?${params.toString()}` : ''}`;
-    console.log('📊 Fetching attendance report:', url);
-    console.log('🔑 Using session ID:', sessionId);
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId,
-        'Authorization': `Session ${sessionId}`
-      }
-    });
     return handleResponse(response);
   },
 
-  getSalesReport: async (filters = {}) => {
+  getUserRating: async (eventType, eventId) => {
     const sessionId = getSessionId();
-    if (!sessionId) {
-      throw new Error('No session ID found. Please log in again.');
-    }
-    const params = new URLSearchParams();
-    if (filters.kind) params.append('kind', filters.kind);
-    if (filters.search) params.append('search', filters.search);
-    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
-    if (filters.dateTo) params.append('dateTo', filters.dateTo);
-    if (filters.sortByRevenue) params.append('sortByRevenue', filters.sortByRevenue);
-    
-    const url = `${API_BASE}/events/reports/sales${params.toString() ? `?${params.toString()}` : ''}`;
-    console.log('📊 Fetching sales report:', url);
-    console.log('🔑 Using session ID:', sessionId);
-    
-    const response = await fetch(url, {
+    const response = await fetch(`${API_BASE}/ratings/events/${eventType}/${eventId}/my-rating`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId,
-        'Authorization': `Session ${sessionId}`
-      }
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
     });
+    
     return handleResponse(response);
   },
 
-  // Gym Sessions
-  getGymSessions: async () => {
+  checkRatingEligibility: async (eventType, eventId) => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/gym-sessions`, {
+    const response = await fetch(`${API_BASE}/ratings/events/${eventType}/${eventId}/can-rate`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
     });
+    
     return handleResponse(response);
   },
 
-  // Vendor Polls
-// Vendor Polls
-
-// Vendor Polls
-createVendorPoll: async (pollData) => {
-  const sessionId = getSessionId();
-
-  const headers = {
-    'Content-Type': 'application/json',
-  };
-
-  // Only send auth headers if we actually have a session
-  if (sessionId) {
-    headers['session-id'] = sessionId;
-    headers['Authorization'] = `Session ${sessionId}`;
-  }
-
-  const response = await fetch(`${API_BASE}/polls`, {
-    method: 'POST',
-    headers,
-    credentials: 'include',
-    body: JSON.stringify(pollData),
-  });
-
-  return handleResponse(response);
-},
-
-
-
-
-
-  createGymSession: async (sessionData) => {
+  submitRating: async (eventType, eventId, ratingData) => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/events/gym-sessions`, {
+    const response = await fetch(`${API_BASE}/ratings/events/${eventType}/${eventId}/rate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
       },
-      body: JSON.stringify(sessionData)
+      credentials: 'include',
+      body: JSON.stringify(ratingData),
     });
+    
     return handleResponse(response);
   },
-
-  // Approve vendor application
-  approveVendor: async (id, body = {}) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/approve`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      },
-      body: JSON.stringify(body)
-    });
-    return handleResponse(response);
-  },
-
-  // Reject vendor application
-  rejectVendor: async (id) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/admin/bazaar-applications/${id}/reject`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || 'test-session',
-        'Authorization': `Session ${sessionId || 'test-session'}`
-      }
-    });
-    return handleResponse(response);
-  },
-
-  attendanceReport: async (options = {}) => {
-    console.log('🔄 Admin fetching attendance report...', options);
-
-    const sessionId = getSessionId();
-    const params = new URLSearchParams();
-
-    if (options.kind && options.kind !== 'all') {
-      params.append('kind', options.kind);
-    }
-    if (options.includeDeleted) {
-      params.append('includeDeleted', 'true');
-    }
-    if (options.search && options.search.trim() !== '') {
-      params.append('search', options.search.trim());
-    }
-    if (options.dateFrom) {
-      params.append('dateFrom', options.dateFrom);
-    }
-    if (options.dateTo) {
-      params.append('dateTo', options.dateTo);
-    }
-
-    const query = params.toString();
-    try {
-      const response = await fetch(`${API_BASE}/admin/reports/attendance${query ? `?${query}` : ''}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session',
-          Authorization: `Session ${sessionId || 'test-session'}`
-        }
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error fetching admin attendance report:', error);
-      throw error;
-    }
-  },
-  salesReport: async (options = {}) => {
-    console.log('💰 [API] Fetching sales report with options:', options);
-
-    const sessionId = getSessionId();
-    const params = new URLSearchParams();
-
-    // ALWAYS include these parameters if they exist
-    if (options.kind && options.kind !== 'all') {
-      params.append('kind', options.kind);
-    }
-    if (options.search && options.search.trim() !== '') {
-      params.append('search', options.search.trim());
-    }
-    if (options.dateFrom) {
-      params.append('dateFrom', options.dateFrom);
-    }
-    if (options.dateTo) {
-      params.append('dateTo', options.dateTo);
-    }
-    // CRITICAL FIX: Always include sortByRevenue if provided
-    if (options.sortByRevenue) {
-      params.append('sortByRevenue', options.sortByRevenue);
-    }
-
-    const query = params.toString();
-    const url = `${API_BASE}/events/reports/sales${query ? `?${query}` : ''}`; // For eventAPI
-    // OR for adminAPI: const url = `${API_BASE}/admin/reports/sales${query ? `?${query}` : ''}`;
-    
-    console.log('🔍 [API] Final URL:', url);
-
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session'
-        },
-      });
-
-      const result = await handleResponse(response);
-      console.log('✅ [API] Sales report fetched successfully');
-      return result;
-    } catch (error) {
-      console.error('❌ [API] Network error fetching sales report:', error);
-      throw error;
-    }
-  },
-  // Delete a standalone comment from an event
-  deleteComment: async (eventType, eventId, commentId) => {
-    console.log('🔄 Admin deleting comment:', commentId, 'from', eventType, eventId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/comments/${commentId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session',
-          'Authorization': `Session ${sessionId || 'test-session'}`
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error deleting comment:', error);
-      throw error;
-    }
-  },
-
-  // Delete comment from a rating (keeps the rating)
-  deleteRatingComment: async (eventType, eventId, ratingId) => {
-    console.log('🔄 Admin deleting comment from rating:', ratingId, 'on', eventType, eventId);
-    
-    const sessionId = getSessionId();
-    
-    try {
-      const response = await fetch(`${API_BASE}/admin/events/${eventType}/${eventId}/ratings/${ratingId}/comment`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'session-id': sessionId || 'test-session',
-          'Authorization': `Session ${sessionId || 'test-session'}`
-        },
-      });
-
-      return handleResponse(response);
-    } catch (error) {
-      console.error('❌ Network error deleting rating comment:', error);
-      throw error;
-    }
-  },
-
 };
 
-// Notification API
-export const notificationAPI = {
-  // Get user notifications
-  getNotifications: async (options = {}) => {
+export const paymentAPI = {
+  createStripePaymentIntent: async (registrationId) => {
     const sessionId = getSessionId();
-    const { limit = 50, skip = 0, unreadOnly = false } = options;
+    const response = await fetch(`${API_BASE}/payments/stripe/create-intent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ registrationId }),
+    });
     
-    const params = new URLSearchParams();
-    if (limit) params.append('limit', limit);
-    if (skip) params.append('skip', skip);
-    if (unreadOnly) params.append('unreadOnly', 'true');
+    return handleResponse(response);
+  },
+
+  confirmStripePayment: async (paymentId, paymentIntentId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/payments/stripe/confirm`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ paymentId, paymentIntentId }),
+    });
     
-    const response = await fetch(`${API_BASE}/notifications?${params.toString()}`, {
+    return handleResponse(response);
+  },
+
+  payWithWallet: async (registrationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/payments/wallet`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ registrationId }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getPaymentStatus: async (registrationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/payments/status/${registrationId}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
         'session-id': sessionId || '',
-        'x-session-id': sessionId || '',
-        'Authorization': `Session ${sessionId || ''}`
+        'x-session-id': sessionId || ''
       },
-      credentials: 'include'
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const vendorPaymentAPI = {
+  createStripePaymentIntent: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-payments/stripe/create-payment-intent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ applicationId }),
     });
     
     return handleResponse(response);
   },
 
-  // Get unread notification count
-  getUnreadCount: async () => {
+  confirmStripePayment: async (paymentId, paymentIntentId) => {
     const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-payments/stripe/confirm-payment/${paymentId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ paymentIntentId }),
+    });
     
-    const response = await fetch(`${API_BASE}/notifications/unread-count`, {
+    return handleResponse(response);
+  },
+
+  payWithWallet: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-payments/wallet/pay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ applicationId }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getPaymentStatus: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-payments/status/${applicationId}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
         'session-id': sessionId || '',
-        'x-session-id': sessionId || '',
-        'Authorization': `Session ${sessionId || ''}`
+        'x-session-id': sessionId || ''
       },
-      credentials: 'include'
+      credentials: 'include',
     });
     
     return handleResponse(response);
   },
-
-  // Mark notification as read
-  markAsRead: async (notificationId) => {
-    const sessionId = getSessionId();
-    
-    const response = await fetch(`${API_BASE}/notifications/${notificationId}/read`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || '',
-        'x-session-id': sessionId || '',
-        'Authorization': `Session ${sessionId || ''}`
-      },
-      credentials: 'include'
-    });
-    
-    return handleResponse(response);
-  },
-
-  // Mark all notifications as read
-  markAllAsRead: async () => {
-    const sessionId = getSessionId();
-    
-    const response = await fetch(`${API_BASE}/notifications/read-all`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || '',
-        'x-session-id': sessionId || '',
-        'Authorization': `Session ${sessionId || ''}`
-      },
-      credentials: 'include'
-    });
-    
-    return handleResponse(response);
-  },
-
-  // Delete notification
-  deleteNotification: async (notificationId) => {
-    const sessionId = getSessionId();
-    
-    const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || ''
-      },
-      credentials: 'include'
-    });
-    
-    return handleResponse(response);
-  }
 };

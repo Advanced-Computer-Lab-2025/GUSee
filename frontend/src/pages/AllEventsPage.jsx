@@ -13,6 +13,11 @@ const AllEventsPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [professorNameFilter, setProfessorNameFilter] = useState('all');
+  const [locationFilter, setLocationFilter] = useState('all');
+  const [startDateFilter, setStartDateFilter] = useState('');
+  const [endDateFilter, setEndDateFilter] = useState('');
+  const [sortBy, setSortBy] = useState('date-asc'); // 'date-asc', 'date-desc', 'name-asc', 'name-desc'
 
   // Get user role to determine if registration is allowed
   const userRole = localStorage.getItem('userRole');
@@ -47,8 +52,8 @@ const AllEventsPage = () => {
   const [deleting, setDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState({ type: '', text: '' });
 
-  // Edit state (for bazaars)
-  const [selectedEditBazaar, setSelectedEditBazaar] = useState(null);
+  // Edit state (for bazaars and trips)
+  const [selectedEditEvent, setSelectedEditEvent] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editFormData, setEditFormData] = useState({
     name: '',
@@ -56,7 +61,9 @@ const AllEventsPage = () => {
     endDate: '',
     location: '',
     description: '',
-    registrationDeadline: ''
+    registrationDeadline: '',
+    price: '',
+    capacity: ''
   });
   const [editErrors, setEditErrors] = useState({});
   const [updating, setUpdating] = useState(false);
@@ -248,6 +255,68 @@ const AllEventsPage = () => {
     const startDate = new Date(event.startDate);
     return startDate > now;
   };
+
+  // Check if a trip can be edited (start date hasn't passed yet)
+  const canEditTrip = (event) => {
+    if (event.type !== 'trip') return false;
+    const now = new Date();
+    const startDate = new Date(event.startDate);
+    return startDate > now;
+  };
+
+  // Check if a conference can be edited (start date hasn't passed yet)
+  const canEditConference = (event) => {
+    if (event.type !== 'conference') return false;
+    const now = new Date();
+    const startDate = new Date(event.startDate);
+    return startDate > now;
+  };
+
+  // Check if a gym session can be edited (session hasn't started yet)
+  const canEditGymSession = (event) => {
+    if (event.type !== 'gymSession') return false;
+    
+    const now = new Date();
+    try {
+      // Gym sessions have startDate which is already the combined date and time
+      let sessionDateTime;
+      
+      if (event.startDate) {
+        // Use startDate directly (it's already combined)
+        sessionDateTime = new Date(event.startDate);
+      } else if (event.date && event.time) {
+        // Fallback: try to construct from date and time if startDate is not available
+        sessionDateTime = new Date(event.date);
+        const [hours, minutes] = event.time.split(':');
+        if (hours && minutes) {
+          sessionDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
+        }
+      } else {
+        console.warn('Gym session missing date/time:', event);
+        return false;
+      }
+      
+      if (isNaN(sessionDateTime.getTime())) {
+        console.warn('Invalid date for gym session:', event);
+        return false;
+      }
+      
+      const canEditSession = sessionDateTime > now;
+      if (!canEditSession) {
+        console.log('Gym session cannot be edited - already started:', {
+          sessionDateTime: sessionDateTime.toISOString(),
+          now: now.toISOString(),
+          eventId: event.id,
+          eventName: event.name
+        });
+      }
+      return canEditSession;
+    } catch (err) {
+      console.error('Error checking if gym session can be edited:', err, event);
+      return false;
+    }
+  };
+
 
   const formatDateOnly = (dateString) => {
     if (!dateString) return 'N/A';
@@ -461,19 +530,60 @@ const AllEventsPage = () => {
     }
   };
 
-  // Edit bazaar handlers
+  // Edit event handlers (for bazaars and trips)
   const handleOpenEditModal = (event) => {
-    if (event.type !== 'bazaar') return;
+    if (event.type !== 'bazaar' && event.type !== 'trip' && event.type !== 'conference' && event.type !== 'gymSession') return;
     
-    setSelectedEditBazaar(event);
-    setEditFormData({
-      name: event.name || '',
-      startDate: formatDateForInput(event.startDate),
-      endDate: formatDateForInput(event.endDate),
-      location: event.location || '',
-      description: event.description || '',
-      registrationDeadline: formatDateForInput(event.registrationDeadline)
-    });
+    setSelectedEditEvent(event);
+    let baseFormData = {};
+    
+    if (event.type === 'gymSession') {
+      // Gym session: only date, time, and duration can be edited
+      // Format date as YYYY-MM-DD (not datetime-local)
+      let dateValue = '';
+      if (event.startDate) {
+        const date = new Date(event.startDate);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        dateValue = `${year}-${month}-${day}`;
+      }
+      baseFormData = {
+        date: dateValue,
+        time: event.time || '',
+        duration: event.duration !== undefined ? event.duration.toString() : ''
+      };
+    } else {
+      // Bazaar, Trip, or Conference
+      baseFormData = {
+        name: event.name || '',
+        startDate: formatDateForInput(event.startDate),
+        endDate: formatDateForInput(event.endDate),
+        location: event.location || '',
+        description: event.description || '',
+        registrationDeadline: formatDateForInput(event.registrationDeadline)
+      };
+      
+      // Add trip-specific fields
+      if (event.type === 'trip') {
+        baseFormData.price = event.price !== undefined ? event.price.toString() : '';
+        baseFormData.capacity = event.capacity !== undefined ? event.capacity.toString() : '';
+      }
+      
+      // Add conference-specific fields
+      if (event.type === 'conference') {
+        baseFormData.fullAgenda = event.fullAgenda || '';
+        baseFormData.websiteLink = event.websiteLink || '';
+        baseFormData.requiredBudget = event.requiredBudget !== undefined ? event.requiredBudget.toString() : '';
+        baseFormData.fundingSource = event.fundingSource || 'GUC';
+        baseFormData.extraRequiredResources = event.extraRequiredResources || '';
+        // Remove location and registrationDeadline for conferences
+        delete baseFormData.location;
+        delete baseFormData.registrationDeadline;
+      }
+    }
+    
+    setEditFormData(baseFormData);
     setEditErrors({});
     setEditMessage({ type: '', text: '' });
     setShowEditModal(true);
@@ -481,14 +591,24 @@ const AllEventsPage = () => {
 
   const handleCloseEditModal = () => {
     setShowEditModal(false);
-    setSelectedEditBazaar(null);
+    setSelectedEditEvent(null);
     setEditFormData({
       name: '',
       startDate: '',
       endDate: '',
       location: '',
       description: '',
-      registrationDeadline: ''
+      price: '',
+      capacity: '',
+      fullAgenda: '',
+      websiteLink: '',
+      requiredBudget: '',
+      fundingSource: 'GUC',
+      extraRequiredResources: '',
+      registrationDeadline: '',
+      date: '',
+      time: '',
+      duration: ''
     });
     setEditErrors({});
     setEditMessage({ type: '', text: '' });
@@ -505,6 +625,48 @@ const AllEventsPage = () => {
 
   const validateEditForm = () => {
     const errors = {};
+    
+    // Gym session validations (only date, time, duration)
+    if (selectedEditEvent && selectedEditEvent.type === 'gymSession') {
+      if (!editFormData.date) {
+        errors.date = 'Date is required';
+      }
+      if (!editFormData.time || !editFormData.time.trim()) {
+        errors.time = 'Time is required';
+      } else {
+        // Validate time format (HH:MM)
+        const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
+        if (!timeRegex.test(editFormData.time.trim())) {
+          errors.time = 'Time must be in HH:MM format (24-hour format)';
+        }
+      }
+      if (!editFormData.duration || editFormData.duration.trim() === '') {
+        errors.duration = 'Duration is required';
+      } else {
+        const duration = parseInt(editFormData.duration);
+        if (isNaN(duration) || duration < 1) {
+          errors.duration = 'Duration must be at least 1 minute';
+        }
+      }
+      
+      // Check if new date and time is in the past
+      if (editFormData.date && editFormData.time) {
+        const newSessionDateTime = new Date(editFormData.date);
+        const [hours, minutes] = editFormData.time.split(':');
+        if (hours && minutes) {
+          newSessionDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
+        }
+        const now = new Date();
+        if (newSessionDateTime < now) {
+          errors.date = 'Gym session date and time cannot be in the past';
+        }
+      }
+      
+      setEditErrors(errors);
+      return Object.keys(errors).length === 0;
+    }
+    
+    // Other event types validations
     if (!editFormData.name.trim()) {
       errors.name = 'Name is required';
     }
@@ -514,15 +676,68 @@ const AllEventsPage = () => {
     if (!editFormData.endDate) {
       errors.endDate = 'End date is required';
     }
-    if (!editFormData.location.trim()) {
-      errors.location = 'Location is required';
-    }
     if (!editFormData.description.trim()) {
       errors.description = 'Description is required';
     }
-    if (!editFormData.registrationDeadline) {
-      errors.registrationDeadline = 'Registration deadline is required';
+
+    // Bazaar and Trip validations
+    if (selectedEditEvent && (selectedEditEvent.type === 'bazaar' || selectedEditEvent.type === 'trip')) {
+      if (!editFormData.location.trim()) {
+        errors.location = 'Location is required';
+      }
+      if (!editFormData.registrationDeadline) {
+        errors.registrationDeadline = 'Registration deadline is required';
+      }
     }
+
+    // Trip-specific validations
+    if (selectedEditEvent && selectedEditEvent.type === 'trip') {
+      if (!editFormData.price || editFormData.price.trim() === '') {
+        errors.price = 'Price is required';
+      } else {
+        const price = parseFloat(editFormData.price);
+        if (isNaN(price) || price < 0) {
+          errors.price = 'Price must be a positive number';
+        }
+      }
+      if (!editFormData.capacity || editFormData.capacity.trim() === '') {
+        errors.capacity = 'Capacity is required';
+      } else {
+        const capacity = parseInt(editFormData.capacity);
+        if (isNaN(capacity) || capacity < 1) {
+          errors.capacity = 'Capacity must be at least 1';
+        }
+      }
+    }
+
+    // Conference-specific validations
+    if (selectedEditEvent && selectedEditEvent.type === 'conference') {
+      if (!editFormData.fullAgenda.trim()) {
+        errors.fullAgenda = 'Full agenda is required';
+      }
+      if (!editFormData.websiteLink.trim()) {
+        errors.websiteLink = 'Website link is required';
+      } else {
+        // Validate URL format
+        try {
+          new URL(editFormData.websiteLink);
+        } catch (e) {
+          errors.websiteLink = 'Invalid website link format. Please provide a valid URL (e.g., https://example.com)';
+        }
+      }
+      if (!editFormData.requiredBudget || editFormData.requiredBudget.trim() === '') {
+        errors.requiredBudget = 'Required budget is required';
+      } else {
+        const budget = parseFloat(editFormData.requiredBudget);
+        if (isNaN(budget) || budget < 0) {
+          errors.requiredBudget = 'Required budget must be a positive number';
+        }
+      }
+      if (!editFormData.fundingSource) {
+        errors.fundingSource = 'Funding source is required';
+      }
+    }
+
 
     // Validate date logic
     if (editFormData.startDate && editFormData.endDate) {
@@ -533,19 +748,22 @@ const AllEventsPage = () => {
       }
     }
 
-    if (editFormData.startDate && editFormData.registrationDeadline) {
-      const start = new Date(editFormData.startDate);
-      const deadline = new Date(editFormData.registrationDeadline);
-      if (deadline >= start) {
-        errors.registrationDeadline = 'Registration deadline must be before the bazaar start date';
+    // Registration deadline validation (only for bazaars and trips)
+    if (selectedEditEvent && (selectedEditEvent.type === 'bazaar' || selectedEditEvent.type === 'trip')) {
+      if (editFormData.startDate && editFormData.registrationDeadline) {
+        const start = new Date(editFormData.startDate);
+        const deadline = new Date(editFormData.registrationDeadline);
+        if (deadline >= start) {
+          errors.registrationDeadline = 'Registration deadline must be before the start date';
+        }
       }
-    }
 
-    const now = new Date();
-    if (editFormData.registrationDeadline) {
-      const deadline = new Date(editFormData.registrationDeadline);
-      if (deadline < now) {
-        errors.registrationDeadline = 'Registration deadline cannot be in the past';
+      const now = new Date();
+      if (editFormData.registrationDeadline) {
+        const deadline = new Date(editFormData.registrationDeadline);
+        if (deadline < now) {
+          errors.registrationDeadline = 'Registration deadline cannot be in the past';
+        }
       }
     }
 
@@ -559,17 +777,30 @@ const AllEventsPage = () => {
       setEditMessage({ type: 'error', text: 'Please correct the errors in the form.' });
       return;
     }
-    if (!selectedEditBazaar) return;
+    if (!selectedEditEvent) return;
 
     setUpdating(true);
     setEditMessage({ type: '', text: '' });
 
     try {
-      const response = await bazaarAPI.updateBazaar(selectedEditBazaar.id, editFormData);
+      let response;
+      if (selectedEditEvent.type === 'bazaar') {
+        response = await bazaarAPI.updateBazaar(selectedEditEvent.id, editFormData);
+      } else if (selectedEditEvent.type === 'trip') {
+        response = await bazaarAPI.updateTrip(selectedEditEvent.id, editFormData);
+      } else if (selectedEditEvent.type === 'conference') {
+        response = await bazaarAPI.updateConference(selectedEditEvent.id, editFormData);
+      } else {
+        throw new Error('Invalid event type for editing');
+      }
+
+      const eventTypeName = selectedEditEvent.type === 'bazaar' ? 'Bazaar' : 
+                           selectedEditEvent.type === 'trip' ? 'Trip' : 
+                           'Conference';
 
       setEditMessage({
         type: 'success',
-        text: response.message || 'Bazaar updated successfully!'
+        text: response.message || `${eventTypeName} updated successfully!`
       });
 
       // Close modal and refresh events after 2 seconds
@@ -579,28 +810,204 @@ const AllEventsPage = () => {
       }, 2000);
 
     } catch (error) {
-      console.error('Error updating bazaar:', error);
+      console.error(`Error updating ${selectedEditEvent.type}:`, error);
       setEditMessage({
         type: 'error',
-        text: error.message || 'Failed to update bazaar. Please try again.'
+        text: error.message || `Failed to update ${selectedEditEvent.type}. Please try again.`
       });
     } finally {
       setUpdating(false);
     }
   };
 
-  // Filter events based on search term, type, and status
+  // Extract unique locations and professor names from events for filter dropdowns
+  const getUniqueLocations = () => {
+    const locations = new Set();
+    (events || []).forEach(event => {
+      if (event.location && event.location.trim()) {
+        locations.add(event.location);
+      }
+    });
+    return Array.from(locations).sort();
+  };
+
+  const getUniqueProfessorNames = () => {
+    const professors = new Set();
+    (events || []).forEach(event => {
+      // For workshops and conferences, get professor from createdBy
+      if ((event.type === 'workshop' || event.type === 'conference') && event.createdBy) {
+        const firstName = event.createdBy.firstName || '';
+        const lastName = event.createdBy.lastName || '';
+        const email = event.createdBy.email || '';
+        
+        if (firstName || lastName) {
+          const fullName = `${firstName} ${lastName}`.trim();
+          if (fullName) {
+            professors.add(fullName);
+          }
+        } else if (email) {
+          // Use email if name is not available
+          professors.add(email);
+        }
+      }
+      
+      // For workshops, also include participating professors
+      if (event.type === 'workshop' && event.participatingProfessors && Array.isArray(event.participatingProfessors)) {
+        event.participatingProfessors.forEach(prof => {
+          if (prof && prof.trim()) {
+            professors.add(prof.trim());
+          }
+        });
+      }
+    });
+    return Array.from(professors).sort();
+  };
+
+  // Filter events based on search term, type, status, professor name, location, and date
   const filteredEvents = (events || []).filter(event => {
     if (!event || !event.name) return false;
     
-    const matchesSearch = event.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         (event.description && event.description.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                         (event.location && event.location.toLowerCase().includes(searchTerm.toLowerCase()));
+    // Search term filter (text search)
+    const searchLower = searchTerm.toLowerCase().trim();
+    let matchesSearch = false;
     
+    if (!searchLower) {
+      // If search term is empty, match all events
+      matchesSearch = true;
+    } else {
+      // Search by event name
+      const matchesName = event.name.toLowerCase().includes(searchLower);
+      
+      // Search by description
+      const matchesDescription = event.description && event.description.toLowerCase().includes(searchLower);
+      
+      // Search by location
+      const matchesLocation = event.location && event.location.toLowerCase().includes(searchLower);
+      
+      // Search by professor/creator name (from createdBy)
+      let matchesCreator = false;
+      if (event.createdBy) {
+        const firstName = (event.createdBy.firstName || '').toLowerCase();
+        const lastName = (event.createdBy.lastName || '').toLowerCase();
+        const email = (event.createdBy.email || '').toLowerCase();
+        const fullName = `${firstName} ${lastName}`.trim().toLowerCase();
+        
+        matchesCreator = firstName.includes(searchLower) ||
+                        lastName.includes(searchLower) ||
+                        fullName.includes(searchLower) ||
+                        email.includes(searchLower);
+      }
+      
+      // Search by participating professors (for workshops)
+      let matchesParticipatingProfessors = false;
+      if (event.type === 'workshop' && event.participatingProfessors && Array.isArray(event.participatingProfessors)) {
+        matchesParticipatingProfessors = event.participatingProfessors.some(prof => 
+          prof && prof.toLowerCase().includes(searchLower)
+        );
+      }
+      
+      // Search by faculty responsible (for workshops)
+      const matchesFaculty = event.type === 'workshop' && 
+                            event.facultyResponsible && 
+                            event.facultyResponsible.toLowerCase().includes(searchLower);
+      
+      matchesSearch = matchesName || matchesDescription || matchesLocation || 
+                     matchesCreator || matchesParticipatingProfessors || matchesFaculty;
+    }
+    
+    // Type filter
     const matchesType = typeFilter === 'all' || event.type === typeFilter;
+    
+    // Status filter
     const matchesStatus = statusFilter === 'all' || event.status === statusFilter;
+    
+    // Professor name filter (for workshops and conferences)
+    let matchesProfessor = true;
+    if (professorNameFilter !== 'all' && (event.type === 'workshop' || event.type === 'conference')) {
+      matchesProfessor = false;
+      
+      // Check createdBy
+      if (event.createdBy) {
+        const firstName = event.createdBy.firstName || '';
+        const lastName = event.createdBy.lastName || '';
+        const email = event.createdBy.email || '';
+        const fullName = `${firstName} ${lastName}`.trim();
+        
+        if (fullName === professorNameFilter || email === professorNameFilter) {
+          matchesProfessor = true;
+        }
+      }
+      
+      // For workshops, also check participating professors
+      if (!matchesProfessor && event.type === 'workshop' && event.participatingProfessors && Array.isArray(event.participatingProfessors)) {
+        matchesProfessor = event.participatingProfessors.some(prof => 
+          prof && prof.trim() === professorNameFilter
+        );
+      }
+    }
+    
+    // Location filter
+    const matchesLocationFilter = locationFilter === 'all' || 
+                                 (event.location && event.location === locationFilter);
+    
+    // Date filter
+    let matchesDate = true;
+    if (startDateFilter || endDateFilter) {
+      const eventStartDate = event.startDate ? new Date(event.startDate) : null;
+      
+      if (startDateFilter) {
+        const filterStartDate = new Date(startDateFilter);
+        filterStartDate.setHours(0, 0, 0, 0);
+        if (eventStartDate) {
+          eventStartDate.setHours(0, 0, 0, 0);
+          if (eventStartDate < filterStartDate) {
+            matchesDate = false;
+          }
+        } else {
+          matchesDate = false;
+        }
+      }
+      
+      if (endDateFilter && matchesDate) {
+        const filterEndDate = new Date(endDateFilter);
+        filterEndDate.setHours(23, 59, 59, 999);
+        if (eventStartDate) {
+          if (eventStartDate > filterEndDate) {
+            matchesDate = false;
+          }
+        } else {
+          matchesDate = false;
+        }
+      }
+    }
 
-    return matchesSearch && matchesType && matchesStatus;
+    return matchesSearch && matchesType && matchesStatus && matchesProfessor && matchesLocationFilter && matchesDate;
+  });
+
+  // Sort filtered events
+  const sortedEvents = [...filteredEvents].sort((a, b) => {
+    if (sortBy === 'date-asc') {
+      // Sort by start date ascending (earliest first)
+      const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
+      const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
+      return dateA - dateB;
+    } else if (sortBy === 'date-desc') {
+      // Sort by start date descending (latest first)
+      const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
+      const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
+      return dateB - dateA;
+    } else if (sortBy === 'name-asc') {
+      // Sort by name ascending (A-Z)
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    } else if (sortBy === 'name-desc') {
+      // Sort by name descending (Z-A)
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameB.localeCompare(nameA);
+    }
+    return 0;
   });
 
   const renderEventDetails = (event) => {
@@ -612,9 +1019,9 @@ const AllEventsPage = () => {
     const EventIcon = getEventTypeIcon(event.type);
     
     // Debug: Check if button should show for this event
-    const isWorkshopOrTrip = event.type === 'workshop' || event.type === 'trip';
-    const shouldShowButton = isWorkshopOrTrip && canRegister;
-    if (isWorkshopOrTrip) {
+    const isWorkshopOrTripOrGymSession = event.type === 'workshop' || event.type === 'trip' || event.type === 'gymSession';
+    const shouldShowButton = isWorkshopOrTripOrGymSession && canRegister;
+    if (isWorkshopOrTripOrGymSession) {
       console.log('Event registration check:', {
         eventType: event.type,
         eventName: event.name,
@@ -846,7 +1253,7 @@ const AllEventsPage = () => {
                 style={{ display: 'block', width: '100%', visibility: 'visible', opacity: 1 }}
               >
                 <Icons.ticket size={16} style={{ marginRight: '0.5rem' }} />
-                Register for {event.type === 'workshop' ? 'Workshop' : 'Trip'}
+                Register for {event.type === 'workshop' ? 'Workshop' : event.type === 'trip' ? 'Trip' : 'Gym Session'}
               </Button>
             </div>
           )}
@@ -861,6 +1268,48 @@ const AllEventsPage = () => {
               >
                 <Icons.edit size={16} style={{ marginRight: '0.5rem' }} />
                 Edit Bazaar
+              </Button>
+            </div>
+          )}
+
+          {/* Edit button for trips that haven't started */}
+          {canEdit && event.type === 'trip' && canEditTrip(event) && (
+            <div className="event-actions">
+              <Button
+                variant="secondary"
+                onClick={() => handleOpenEditModal(event)}
+                fullWidth
+              >
+                <Icons.edit size={16} style={{ marginRight: '0.5rem' }} />
+                Edit Trip
+              </Button>
+            </div>
+          )}
+
+          {/* Edit button for conferences that haven't started */}
+          {canEdit && event.type === 'conference' && canEditConference(event) && (
+            <div className="event-actions">
+              <Button
+                variant="secondary"
+                onClick={() => handleOpenEditModal(event)}
+                fullWidth
+              >
+                <Icons.edit size={16} style={{ marginRight: '0.5rem' }} />
+                Edit Conference
+              </Button>
+            </div>
+          )}
+
+          {/* Edit button for gym sessions that haven't started */}
+          {canEdit && event.type === 'gymSession' && canEditGymSession(event) && (
+            <div className="event-actions">
+              <Button
+                variant="secondary"
+                onClick={() => handleOpenEditModal(event)}
+                fullWidth
+              >
+                <Icons.edit size={16} style={{ marginRight: '0.5rem' }} />
+                Edit Gym Session
               </Button>
             </div>
           )}
@@ -963,58 +1412,143 @@ const AllEventsPage = () => {
       </div>
 
       <div className="filters-section">
-        <div className="filter-group">
-          <Input
-            type="text"
-            placeholder="Search events..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="search-input"
-          />
+        <div className="filters-row">
+          <div className="filter-group">
+            <label className="filter-label">Search</label>
+            <Input
+              type="text"
+              placeholder="Search by event name, professor name, or type..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="search-input"
+            />
+          </div>
+          <div className="filter-group">
+            <label className="filter-label">Type</label>
+            <Select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Types' },
+                { value: 'bazaar', label: 'Bazaars' },
+                { value: 'trip', label: 'Trips' },
+                { value: 'conference', label: 'Conferences' },
+                { value: 'workshop', label: 'Workshops' },
+                { value: 'gymSession', label: 'Gym Sessions' }
+              ]}
+            />
+          </div>
+          <div className="filter-group">
+            <label className="filter-label">Professor</label>
+            <Select
+              value={professorNameFilter}
+              onChange={(e) => setProfessorNameFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Professors' },
+                ...getUniqueProfessorNames().map(prof => ({
+                  value: prof,
+                  label: prof
+                }))
+              ]}
+            />
+          </div>
+          <div className="filter-group">
+            <label className="filter-label">Location</label>
+            <Select
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Locations' },
+                ...getUniqueLocations().map(loc => ({
+                  value: loc,
+                  label: loc
+                }))
+              ]}
+            />
+          </div>
+          <div className="filter-group">
+            <label className="filter-label">Start Date</label>
+            <Input
+              type="date"
+              placeholder="Start Date"
+              value={startDateFilter}
+              onChange={(e) => setStartDateFilter(e.target.value)}
+              className="date-filter-input"
+            />
+          </div>
+          <div className="filter-group">
+            <label className="filter-label">End Date</label>
+            <Input
+              type="date"
+              placeholder="End Date"
+              value={endDateFilter}
+              onChange={(e) => setEndDateFilter(e.target.value)}
+              className="date-filter-input"
+            />
+          </div>
+          {(professorNameFilter !== 'all' || locationFilter !== 'all' || startDateFilter || endDateFilter) && (
+            <div className="filter-group">
+              <label className="filter-label" style={{ visibility: 'hidden' }}>Clear</label>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setProfessorNameFilter('all');
+                  setLocationFilter('all');
+                  setStartDateFilter('');
+                  setEndDateFilter('');
+                }}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                Clear Filters
+              </Button>
+            </div>
+          )}
         </div>
-        <div className="filter-group">
-          <Select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            options={[
-              { value: 'all', label: 'All Types' },
-              { value: 'bazaar', label: 'Bazaars' },
-              { value: 'trip', label: 'Trips' },
-              { value: 'conference', label: 'Conferences' },
-              { value: 'workshop', label: 'Workshops' },
-              { value: 'gymSession', label: 'Gym Sessions' }
-            ]}
-          />
-        </div>
-        <div className="filter-group">
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            options={[
-              { value: 'all', label: 'All Statuses' },
-              { value: 'upcoming', label: 'Upcoming' },
-              { value: 'ongoing', label: 'Ongoing' },
-              { value: 'approved', label: 'Approved' },
-              { value: 'published', label: 'Published' },
-              { value: 'pending', label: 'Pending' },
-              { value: 'archived', label: 'Archived' }
-            ]}
-          />
+        <div className="filters-row">
+          <div className="filter-group">
+            <label className="filter-label">Status</label>
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Statuses' },
+                { value: 'upcoming', label: 'Upcoming' },
+                { value: 'ongoing', label: 'Ongoing' },
+                { value: 'approved', label: 'Approved' },
+                { value: 'published', label: 'Published' },
+                { value: 'pending', label: 'Pending' },
+                { value: 'archived', label: 'Archived' }
+              ]}
+            />
+          </div>
+          <div className="filter-group">
+            <label className="filter-label">Sort By</label>
+            <Select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              options={[
+                { value: 'date-asc', label: 'Date (Earliest First)' },
+                { value: 'date-desc', label: 'Date (Latest First)' },
+                { value: 'name-asc', label: 'Name (A-Z)' },
+                { value: 'name-desc', label: 'Name (Z-A)' }
+              ]}
+            />
+          </div>
         </div>
       </div>
 
       <div className="events-stats">
-        <p>Showing {filteredEvents.length} of {events?.length || 0} events</p>
+        <p>Showing {sortedEvents.length} of {events?.length || 0} events</p>
       </div>
 
-      {filteredEvents.length === 0 ? (
+      {sortedEvents.length === 0 ? (
         <div className="empty-state">
           <Icons.calendar size={64} />
           <p>{events.length === 0 ? 'No events available' : 'No events found matching your criteria'}</p>
         </div>
       ) : (
         <div className="events-grid">
-          {filteredEvents.map(event => renderEventDetails(event)).filter(Boolean)}
+          {sortedEvents.map(event => renderEventDetails(event)).filter(Boolean)}
         </div>
       )}
 
@@ -1023,7 +1557,7 @@ const AllEventsPage = () => {
         <Modal
           isOpen={showRegistrationModal}
           onClose={handleCloseRegistrationModal}
-          title={`Register for ${selectedEvent.type === 'workshop' ? 'Workshop' : 'Trip'}`}
+          title={`Register for ${selectedEvent.type === 'workshop' ? 'Workshop' : selectedEvent.type === 'trip' ? 'Trip' : 'Gym Session'}`}
           description={selectedEvent.name}
           size="md"
           closeOnOverlay={!registering}
@@ -1115,7 +1649,7 @@ const AllEventsPage = () => {
                   loading={registering}
                   disabled={registering}
                 >
-                  Register for {selectedEvent.type === 'workshop' ? 'Workshop' : 'Trip'}
+                  Register for {selectedEvent.type === 'workshop' ? 'Workshop' : selectedEvent.type === 'trip' ? 'Trip' : 'Gym Session'}
                 </Button>
               </Modal.Footer>
             </form>
@@ -1259,26 +1793,62 @@ const AllEventsPage = () => {
           </div>
         )}
 
-        {/* Edit Bazaar Modal */}
-        {selectedEditBazaar && (
+        {/* Edit Event Modal (Bazaar, Trip, Conference, or Gym Session) */}
+        {selectedEditEvent && (
           <Modal
             isOpen={showEditModal}
             onClose={handleCloseEditModal}
-            title="Edit Bazaar"
-            description={`Edit details for ${selectedEditBazaar.name}`}
+            title={`Edit ${selectedEditEvent.type === 'bazaar' ? 'Bazaar' : selectedEditEvent.type === 'trip' ? 'Trip' : selectedEditEvent.type === 'conference' ? 'Conference' : 'Gym Session'}`}
+            description={selectedEditEvent.type === 'gymSession' ? `Edit date, time, and duration for ${selectedEditEvent.sessionType || 'gym session'}` : `Edit details for ${selectedEditEvent.name}`}
             size="lg"
             closeOnOverlay={!updating}
           >
             <form onSubmit={handleSubmitEdit} className="edit-bazaar-form">
-              <Input
-                label="Bazaar Name"
-                name="name"
-                value={editFormData.name}
-                onChange={handleEditFormChange}
-                placeholder="Enter bazaar name"
-                error={editErrors.name}
-                required
-              />
+              {/* Gym Session fields (only date, time, duration) */}
+              {selectedEditEvent.type === 'gymSession' ? (
+                <>
+                  <Input
+                    label="Date"
+                    name="date"
+                    type="date"
+                    value={editFormData.date || ''}
+                    onChange={handleEditFormChange}
+                    error={editErrors.date}
+                    required
+                  />
+                  <Input
+                    label="Time"
+                    name="time"
+                    type="time"
+                    value={editFormData.time}
+                    onChange={handleEditFormChange}
+                    placeholder="HH:MM (24-hour format)"
+                    error={editErrors.time}
+                    required
+                  />
+                  <Input
+                    label="Duration (minutes)"
+                    name="duration"
+                    type="number"
+                    min="1"
+                    value={editFormData.duration}
+                    onChange={handleEditFormChange}
+                    placeholder="Enter duration in minutes"
+                    error={editErrors.duration}
+                    required
+                  />
+                </>
+              ) : (
+                <>
+                  <Input
+                    label={`${selectedEditEvent.type === 'bazaar' ? 'Bazaar' : selectedEditEvent.type === 'trip' ? 'Trip' : 'Conference'} Name`}
+                    name="name"
+                    value={editFormData.name}
+                    onChange={handleEditFormChange}
+                    placeholder={`Enter ${selectedEditEvent.type === 'bazaar' ? 'bazaar' : selectedEditEvent.type === 'trip' ? 'trip' : 'conference'} name`}
+                    error={editErrors.name}
+                    required
+                  />
 
               <div className="form-row">
                 <Input
@@ -1301,15 +1871,47 @@ const AllEventsPage = () => {
                 />
               </div>
 
-              <Input
-                label="Location"
-                name="location"
-                value={editFormData.location}
-                onChange={handleEditFormChange}
-                placeholder="Enter location"
-                error={editErrors.location}
-                required
-              />
+              {/* Location field (only for bazaars and trips) */}
+              {(selectedEditEvent.type === 'bazaar' || selectedEditEvent.type === 'trip') && (
+                <Input
+                  label="Location"
+                  name="location"
+                  value={editFormData.location}
+                  onChange={handleEditFormChange}
+                  placeholder="Enter location"
+                  error={editErrors.location}
+                  required
+                />
+              )}
+
+              {/* Trip-specific fields */}
+              {selectedEditEvent.type === 'trip' && (
+                <div className="form-row">
+                  <Input
+                    label="Price ($)"
+                    name="price"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editFormData.price}
+                    onChange={handleEditFormChange}
+                    placeholder="Enter price"
+                    error={editErrors.price}
+                    required
+                  />
+                  <Input
+                    label="Capacity"
+                    name="capacity"
+                    type="number"
+                    min="1"
+                    value={editFormData.capacity}
+                    onChange={handleEditFormChange}
+                    placeholder="Enter capacity"
+                    error={editErrors.capacity}
+                    required
+                  />
+                </div>
+              )}
 
               <div className="form-field">
                 <label htmlFor="description" className="input-label">
@@ -1320,7 +1922,7 @@ const AllEventsPage = () => {
                   name="description"
                   value={editFormData.description}
                   onChange={handleEditFormChange}
-                  placeholder="Enter bazaar description"
+                  placeholder={`Enter ${selectedEditEvent.type} description`}
                   rows={4}
                   className={`input ${editErrors.description ? 'input-error' : ''}`}
                   required
@@ -1330,15 +1932,104 @@ const AllEventsPage = () => {
                 )}
               </div>
 
-              <Input
-                label="Registration Deadline"
-                name="registrationDeadline"
-                type="datetime-local"
-                value={editFormData.registrationDeadline}
-                onChange={handleEditFormChange}
-                error={editErrors.registrationDeadline}
-                required
-              />
+              {/* Registration Deadline (only for bazaars and trips) */}
+              {(selectedEditEvent.type === 'bazaar' || selectedEditEvent.type === 'trip') && (
+                <Input
+                  label="Registration Deadline"
+                  name="registrationDeadline"
+                  type="datetime-local"
+                  value={editFormData.registrationDeadline}
+                  onChange={handleEditFormChange}
+                  error={editErrors.registrationDeadline}
+                  required
+                />
+              )}
+
+              {/* Conference-specific fields */}
+              {selectedEditEvent.type === 'conference' && (
+                <>
+                  <div className="form-field">
+                    <label htmlFor="fullAgenda" className="input-label">
+                      Full Agenda <span className="required">*</span>
+                    </label>
+                    <textarea
+                      id="fullAgenda"
+                      name="fullAgenda"
+                      value={editFormData.fullAgenda}
+                      onChange={handleEditFormChange}
+                      placeholder="Enter full agenda"
+                      rows={6}
+                      className={`input ${editErrors.fullAgenda ? 'input-error' : ''}`}
+                      required
+                    />
+                    {editErrors.fullAgenda && (
+                      <span className="error-message">{editErrors.fullAgenda}</span>
+                    )}
+                  </div>
+
+                  <Input
+                    label="Website Link"
+                    name="websiteLink"
+                    type="url"
+                    value={editFormData.websiteLink}
+                    onChange={handleEditFormChange}
+                    placeholder="https://example.com"
+                    error={editErrors.websiteLink}
+                    required
+                  />
+
+                  <div className="form-row">
+                    <Input
+                      label="Required Budget ($)"
+                      name="requiredBudget"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={editFormData.requiredBudget}
+                      onChange={handleEditFormChange}
+                      placeholder="Enter required budget"
+                      error={editErrors.requiredBudget}
+                      required
+                    />
+                    <div className="form-field">
+                      <label htmlFor="fundingSource" className="input-label">
+                        Funding Source <span className="required">*</span>
+                      </label>
+                      <select
+                        id="fundingSource"
+                        name="fundingSource"
+                        value={editFormData.fundingSource}
+                        onChange={handleEditFormChange}
+                        className={`input ${editErrors.fundingSource ? 'input-error' : ''}`}
+                        required
+                      >
+                        <option value="external">External</option>
+                        <option value="GUC">GUC</option>
+                      </select>
+                      {editErrors.fundingSource && (
+                        <span className="error-message">{editErrors.fundingSource}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="extraRequiredResources" className="input-label">
+                      Extra Required Resources
+                    </label>
+                    <textarea
+                      id="extraRequiredResources"
+                      name="extraRequiredResources"
+                      value={editFormData.extraRequiredResources}
+                      onChange={handleEditFormChange}
+                      placeholder="Enter any extra required resources"
+                      rows={3}
+                      className="input"
+                    />
+                  </div>
+                </>
+              )}
+                </>
+              )}
 
               {editMessage.text && (
                 <div className={`form-message form-message-${editMessage.type}`}>
@@ -1361,7 +2052,7 @@ const AllEventsPage = () => {
                   loading={updating}
                   disabled={updating}
                 >
-                  {updating ? 'Updating...' : 'Update Bazaar'}
+                  {updating ? 'Updating...' : `Update ${selectedEditEvent.type === 'bazaar' ? 'Bazaar' : selectedEditEvent.type === 'trip' ? 'Trip' : selectedEditEvent.type === 'conference' ? 'Conference' : 'Gym Session'}`}
                 </Button>
               </Modal.Footer>
             </form>

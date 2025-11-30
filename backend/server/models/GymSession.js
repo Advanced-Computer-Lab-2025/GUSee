@@ -1,81 +1,66 @@
 const mongoose = require('mongoose');
 
 const gymSessionSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-    trim: true
-  },
-  type: {
-    type: String,
-    required: true,
-    enum: ['yoga', 'pilates', 'aerobics', 'zumba', 'cross_circuit', 'kick_boxing']
-  },
   date: {
     type: Date,
     required: true
   },
-  startTime: {
-    type: String,
-    required: true
-  },
-  endTime: {
-    type: String,
-    required: true
+  time: {
+    type: String, // Store as string (e.g., "14:30" for 2:30 PM)
+    required: true,
+    trim: true
   },
   duration: {
-    type: Number,
+    type: Number, // Duration in minutes
     required: true,
-    min: 15
+    min: 1
+  },
+  type: {
+    type: String,
+    enum: ['yoga', 'pilates', 'aerobics', 'zumba', 'crossCircuit', 'kickBoxing'],
+    required: true
   },
   maxParticipants: {
     type: Number,
     required: true,
     min: 1
   },
-  location: {
-    type: String,
-    default: 'GUC Gym'
-  },
-  instructor: {
-    type: String,
-    trim: true
-  },
-  description: {
-    type: String,
-    trim: true
+  registeredCount: {
+    type: Number,
+    default: 0,
+    min: 0
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    default: new mongoose.Types.ObjectId() // ← Add default value
+    required: true
   },
   status: {
     type: String,
-    default: 'scheduled',
-    enum: ['scheduled', 'cancelled', 'completed', 'archived']
+    enum: ['upcoming', 'ongoing', 'completed', 'cancelled'],
+    default: 'upcoming'
   },
-  registeredUsers: [{
-    type: String,
-    default: []
-  }],
-  // ADD RATINGS AND COMMENTS FIELDS
-  ratings: [{
-    userId: { type: String, required: true },
-    rating: { type: Number, required: true, min: 1, max: 5 },
-    comment: String,
-    createdAt: { type: Date, default: Date.now }
-  }],
-  comments: [{
-    userId: { type: String, required: true },
-    comment: { type: String, required: true },
-    createdAt: { type: Date, default: Date.now }
-  }],
-  averageRating: { type: Number, default: 0 },
-  totalRatings: { type: Number, default: 0 },
-  totalComments: { type: Number, default: 0 }
-}, {
-  timestamps: true
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
+  }
 });
 
+// Update updatedAt before saving
+gymSessionSchema.pre('save', function(next) {
+  this.updatedAt = Date.now();
+  next();
+});
+
+// Index for efficient queries
+gymSessionSchema.index({ date: 1 });
+gymSessionSchema.index({ status: 1 });
+gymSessionSchema.index({ type: 1 });
+gymSessionSchema.index({ createdBy: 1 });
+
 module.exports = mongoose.model('GymSession', gymSessionSchema);
+

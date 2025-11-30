@@ -1,96 +1,674 @@
-// controllers/registrationController.js
-import mongoose from "mongoose";
-import Registration from "../models/Registration.js";
-import Bazaar from "../models/Bazaar.js"; // you already have this
-import Workshop from "../models/Workshop.js"
-import Trip from "../models/Trip.js"
-import Conference from "../models/Conference.js"
-import GymSession from "../models/GymSession.js";
+const EventRegistration = require('../models/EventRegistration');
+const Workshop = require('../models/Workshop');
+const Trip = require('../models/Trip');
+const GymSession = require('../models/GymSession');
+const User = require('../models/User');
+const mongoose = require('mongoose');
 
-const KIND_TO_MODEL = {
-  bazaar:     Bazaar,
-   trip:       Trip,
-   conference: Conference,
-   workshop:   Workshop,
-   gymSession: GymSession
+// Register for a workshop
+const registerForWorkshop = async (req, res) => {
+  try {
+    const { workshopId } = req.params;
+    const { name, email, idNumber } = req.body;
+
+    // Validate required fields
+    if (!name || !email || !idNumber) {
+      return res.status(400).json({ 
+        message: 'All fields are required: name, email, idNumber' 
+      });
+    }
+
+    // Get the workshop
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    // Check if workshop is approved/published
+    if (workshop.status === 'pending' || workshop.status === 'rejected') {
+      return res.status(400).json({ 
+        message: 'This workshop is not available for registration yet' 
+      });
+    }
+
+    // Check if registration deadline has passed
+    const now = new Date();
+    if (workshop.registrationDeadline < now) {
+      return res.status(400).json({ 
+        message: 'Registration deadline has passed for this workshop' 
+      });
+    }
+
+    // Check capacity
+    const currentRegistrations = await EventRegistration.countDocuments({
+      eventType: 'workshop',
+      eventId: workshopId,
+      status: { $in: ['registered', 'attended'] }
+    });
+
+    if (currentRegistrations >= workshop.capacity) {
+      return res.status(400).json({ 
+        message: 'Workshop is at full capacity' 
+      });
+    }
+
+    // Get user role from session
+    let userRole = 'student'; // default
+    if (req.user && req.user.role) {
+      userRole = req.user.role;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        userRole = user.role;
+      }
+    }
+
+    // Validate user role
+    if (!['student', 'staff', 'ta', 'professor'].includes(userRole)) {
+      return res.status(403).json({ 
+        message: 'Only students, staff, TA, and professors can register for workshops' 
+      });
+    }
+
+    // Check for duplicate registration
+    const existingRegistration = await EventRegistration.findOne({
+      eventType: 'workshop',
+      eventId: workshopId,
+      $or: [
+        { registrantEmail: email.toLowerCase() },
+        { registrantId: idNumber }
+      ]
+    });
+
+    if (existingRegistration) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this workshop' 
+      });
+    }
+
+    // Get the user who is registering
+    let registeredBy = null;
+    if (req.user && req.user._id) {
+      registeredBy = req.user._id;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        registeredBy = user._id;
+      }
+    }
+
+    if (!registeredBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify user' 
+      });
+    }
+
+    // Create registration
+    const registration = new EventRegistration({
+      eventType: 'workshop',
+      eventId: workshopId,
+      eventTypeModel: 'Workshop',
+      registrantName: name.trim(),
+      registrantEmail: email.toLowerCase().trim(),
+      registrantId: idNumber.trim(),
+      registrantRole: userRole,
+      registeredBy: registeredBy,
+      status: 'registered'
+    });
+
+    await registration.save();
+
+    // Update workshop registeredCount
+    workshop.registeredCount = (workshop.registeredCount || 0) + 1;
+    await workshop.save();
+
+    console.log(`✅ Workshop registration: ${name} registered for ${workshop.name}`);
+
+    res.status(201).json({
+      success: true,
+      message: 'Successfully registered for the workshop',
+      registration: {
+        id: registration._id,
+        eventType: 'workshop',
+        eventName: workshop.name,
+        registrantName: registration.registrantName,
+        registrantEmail: registration.registrantEmail,
+        registeredAt: registration.registeredAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error registering for workshop:', err);
+    if (err.code === 11000) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this workshop' 
+      });
+    }
+    res.status(500).json({ message: 'Server error during registration' });
+  }
 };
 
-// controllers/registrationController.js
-export async function registerEvent(req, res, next) {
+// Register for a trip
+const registerForTrip = async (req, res) => {
   try {
-    const userId = req.user?._id;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    const { tripId } = req.params;
+    const { name, email, idNumber } = req.body;
 
-    const { kind, eventId, fullName, email, schoolId, eventName } = req.body || {};
-    // validate presence of required body fields
-    for (const f of ["kind", "eventId", "fullName", "email", "schoolId"]) {
-      if (!req.body?.[f]) return res.status(400).json({ message: `Missing field: ${f}` });
+    // Validate required fields
+    if (!name || !email || !idNumber) {
+      return res.status(400).json({ 
+        message: 'All fields are required: name, email, idNumber' 
+      });
     }
 
-    const Model = KIND_TO_MODEL[kind];
-    if (!Model) return res.status(400).json({ message: `Unsupported kind: ${kind}` });
+    // Get the trip
+    const trip = await Trip.findById(tripId);
+    if (!trip) {
+      return res.status(404).json({ message: 'Trip not found' });
+    }
 
-    // Ensure event exists
-    const exists = await Model.exists({ _id: eventId });
-    if (!exists) return res.status(404).json({ message: `No ${kind} found with id ${eventId}` });
+    // Check if trip is available (not archived)
+    if (trip.status === 'archived' || trip.status === 'cancelled') {
+      return res.status(400).json({ 
+        message: 'This trip is not available for registration' 
+      });
+    }
 
-    // Upsert with all required fields & validators ON
-    const reg = await Registration.findOneAndUpdate(
-      { userId, kind, eventId },
-      { $setOnInsert: { userId, kind, eventId, fullName, email, schoolId, eventName } },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    // Check if registration deadline has passed
+    const now = new Date();
+    if (trip.registrationDeadline < now) {
+      return res.status(400).json({ 
+        message: 'Registration deadline has passed for this trip' 
+      });
+    }
+
+    // Check capacity
+    const currentRegistrations = await EventRegistration.countDocuments({
+      eventType: 'trip',
+      eventId: tripId,
+      status: { $in: ['registered', 'attended'] }
+    });
+
+    if (currentRegistrations >= trip.capacity) {
+      return res.status(400).json({ 
+        message: 'Trip is at full capacity' 
+      });
+    }
+
+    // Get user role from session
+    let userRole = 'student'; // default
+    if (req.user && req.user.role) {
+      userRole = req.user.role;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        userRole = user.role;
+      }
+    }
+
+    // Validate user role
+    if (!['student', 'staff', 'ta', 'professor'].includes(userRole)) {
+      return res.status(403).json({ 
+        message: 'Only students, staff, TA, and professors can register for trips' 
+      });
+    }
+
+    // Check for duplicate registration
+    const existingRegistration = await EventRegistration.findOne({
+      eventType: 'trip',
+      eventId: tripId,
+      $or: [
+        { registrantEmail: email.toLowerCase() },
+        { registrantId: idNumber }
+      ]
+    });
+
+    if (existingRegistration) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this trip' 
+      });
+    }
+
+    // Get the user who is registering
+    let registeredBy = null;
+    if (req.user && req.user._id) {
+      registeredBy = req.user._id;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        registeredBy = user._id;
+      }
+    }
+
+    if (!registeredBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify user' 
+      });
+    }
+
+    // Create registration
+    const registration = new EventRegistration({
+      eventType: 'trip',
+      eventId: tripId,
+      eventTypeModel: 'Trip',
+      registrantName: name.trim(),
+      registrantEmail: email.toLowerCase().trim(),
+      registrantId: idNumber.trim(),
+      registrantRole: userRole,
+      registeredBy: registeredBy,
+      status: 'registered'
+    });
+
+    await registration.save();
+
+    // Update trip registeredCount
+    trip.registeredCount = (trip.registeredCount || 0) + 1;
+    await trip.save();
+
+    console.log(`✅ Trip registration: ${name} registered for ${trip.name}`);
+
+    res.status(201).json({
+      success: true,
+      message: 'Successfully registered for the trip',
+      registration: {
+        id: registration._id,
+        eventType: 'trip',
+        eventName: trip.name,
+        registrantName: registration.registrantName,
+        registrantEmail: registration.registrantEmail,
+        registeredAt: registration.registeredAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error registering for trip:', err);
+    if (err.code === 11000) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this trip' 
+      });
+    }
+    res.status(500).json({ message: 'Server error during registration' });
+  }
+};
+
+// Register for a gym session
+const registerForGymSession = async (req, res) => {
+  try {
+    const { gymSessionId } = req.params;
+    const { name, email, idNumber } = req.body;
+
+    console.log(`📝 [GYM SESSION REGISTRATION] Request received for gymSessionId: ${gymSessionId}`);
+    console.log(`📝 [GYM SESSION REGISTRATION] Body:`, { name, email, idNumber: idNumber ? '***' : undefined });
+
+    // Validate required fields
+    if (!name || !email || !idNumber) {
+      return res.status(400).json({ 
+        message: 'All fields are required: name, email, idNumber' 
+      });
+    }
+
+    // Validate gymSessionId
+    if (!gymSessionId) {
+      return res.status(400).json({ 
+        message: 'Gym session ID is required' 
+      });
+    }
+
+    // Validate ObjectId format
+    if (!mongoose.Types.ObjectId.isValid(gymSessionId)) {
+      console.error(`❌ [GYM SESSION REGISTRATION] Invalid ObjectId format: ${gymSessionId}`);
+      return res.status(400).json({ 
+        message: 'Invalid gym session ID format' 
+      });
+    }
+
+    // Convert to ObjectId to ensure proper handling
+    const gymSessionObjectId = new mongoose.Types.ObjectId(gymSessionId);
+
+    // Get the gym session
+    const gymSession = await GymSession.findById(gymSessionObjectId);
+    if (!gymSession) {
+      console.error(`❌ [GYM SESSION REGISTRATION] Gym session not found: ${gymSessionId}`);
+      return res.status(404).json({ message: 'Gym session not found' });
+    }
+
+    console.log(`✅ [GYM SESSION REGISTRATION] Found gym session:`, {
+      id: gymSession._id,
+      type: gymSession.type,
+      date: gymSession.date,
+      time: gymSession.time,
+      status: gymSession.status,
+      maxParticipants: gymSession.maxParticipants,
+      registeredCount: gymSession.registeredCount
+    });
+
+    // Check if gym session is available (not cancelled)
+    if (gymSession.status === 'cancelled' || gymSession.status === 'completed') {
+      return res.status(400).json({ 
+        message: 'This gym session is not available for registration' 
+      });
+    }
+
+    // Check if gym session has already started
+    const now = new Date();
+    let sessionDate;
+    
+    // Handle date - could be Date object or string
+    if (gymSession.date instanceof Date) {
+      sessionDate = new Date(gymSession.date);
+    } else if (typeof gymSession.date === 'string') {
+      sessionDate = new Date(gymSession.date);
+    } else {
+      console.error(`❌ [GYM SESSION REGISTRATION] Invalid date format:`, gymSession.date);
+      return res.status(400).json({ 
+        message: 'Invalid gym session date format' 
+      });
+    }
+
+    // Validate date
+    if (isNaN(sessionDate.getTime())) {
+      console.error(`❌ [GYM SESSION REGISTRATION] Invalid date:`, gymSession.date);
+      return res.status(400).json({ 
+        message: 'Invalid gym session date' 
+      });
+    }
+
+    // Parse time - handle various formats and missing values
+    let hours = 0;
+    let minutes = 0;
+    
+    if (gymSession.time) {
+      if (typeof gymSession.time === 'string' && gymSession.time.trim()) {
+        const timeParts = gymSession.time.trim().split(':');
+        if (timeParts.length >= 2) {
+          hours = parseInt(timeParts[0], 10) || 0;
+          minutes = parseInt(timeParts[1], 10) || 0;
+        } else {
+          console.warn(`⚠️ [GYM SESSION REGISTRATION] Time format might be incorrect: "${gymSession.time}". Using default 00:00`);
+        }
+      } else if (gymSession.time instanceof Date) {
+        // If time is a Date object, extract hours and minutes
+        hours = gymSession.time.getHours();
+        minutes = gymSession.time.getMinutes();
+      } else {
+        console.warn(`⚠️ [GYM SESSION REGISTRATION] Time is not a string:`, typeof gymSession.time, gymSession.time);
+      }
+    } else {
+      console.warn(`⚠️ [GYM SESSION REGISTRATION] Time field is missing or empty. Using default 00:00`);
+    }
+    
+    // Validate parsed time values
+    if (isNaN(hours) || isNaN(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+      console.error(`❌ [GYM SESSION REGISTRATION] Invalid time values after parsing:`, { 
+        hours, 
+        minutes, 
+        originalTime: gymSession.time,
+        timeType: typeof gymSession.time
+      });
+      return res.status(400).json({ 
+        message: 'Invalid gym session time values' 
+      });
+    }
+
+    sessionDate.setHours(hours, minutes, 0, 0);
+    
+    console.log(`⏰ [GYM SESSION REGISTRATION] Parsed time:`, {
+      originalTime: gymSession.time,
+      hours,
+      minutes,
+      sessionDateTime: sessionDate.toISOString()
+    });
+    
+    console.log(`📅 [GYM SESSION REGISTRATION] Session date/time:`, {
+      sessionDate: sessionDate.toISOString(),
+      now: now.toISOString(),
+      hasStarted: sessionDate < now
+    });
+    
+    if (sessionDate < now) {
+      return res.status(400).json({ 
+        message: 'This gym session has already started or passed' 
+      });
+    }
+
+    // Check capacity
+    const currentRegistrations = await EventRegistration.countDocuments({
+      eventType: 'gymSession',
+      eventId: gymSessionId,
+      status: { $in: ['registered', 'attended'] }
+    });
+
+    if (currentRegistrations >= gymSession.maxParticipants) {
+      return res.status(400).json({ 
+        message: 'Gym session is at full capacity' 
+      });
+    }
+
+    // Get user role from session
+    let userRole = 'student'; // default
+    if (req.user && req.user.role) {
+      userRole = req.user.role;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        userRole = user.role;
+      }
+    }
+
+    // Validate user role
+    if (!['student', 'staff', 'ta', 'professor'].includes(userRole)) {
+      return res.status(403).json({ 
+        message: 'Only students, staff, TA, and professors can register for gym sessions' 
+      });
+    }
+
+    // Check for duplicate registration
+    const existingRegistration = await EventRegistration.findOne({
+      eventType: 'gymSession',
+      eventId: gymSessionId,
+      $or: [
+        { registrantEmail: email.toLowerCase() },
+        { registrantId: idNumber }
+      ]
+    });
+
+    if (existingRegistration) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this gym session' 
+      });
+    }
+
+    // Get the user who is registering
+    let registeredBy = null;
+    if (req.user && req.user._id) {
+      registeredBy = req.user._id;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        registeredBy = user._id;
+      }
+    }
+
+    if (!registeredBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify user' 
+      });
+    }
+
+    // Create registration
+    const registration = new EventRegistration({
+      eventType: 'gymSession',
+      eventId: gymSessionId,
+      eventTypeModel: 'GymSession',
+      registrantName: name.trim(),
+      registrantEmail: email.toLowerCase().trim(),
+      registrantId: idNumber.trim(),
+      registrantRole: userRole,
+      registeredBy: registeredBy,
+      status: 'registered',
+      paymentStatus: 'not_required' // Gym sessions don't require payment
+    });
+
+    await registration.save();
+
+    // Update gym session registeredCount without triggering full validation
+    // Use updateOne to avoid validation errors if the gym session has invalid data
+    await GymSession.updateOne(
+      { _id: gymSessionObjectId },
+      { $inc: { registeredCount: 1 } }
     );
 
-      // ADD THIS CODE AFTER SUCCESSFUL REGISTRATION:
-    if (normalizedKind === 'gymSession') {
-      await GymSession.findByIdAndUpdate(
-        eventId,
-        { $addToSet: { registeredUsers: userId } },
-        { new: true }
-      );
-      console.log('✅ Added user to gym session registeredUsers');
+    console.log(`✅ Gym session registration: ${name} registered for ${gymSession.type} session on ${gymSession.date}`);
+
+    res.status(201).json({
+      success: true,
+      message: 'Successfully registered for the gym session',
+      registration: {
+        id: registration._id,
+        eventType: 'gymSession',
+        eventName: `${gymSession.type} session`,
+        registrantName: registration.registrantName,
+        registrantEmail: registration.registrantEmail,
+        registeredAt: registration.registeredAt
+      }
+    });
+
+  } catch (err) {
+    console.error('❌ [GYM SESSION REGISTRATION] Error:', err);
+    console.error('❌ [GYM SESSION REGISTRATION] Error stack:', err.stack);
+    if (err.code === 11000) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this gym session' 
+      });
+    }
+    res.status(500).json({ 
+      message: 'Server error during registration',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
+  }
+};
+
+// Get all registrations for the current user
+const getMyRegistrations = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    if (!userId) {
+      return res.status(401).json({ 
+        message: 'User not authenticated' 
+      });
     }
 
-    return res.status(201).json({ message: "Registered", registration: reg });
-  } catch (err) {
-    if (err?.code === 11000) {
-      return res.status(200).json({ message: "Already registered" });
+    // Get all registrations for this user
+    const registrations = await EventRegistration.find({
+      registeredBy: userId,
+      status: { $in: ['registered', 'attended'] } // Only show active registrations
+    })
+      .sort({ registeredAt: -1 })
+      .lean();
+
+    // Fetch full event details for each registration
+    const eventsWithDetails = [];
+    const now = new Date();
+
+    for (const registration of registrations) {
+      let event = null;
+      let eventDetails = null;
+
+      // Get eventId - it's stored as ObjectId in the registration
+      const eventId = registration.eventId;
+
+      if (registration.eventType === 'workshop') {
+        event = await Workshop.findById(eventId).lean();
+        if (event) {
+          eventDetails = {
+            id: event._id,
+            type: 'workshop',
+            name: event.name,
+            startDate: event.startDate,
+            endDate: event.endDate,
+            location: event.location,
+            description: event.description,
+            price: event.price || 0,
+            capacity: event.capacity,
+            registeredCount: event.registeredCount || 0,
+            status: event.status,
+            registrationDeadline: event.registrationDeadline
+          };
+        }
+      } else if (registration.eventType === 'trip') {
+        event = await Trip.findById(eventId).lean();
+        if (event) {
+          eventDetails = {
+            id: event._id,
+            type: 'trip',
+            name: event.name,
+            startDate: event.startDate,
+            endDate: event.endDate,
+            location: event.location,
+            description: event.description,
+            price: event.price,
+            capacity: event.capacity,
+            registeredCount: event.registeredCount || 0,
+            status: event.status,
+            registrationDeadline: event.registrationDeadline
+          };
+        }
+      }
+
+      if (eventDetails) {
+        // Determine if event is upcoming or past
+        const isUpcoming = new Date(eventDetails.startDate) > now;
+        const isPast = new Date(eventDetails.endDate) < now;
+        const isOngoing = new Date(eventDetails.startDate) <= now && new Date(eventDetails.endDate) >= now;
+
+        eventsWithDetails.push({
+          registrationId: registration._id,
+          registrationDate: registration.registeredAt,
+          registrationStatus: registration.status,
+          paymentStatus: registration.paymentStatus || 'pending',
+          eventStatus: isUpcoming ? 'upcoming' : isPast ? 'past' : 'ongoing',
+          ...eventDetails
+        });
+      }
     }
-    next(err);
-  }
-}
 
-// DELETE /api/secure/registrations/:kind/:eventId
-export async function unregisterEvent(req, res, next) {
-  try {
-    const userId = req.user?._id;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    // Separate into upcoming and past
+    const upcoming = eventsWithDetails.filter(e => e.eventStatus === 'upcoming' || e.eventStatus === 'ongoing');
+    const past = eventsWithDetails.filter(e => e.eventStatus === 'past');
 
-    const { kind, eventId } = req.params;
-    if (!kind || !eventId) return res.status(400).json({ message: "kind and eventId are required" });
+    // Sort upcoming by start date (earliest first)
+    upcoming.sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+    
+    // Sort past by end date (most recent first)
+    past.sort((a, b) => new Date(b.endDate) - new Date(a.endDate));
 
-    const deleted = await Registration.findOneAndDelete({ userId, kind, eventId });
-    if (!deleted) return res.status(404).json({ message: "Not registered" });
+    console.log(`✅ Fetched ${eventsWithDetails.length} registrations for user ${userId}`);
 
-    return res.json({ message: "Unregistered" });
+    res.status(200).json({
+      success: true,
+      registrations: {
+        upcoming,
+        past,
+        all: eventsWithDetails
+      },
+      counts: {
+        upcoming: upcoming.length,
+        past: past.length,
+        total: eventsWithDetails.length
+      }
+    });
+
   } catch (err) {
-    next(err);
+    console.error('Error fetching user registrations:', err);
+    res.status(500).json({ message: 'Server error fetching registrations' });
   }
-}
+};
 
-// GET /api/secure/registrations
-// Returns a light payload you can intersect on the frontend.
-// If you later want full event objects, you can populate by kind.
-export async function getMyRegistrations(req, res, next) {
-  try {
-    const userId = req.user?._id;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+module.exports = {
+  registerForWorkshop,
+  registerForTrip,
+  registerForGymSession,
+  getMyRegistrations
+};
 
-    const regs = await Registration.find({ userId }).lean();
-    // Output shape: { registrations: [{ kind, eventId }] }
-    const registrations = regs.map(r => ({ kind: r.kind, eventId: r.eventId?.toString?.() || String(r.eventId) }));
-    return res.json({ registrations });
-  } catch (err) {
-    next(err);
-  }
-}

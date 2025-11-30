@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
-const { storeSession, HARDCODED_ADMINS } = require('../middleware/requireAdmin');
+const { storeSession, HARDCODED_ADMINS } = require('../middleware/sessionStore');
 
 // Hardcoded admin passwords (add this to your auth.js)
 const HARDCODED_ADMIN_PASSWORDS = {
@@ -38,7 +38,7 @@ router.post('/admin-login', async (req, res) => {
     });
 
     console.log('Admin login successful, session stored:', sessionId);
-    console.log('Total active sessions:', require('../middleware/requireAdmin').activeSessions?.size);
+    console.log('Total active sessions:', require('../middleware/sessionStore').activeSessions?.size);
 
     res.json({
       message: 'Admin login successful',
@@ -54,7 +54,7 @@ router.post('/admin-login', async (req, res) => {
 
 // Add this debug endpoint to check sessions
 router.get('/debug-sessions', (req, res) => {
-  const { activeSessions } = require('../middleware/requireAdmin');
+  const { activeSessions } = require('../middleware/sessionStore');
   
   const sessions = [];
   activeSessions.forEach((value, key) => {

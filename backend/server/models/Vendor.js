@@ -2,27 +2,39 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const vendorSchema = new mongoose.Schema({
-  companyName: { type: String, required: true, trim: true },
-  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true },
-  role: {
+  email: {
     type: String,
-    default: 'vendor'
+    required: true,
+    unique: true,
+    lowercase: true,
+    trim: true
+  },
+  password: {
+    type: String,
+    required: true
+  },
+  companyName: {
+    type: String,
+    required: true,
+    trim: true
   },
   status: {
     type: String,
     enum: ['pending', 'active', 'blocked'],
-    default: 'pending'
+    default: 'active' // Vendors can sign up directly and are active by default
   },
-  approvedBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+  sessionId: {
+    type: String,
+    default: null
   },
-  approvedAt: Date,
-  sessionId: { type: String, default: null },
-  taxCard: { type: String, default: '' }, // base64 string or file path for tax card image
-  logo: { type: String, default: '' }, // base64 string or file path for company logo
-  createdAt: { type: Date, default: Date.now }
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
+  }
 });
 
 // Hash password before saving
@@ -37,9 +49,20 @@ vendorSchema.pre('save', async function(next) {
   }
 });
 
-// Compare passwords
-vendorSchema.methods.comparePassword = function(candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
+// Update updatedAt before saving
+vendorSchema.pre('save', function(next) {
+  this.updatedAt = Date.now();
+  next();
+});
+
+// Compare password method
+vendorSchema.methods.comparePassword = async function(candidatePassword) {
+  return await bcrypt.compare(candidatePassword, this.password);
 };
 
+// Index for efficient queries
+vendorSchema.index({ email: 1 });
+vendorSchema.index({ sessionId: 1 });
+
 module.exports = mongoose.model('Vendor', vendorSchema);
+

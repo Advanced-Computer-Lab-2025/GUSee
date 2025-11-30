@@ -13,18 +13,38 @@ const courtSchema = new mongoose.Schema({
   },
   location: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
-  availableSlots: [{
-    type: String // Format: "11:00-12:00"
-  }],
+  description: {
+    type: String,
+    trim: true
+  },
   status: {
     type: String,
-    enum: ['active', 'maintenance'],
+    enum: ['active', 'maintenance', 'inactive'],
     default: 'active'
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
   }
-}, {
-  timestamps: true
 });
 
+// Update updatedAt before saving
+courtSchema.pre('save', function(next) {
+  this.updatedAt = Date.now();
+  next();
+});
+
+// Indexes for efficient queries
+courtSchema.index({ type: 1 });
+courtSchema.index({ status: 1 });
+courtSchema.index({ location: 1 });
+
 module.exports = mongoose.model('Court', courtSchema);
+

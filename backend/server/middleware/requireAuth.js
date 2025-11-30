@@ -1,26 +1,64 @@
-const jwt = require('jsonwebtoken');
-const User = require('../models/User'); // adjust path if your User model lives elsewhere
+const { getSession } = require('./sessionStore');
+const User = require('../models/User');
+const Vendor = require('../models/Vendor');
 
-module.exports = async function requireAuth(req, res, next) {
+// Middleware to require any authenticated user (any role)
+const requireAuth = async (req, res, next) => {
   try {
-    // Expect: Authorization: Bearer <token>
-    const auth = req.headers.authorization || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    if (!token) {
-      return res.status(401).json({ message: 'Missing Authorization token' });
+    const sessionId = req.headers['session-id'] || req.headers['x-session-id'];
+    
+    if (!sessionId) {
+      return res.status(401).json({
+        success: false,
+        message: 'No session ID provided. Please log in.'
+      });
     }
 
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    // Handle either payload.sub or payload.id depending on your signToken()
-    const userId = payload.sub || payload.id;
-    if (!userId) return res.status(401).json({ message: 'Invalid token payload' });
+    // Check in-memory session store first
+    let sessionData = getSession(sessionId);
+    
+    // If not in memory, check database (User or Vendor)
+    if (!sessionData) {
+      const user = await User.findOne({ sessionId });
+      if (user) {
+        sessionData = {
+          _id: user._id,
+          email: user.email,
+          role: user.role,
+          firstName: user.firstName,
+          lastName: user.lastName
+        };
+      } else {
+        const vendor = await Vendor.findOne({ sessionId });
+        if (vendor) {
+          sessionData = {
+            _id: vendor._id,
+            email: vendor.email,
+            role: 'vendor',
+            companyName: vendor.companyName
+          };
+        }
+      }
+    }
 
-    const user = await User.findById(userId).select('_id name email role');
-    if (!user) return res.status(401).json({ message: 'User not found' });
+    if (!sessionData) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid or expired session. Please log in again.'
+      });
+    }
 
-    req.user = user; // attach for downstream handlers if needed
+    // Attach user data to request
+    req.user = sessionData;
     next();
-  } catch (err) {
-    return res.status(401).json({ message: 'Invalid or expired token' });
+  } catch (error) {
+    console.error('❌ requireAuth middleware error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during authentication'
+    });
   }
 };
+
+module.exports = requireAuth;
+

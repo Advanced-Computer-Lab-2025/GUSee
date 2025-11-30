@@ -15,6 +15,13 @@ const sendVerificationEmail = async (email, userId, userType) => {
  const verificationLink = `http://localhost:4000/api/verify/email?userId=${userId}`;
   
   let subject, text;
+  const roleLabels = {
+    'student': 'Student',
+    'staff': 'Staff',
+    'ta': 'TA',
+    'professor': 'Professor'
+  };
+  const roleLabel = roleLabels[userType] || userType;
   
   if (userType === 'student') {
     subject = 'Verify Your Student Account';
@@ -26,11 +33,21 @@ Click this link to verify your email:
 ${verificationLink}
 
 If you didn't create an account, please ignore this email.`;
-  } else {
-    subject = 'Verify Your Staff Account';
-    text = `Staff Account Approved!
+  } else if (['staff', 'ta', 'professor'].includes(userType)) {
+    subject = `${roleLabel} Account Approved!`;
+    text = `${roleLabel} Account Approved!
 
-Your staff account has been approved by the administrator. Please verify your email address to activate your account.
+Your ${roleLabel.toLowerCase()} account has been approved by the administrator. Please verify your email address to activate your account.
+
+Click this link to verify your email:
+${verificationLink}
+
+If you didn't request this, please contact administrator.`;
+  } else {
+    subject = 'Account Approved!';
+    text = `Account Approved!
+
+Your account has been approved by the administrator. Please verify your email address to activate your account.
 
 Click this link to verify your email:
 ${verificationLink}

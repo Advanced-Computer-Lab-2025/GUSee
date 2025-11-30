@@ -1,0 +1,247 @@
+.gym-schedule-page {
+  padding: var(--space-6, 1.5rem);
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-header {
+  margin-bottom: var(--space-6, 1.5rem);
+}
+
+.page-header h1 {
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-2, 0.5rem) 0;
+}
+
+.page-header p {
+  color: var(--text-secondary, #6b7280);
+  margin: 0;
+}
+
+.loading-state,
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12, 3rem);
+  text-align: center;
+  color: var(--text-secondary, #6b7280);
+}
+
+.calendar-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6, 1.5rem);
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4, 1rem);
+  background: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-lg, 0.75rem);
+}
+
+.calendar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4, 1rem);
+}
+
+.calendar-title h2 {
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0;
+}
+
+.calendar-grid {
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-light, #e5e7eb);
+  border-radius: var(--radius-lg, 0.75rem);
+  overflow: hidden;
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: var(--bg-secondary, #f9fafb);
+  border-bottom: 2px solid var(--border-light, #e5e7eb);
+}
+
+.weekday-header {
+  padding: var(--space-3, 0.75rem);
+  text-align: center;
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  font-size: var(--text-sm, 0.875rem);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.calendar-day {
+  min-height: 120px;
+  border: 1px solid var(--border-light, #e5e7eb);
+  padding: var(--space-2, 0.5rem);
+  background: var(--bg-primary, #ffffff);
+  transition: background-color 0.2s ease;
+  position: relative;
+}
+
+.calendar-day.empty-day {
+  background: var(--bg-tertiary, #f3f4f6);
+  border-color: var(--border-lighter, #f3f4f6);
+}
+
+.calendar-day.today {
+  background: var(--primary-light, #eff6ff);
+  border-color: var(--primary, #3b82f6);
+  border-width: 2px;
+}
+
+.calendar-day.has-sessions {
+  background: var(--success-lightest, #f0fdf4);
+}
+
+.calendar-day:hover {
+  background: var(--bg-secondary, #f9fafb);
+}
+
+.day-number {
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin-bottom: var(--space-2, 0.5rem);
+  font-size: var(--text-base, 1rem);
+}
+
+.calendar-day.today .day-number {
+  color: var(--primary, #3b82f6);
+  font-weight: var(--font-bold, 700);
+}
+
+.day-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+  max-height: 80px;
+  overflow-y: auto;
+}
+
+.session-indicator {
+  background: var(--primary, #3b82f6);
+  color: var(--text-inverse, #ffffff);
+  padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+  border-radius: var(--radius-sm, 0.25rem);
+  font-size: var(--text-xs, 0.75rem);
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1, 0.25rem);
+}
+
+.session-indicator:hover {
+  opacity: 0.9;
+}
+
+.session-type-short {
+  font-weight: var(--font-semibold, 600);
+}
+
+.session-time {
+  font-size: 0.7rem;
+  opacity: 0.9;
+}
+
+.more-sessions {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-secondary, #6b7280);
+  font-style: italic;
+  padding: var(--space-1, 0.25rem);
+  text-align: center;
+}
+
+.calendar-legend {
+  display: flex;
+  gap: var(--space-6, 1.5rem);
+  justify-content: center;
+  padding: var(--space-4, 1rem);
+  background: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-lg, 0.75rem);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-secondary, #6b7280);
+}
+
+.legend-color {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm, 0.25rem);
+  border: 1px solid var(--border-light, #e5e7eb);
+}
+
+.legend-color.today {
+  background: var(--primary-light, #eff6ff);
+  border-color: var(--primary, #3b82f6);
+  border-width: 2px;
+}
+
+.legend-color.has-sessions {
+  background: var(--success-lightest, #f0fdf4);
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .gym-schedule-page {
+    padding: var(--space-4, 1rem);
+  }
+
+  .calendar-header {
+    flex-direction: column;
+    gap: var(--space-3, 0.75rem);
+  }
+
+  .calendar-title {
+    flex-direction: column;
+    gap: var(--space-2, 0.5rem);
+  }
+
+  .calendar-day {
+    min-height: 80px;
+    padding: var(--space-1, 0.25rem);
+  }
+
+  .day-number {
+    font-size: var(--text-sm, 0.875rem);
+  }
+
+  .session-indicator {
+    font-size: 0.65rem;
+    padding: 2px 4px;
+  }
+
+  .session-time {
+    display: none;
+  }
+
+  .weekday-header {
+    padding: var(--space-2, 0.5rem);
+    font-size: 0.7rem;
+  }
+}
+

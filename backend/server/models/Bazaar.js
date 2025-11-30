@@ -29,13 +29,13 @@ const bazaarSchema = new mongoose.Schema({
     required: true 
   },
   createdBy: {
-    type: String,
-    required: true,
-    default: 'events-office-system'
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
   },
   status: {
     type: String,
-    enum: ['upcoming', 'ongoing', 'completed', 'cancelled', 'archived'],
+    enum: ['upcoming', 'ongoing', 'completed', 'cancelled'],
     default: 'upcoming'
   },
   createdAt: { 
@@ -45,55 +45,19 @@ const bazaarSchema = new mongoose.Schema({
   updatedAt: { 
     type: Date, 
     default: Date.now 
-  },
-  deleted: {
-    type: Boolean,
-    default: false
-  },
-  deletedAt: {
-    type: Date
-  },
-  attendees: [{
-    type: String,
-    default: []
-  }],
-  allowedRoles: [{
-    type: String,
-    enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
-    default: []
-  }],
-  // ADD RATINGS AND COMMENTS FIELDS
-  ratings: [{
-    userId: { type: String, required: true },
-    rating: { type: Number, required: true, min: 1, max: 5 },
-    comment: String,
-    createdAt: { type: Date, default: Date.now }
-  }],
-  comments: [{
-    userId: { type: String, required: true },
-    comment: { type: String, required: true },
-    createdAt: { type: Date, default: Date.now }
-  }],
-  averageRating: { type: Number, default: 0 },
-  totalRatings: { type: Number, default: 0 },
-  totalComments: { type: Number, default: 0 },
-  qrCode: {
-    type: String,
-    default: null
-  },
-  qrCodeGeneratedAt: {
-    type: Date,
-    default: null
   }
 });
 
+// Update updatedAt before saving
 bazaarSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   next();
 });
 
-bazaarSchema.methods.hasStarted = function() {
-  return new Date() >= this.startDate;
-};
+// Index for efficient queries
+bazaarSchema.index({ startDate: 1 });
+bazaarSchema.index({ status: 1 });
+bazaarSchema.index({ createdBy: 1 });
 
 module.exports = mongoose.model('Bazaar', bazaarSchema);
+

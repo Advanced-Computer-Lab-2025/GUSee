@@ -1,0 +1,99 @@
+.payment-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+.payment-method-selector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-4, 1rem);
+  background-color: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.payment-method-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  cursor: pointer;
+  padding: var(--space-2, 0.5rem);
+  border-radius: var(--radius-sm, 0.25rem);
+  transition: background-color var(--transition-fast, 0.15s);
+}
+
+.payment-method-option:hover {
+  background-color: var(--color-gray-100, #f3f4f6);
+}
+
+.payment-method-option input[type="radio"] {
+  cursor: pointer;
+}
+
+.stripe-payment-section {
+  padding: var(--space-4, 1rem);
+}
+
+.card-element-wrapper {
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  background-color: var(--color-white, #ffffff);
+}
+
+.wallet-payment-section {
+  padding: var(--space-4, 1rem);
+}
+
+.wallet-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-4, 1rem);
+  background-color: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.wallet-info p {
+  margin: 0;
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.wallet-success {
+  color: var(--color-green-600, #16a34a);
+  font-weight: var(--font-medium, 500);
+}
+
+.wallet-error {
+  color: var(--color-red-600, #dc2626);
+  font-weight: var(--font-medium, 500);
+}
+
+.payment-error {
+  padding: var(--space-3, 0.75rem);
+  background-color: var(--color-red-50, #fef2f2);
+  border: 1px solid var(--color-red-200, #fecaca);
+  border-radius: var(--radius-md, 0.5rem);
+  color: var(--color-red-700, #b91c1c);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.payment-loading {
+  text-align: center;
+  padding: var(--space-6, 1.5rem);
+}
+
+.free-event-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4, 1rem);
+  padding: var(--space-6, 1.5rem);
+  text-align: center;
+}
+
+.free-event-message svg {
+  color: var(--color-green-500, #22c55e);
+}
+

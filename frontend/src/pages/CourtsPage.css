@@ -1,0 +1,570 @@
+.courts-page {
+  padding: var(--space-6, 1.5rem);
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-header {
+  margin-bottom: var(--space-6, 1.5rem);
+}
+
+.page-header h1 {
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-2, 0.5rem) 0;
+}
+
+.page-header p {
+  color: var(--text-secondary, #6b7280);
+  margin: 0;
+}
+
+.loading-state,
+.error-state,
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12, 3rem);
+  text-align: center;
+  color: var(--text-secondary, #6b7280);
+}
+
+.empty-state svg {
+  margin-bottom: var(--space-4, 1rem);
+  opacity: 0.5;
+}
+
+.filters-section {
+  display: flex;
+  gap: var(--space-4, 1rem);
+  margin-bottom: var(--space-6, 1.5rem);
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  width: 200px;
+}
+
+.filter-label {
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin: 0;
+  display: block;
+}
+
+.courts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: var(--space-6, 1.5rem);
+}
+
+.court-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.court-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.court-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4, 1rem);
+  margin-bottom: var(--space-4, 1rem);
+  padding-bottom: var(--space-4, 1rem);
+  border-bottom: 1px solid var(--border-light, #e5e7eb);
+}
+
+.court-icon-wrapper {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md, 0.5rem);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+.court-title-section {
+  flex: 1;
+}
+
+.court-name {
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-1, 0.25rem) 0;
+}
+
+.court-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.court-type {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-secondary, #6b7280);
+  background: var(--bg-secondary, #f9fafb);
+  padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+  border-radius: var(--radius-sm, 0.25rem);
+}
+
+.court-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+.court-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.court-detail {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.court-detail strong {
+  color: var(--text-secondary, #6b7280);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+  border-radius: var(--radius-full, 9999px);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: var(--font-medium, 500);
+}
+
+.status-active {
+  background: var(--success-light, #d1fae5);
+  color: var(--success, #059669);
+}
+
+.status-maintenance {
+  background: var(--warning-light, #fef3c7);
+  color: var(--warning, #d97706);
+}
+
+.status-inactive {
+  background: var(--error-light, #fee2e2);
+  color: var(--error, #dc2626);
+}
+
+.court-availability-summary {
+  display: flex;
+  gap: var(--space-4, 1rem);
+  padding: var(--space-3, 0.75rem);
+  background: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.availability-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.availability-stat strong {
+  color: var(--text-secondary, #6b7280);
+}
+
+.availability-stat span {
+  font-size: var(--text-lg, 1.125rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--primary, #3b82f6);
+}
+
+.court-actions {
+  margin-top: var(--space-2, 0.5rem);
+}
+
+/* Availability Modal */
+.availability-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: var(--space-4, 1rem);
+}
+
+.availability-modal {
+  background: var(--bg-primary, #ffffff);
+  border-radius: var(--radius-lg, 0.75rem);
+  max-width: 900px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-6, 1.5rem);
+  border-bottom: 1px solid var(--border-light, #e5e7eb);
+}
+
+.modal-header h2 {
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0;
+}
+
+.close-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--space-2, 0.5rem);
+  color: var(--text-secondary, #6b7280);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm, 0.25rem);
+  transition: background-color 0.2s ease;
+}
+
+.close-button:hover {
+  background: var(--bg-secondary, #f9fafb);
+}
+
+.modal-content {
+  padding: var(--space-6, 1.5rem);
+}
+
+.court-info {
+  margin-bottom: var(--space-6, 1.5rem);
+  padding: var(--space-4, 1rem);
+  background: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.court-info p {
+  margin: var(--space-2, 0.5rem) 0;
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.empty-availability {
+  text-align: center;
+  padding: var(--space-8, 2rem);
+  color: var(--text-secondary, #6b7280);
+}
+
+.availability-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+.availability-day {
+  border: 1px solid var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  overflow: hidden;
+}
+
+.day-header {
+  padding: var(--space-4, 1rem);
+  background: var(--bg-secondary, #f9fafb);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.day-header:hover {
+  background: var(--bg-tertiary, #f3f4f6);
+}
+
+.day-header.selected {
+  background: var(--primary-light, #eff6ff);
+  border-color: var(--primary, #3b82f6);
+}
+
+.day-header h3 {
+  font-size: var(--text-base, 1rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin: 0;
+}
+
+.day-stats {
+  display: flex;
+  gap: var(--space-4, 1rem);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.available-count {
+  color: var(--success, #059669);
+  font-weight: var(--font-semibold, 600);
+}
+
+.booked-count {
+  color: var(--text-secondary, #6b7280);
+}
+
+.time-slots {
+  padding: var(--space-4, 1rem);
+  background: var(--bg-primary, #ffffff);
+}
+
+.time-slots h4 {
+  font-size: var(--text-base, 1rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-3, 0.75rem) 0;
+}
+
+.slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-2, 0.5rem);
+}
+
+.time-slot {
+  padding: var(--space-3, 0.75rem);
+  border-radius: var(--radius-md, 0.5rem);
+  border: 1px solid var(--border-light, #e5e7eb);
+  transition: all 0.2s ease;
+}
+
+.time-slot.available {
+  background: var(--success-lightest, #f0fdf4);
+  border-color: var(--success, #059669);
+}
+
+.time-slot.booked {
+  background: var(--error-lightest, #fef2f2);
+  border-color: var(--error, #dc2626);
+  opacity: 0.7;
+}
+
+.slot-time {
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin-bottom: var(--space-1, 0.25rem);
+}
+
+.slot-status {
+  font-size: var(--text-xs, 0.75rem);
+}
+
+.status-available {
+  color: var(--success, #059669);
+  font-weight: var(--font-medium, 500);
+}
+
+.status-booked {
+  color: var(--error, #dc2626);
+  font-weight: var(--font-medium, 500);
+}
+
+.bookings-section {
+  margin-top: var(--space-6, 1.5rem);
+  padding-top: var(--space-6, 1.5rem);
+  border-top: 1px solid var(--border-light, #e5e7eb);
+}
+
+.bookings-section h3 {
+  font-size: var(--text-lg, 1.125rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-4, 1rem) 0;
+}
+
+.bookings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+.booking-item {
+  padding: var(--space-3, 0.75rem);
+  background: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-md, 0.5rem);
+  border-left: 3px solid var(--primary, #3b82f6);
+}
+
+.booking-date {
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin-bottom: var(--space-1, 0.25rem);
+}
+
+.booking-time {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-1, 0.25rem);
+}
+
+.booking-by {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-secondary, #6b7280);
+  font-style: italic;
+}
+
+/* Booking Modal */
+.booking-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: var(--space-4, 1rem);
+}
+
+.booking-modal {
+  background: var(--bg-primary, #ffffff);
+  border-radius: var(--radius-lg, 0.75rem);
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+.booking-form {
+  padding: var(--space-6, 1.5rem);
+}
+
+.form-section {
+  margin-bottom: var(--space-6, 1.5rem);
+  padding-bottom: var(--space-4, 1rem);
+  border-bottom: 1px solid var(--border-light, #e5e7eb);
+}
+
+.form-section:last-of-type {
+  border-bottom: none;
+}
+
+.form-section h3 {
+  font-size: var(--text-lg, 1.125rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-4, 1rem) 0;
+}
+
+.form-group {
+  margin-bottom: var(--space-3, 0.75rem);
+}
+
+.form-group label {
+  display: block;
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-1, 0.25rem);
+}
+
+.form-value {
+  font-size: var(--text-base, 1rem);
+  color: var(--text-primary, #1f2937);
+  margin: 0;
+  padding: var(--space-2, 0.5rem);
+  background: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-sm, 0.25rem);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4, 1rem);
+}
+
+.time-input {
+  width: 100%;
+  padding: var(--space-2, 0.5rem);
+  border: 1px solid var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  font-size: var(--text-base, 1rem);
+}
+
+.form-message {
+  padding: var(--space-3, 0.75rem);
+  border-radius: var(--radius-md, 0.5rem);
+  margin-bottom: var(--space-4, 1rem);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.form-message-success {
+  background: var(--success-light, #d1fae5);
+  color: var(--success, #059669);
+  border: 1px solid var(--success, #059669);
+}
+
+.form-message-error {
+  background: var(--error-light, #fee2e2);
+  color: var(--error, #dc2626);
+  border: 1px solid var(--error, #dc2626);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3, 0.75rem);
+  margin-top: var(--space-6, 1.5rem);
+  padding-top: var(--space-4, 1rem);
+  border-top: 1px solid var(--border-light, #e5e7eb);
+}
+
+.time-slot.available {
+  cursor: pointer;
+}
+
+.time-slot.available:hover {
+  transform: scale(1.02);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .courts-page {
+    padding: var(--space-4, 1rem);
+  }
+
+  .courts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .availability-modal,
+  .booking-modal {
+    max-width: 100%;
+    max-height: 95vh;
+  }
+
+  .slots-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+

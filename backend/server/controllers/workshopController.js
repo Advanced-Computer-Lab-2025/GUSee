@@ -1,148 +1,806 @@
 const Workshop = require('../models/Workshop');
-const notificationController = require('./notificationController');
 const User = require('../models/User');
-const { sendCertificateEmail } = require('../utils/emailService');
+const EventRegistration = require('../models/EventRegistration');
+const mongoose = require('mongoose');
 
 // Create a new workshop
-exports.createWorkshop = async (req, res) => {
+const createWorkshop = async (req, res) => {
   try {
-    const newWorkshop = new Workshop(req.body);
-    await newWorkshop.save();
+    const { 
+      name, 
+      location, 
+      startDate, 
+      endDate, 
+      description, 
+      fullAgenda, 
+      facultyResponsible, 
+      participatingProfessors, 
+      requiredBudget, 
+      fundingSource, 
+      extraRequiredResources, 
+      capacity, 
+      registrationDeadline 
+    } = req.body;
 
-    // Requirement 39: Notify Events Office when professor submits workshop request
-    if (newWorkshop.status === 'pending') {
-      try {
-        const eventOfficeUsers = await User.find({ 
-          role: 'event_office',
-          status: 'active'
-        }).select('_id');
-        
-        if (eventOfficeUsers.length > 0) {
-          const eventOfficeIds = eventOfficeUsers.map(user => user._id);
-          await notificationController.createNotificationsForUsers(
-            eventOfficeIds,
-            'workshop_submitted',
-            'New Workshop Request',
-            `Professor has submitted a new workshop request: "${newWorkshop.name}"`,
-            'workshop',
-            newWorkshop._id.toString(),
-            { workshopName: newWorkshop.name, professorId: newWorkshop.createdBy }
-          );
-        }
-      } catch (notifError) {
-        console.error('Error sending workshop submission notification:', notifError);
-        // Don't fail the request if notification fails
+    // Validate required fields
+    if (!name || !location || !startDate || !endDate || !description || !fullAgenda || 
+        !facultyResponsible || !requiredBudget || !fundingSource || !capacity || !registrationDeadline) {
+      return res.status(400).json({ 
+        message: 'All required fields must be provided: name, location, startDate, endDate, description, fullAgenda, facultyResponsible, requiredBudget, fundingSource, capacity, registrationDeadline' 
+      });
+    }
+
+    // Validate location
+    if (!['GUC Cairo', 'GUC Berlin'].includes(location)) {
+      return res.status(400).json({ 
+        message: 'Location must be either "GUC Cairo" or "GUC Berlin"' 
+      });
+    }
+
+    // Validate funding source
+    if (!['external', 'GUC'].includes(fundingSource)) {
+      return res.status(400).json({ 
+        message: 'Funding source must be either "external" or "GUC"' 
+      });
+    }
+
+    // Validate budget
+    if (requiredBudget < 0) {
+      return res.status(400).json({ 
+        message: 'Required budget must be a positive number' 
+      });
+    }
+
+    // Validate capacity
+    if (capacity < 1) {
+      return res.status(400).json({ 
+        message: 'Capacity must be at least 1' 
+      });
+    }
+
+    // Validate dates
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    const deadline = new Date(registrationDeadline);
+    const now = new Date();
+
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || isNaN(deadline.getTime())) {
+      return res.status(400).json({ message: 'Invalid date format' });
+    }
+
+    // Validate date logic
+    if (end <= start) {
+      return res.status(400).json({ 
+        message: 'End date must be after start date' 
+      });
+    }
+
+    if (deadline >= start) {
+      return res.status(400).json({ 
+        message: 'Registration deadline must be before the workshop start date' 
+      });
+    }
+
+    if (deadline < now) {
+      return res.status(400).json({ 
+        message: 'Registration deadline cannot be in the past' 
+      });
+    }
+
+    // Get the professor user who created this workshop
+    let createdBy = null;
+    if (req.user && req.user._id) {
+      createdBy = req.user._id;
+    } else if (req.user && req.user.email) {
+      const professorUser = await User.findOne({ 
+        email: req.user.email, 
+        role: { $in: ['professor', 'admin'] } 
+      });
+      if (professorUser) {
+        createdBy = professorUser._id;
       }
     }
 
-    res.status(201).json(newWorkshop);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    if (!createdBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify professor user' 
+      });
+    }
+
+    // Process participating professors (can be string or array)
+    let professorsArray = [];
+    if (participatingProfessors) {
+      if (Array.isArray(participatingProfessors)) {
+        professorsArray = participatingProfessors.filter(p => p && p.trim());
+      } else if (typeof participatingProfessors === 'string') {
+        // Split by comma or newline
+        professorsArray = participatingProfessors
+          .split(/[,\n]/)
+          .map(p => p.trim())
+          .filter(p => p);
+      }
+    }
+
+    // Create new workshop (status starts as 'pending' for approval)
+    const workshop = new Workshop({
+      name: name.trim(),
+      location: location,
+      startDate: start,
+      endDate: end,
+      description: description.trim(),
+      fullAgenda: fullAgenda.trim(),
+      facultyResponsible: facultyResponsible.trim(),
+      participatingProfessors: professorsArray,
+      requiredBudget: parseFloat(requiredBudget),
+      fundingSource: fundingSource,
+      extraRequiredResources: extraRequiredResources ? extraRequiredResources.trim() : '',
+      capacity: parseInt(capacity),
+      registrationDeadline: deadline,
+      createdBy: createdBy,
+      status: 'pending' // Workshops need approval
+    });
+
+    await workshop.save();
+
+    console.log(`✅ Workshop created: ${workshop.name} by ${req.user.email}`);
+
+    res.status(201).json({
+      message: 'Workshop created successfully and submitted for approval',
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        location: workshop.location,
+        startDate: workshop.startDate,
+        endDate: workshop.endDate,
+        description: workshop.description,
+        fullAgenda: workshop.fullAgenda,
+        facultyResponsible: workshop.facultyResponsible,
+        participatingProfessors: workshop.participatingProfessors,
+        requiredBudget: workshop.requiredBudget,
+        fundingSource: workshop.fundingSource,
+        extraRequiredResources: workshop.extraRequiredResources,
+        capacity: workshop.capacity,
+        registrationDeadline: workshop.registrationDeadline,
+        status: workshop.status,
+        createdAt: workshop.createdAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error creating workshop:', err);
+    res.status(500).json({ message: 'Server error during workshop creation' });
   }
 };
 
-// Get all workshops by professor ID
-exports.getWorkshopsByProfessor = async (req, res) => {
+// Get all pending workshops (for Events Office to review)
+const getPendingWorkshops = async (req, res) => {
   try {
-    const workshops = await Workshop.find({ createdBy: req.params.profId });
-    res.json(workshops);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const workshops = await Workshop.find({ status: 'pending' })
+      .populate('createdBy', 'firstName lastName email')
+      .sort({ createdAt: -1 }) // Newest first
+      .lean();
+
+    // Handle populate failures and normalize IDs
+    const processedWorkshops = workshops.map(workshop => {
+      if (!workshop.createdBy || typeof workshop.createdBy === 'string') {
+        workshop.createdBy = { 
+          email: workshop.createdBy || 'Unknown', 
+          firstName: '', 
+          lastName: '' 
+        };
+      }
+      // Normalize ID - ensure both _id and id are available
+      if (workshop._id && !workshop.id) {
+        workshop.id = workshop._id.toString();
+      }
+      return workshop;
+    });
+
+    res.status(200).json({
+      success: true,
+      workshops: processedWorkshops,
+      total: processedWorkshops.length
+    });
+  } catch (err) {
+    console.error('Error fetching pending workshops:', err);
+    res.status(500).json({ message: 'Server error fetching pending workshops' });
   }
 };
 
-// Update a workshop
-exports.updateWorkshop = async (req, res) => {
+// Approve and publish a workshop (Events Office)
+const approveWorkshop = async (req, res) => {
   try {
-    // Get the current workshop before updating
-    const currentWorkshop = await Workshop.findById(req.params.id);
-    const wasDraft = currentWorkshop && currentWorkshop.status === 'draft';
+    const { workshopId } = req.params;
 
-    const updatedWorkshop = await Workshop.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
+    if (!workshopId || workshopId === 'undefined') {
+      return res.status(400).json({ message: 'Workshop ID is required' });
+    }
 
-    res.json(updatedWorkshop);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    // Validate workshop ID format
+    if (!mongoose.Types.ObjectId.isValid(workshopId)) {
+      return res.status(400).json({ message: 'Invalid workshop ID format' });
+    }
+
+    // Get the workshop
+    const workshop = await Workshop.findById(workshopId);
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    if (workshop.status !== 'pending') {
+      return res.status(400).json({ 
+        message: `Workshop is already ${workshop.status}. Only pending workshops can be approved.` 
+      });
+    }
+
+    // Get the Events Office user who approved this
+    let approvedBy = null;
+    if (req.user && req.user._id) {
+      // Check if it's a hardcoded account (starts with zeros) or a real ObjectId
+      const userIdStr = req.user._id.toString();
+      if (userIdStr.startsWith('00000000000000000000000')) {
+        // This is a hardcoded account, use the _id directly
+        approvedBy = req.user._id;
+      } else {
+        // Real database user, use the _id
+        approvedBy = req.user._id;
+      }
+    } else if (req.user && req.user.email) {
+      const eventOfficeUser = await User.findOne({ 
+        email: req.user.email, 
+        role: { $in: ['event_office', 'admin'] } 
+      });
+      if (eventOfficeUser) {
+        approvedBy = eventOfficeUser._id;
+      } else {
+        // Check if it's a hardcoded account
+        const { HARDCODED_ADMINS } = require('../middleware/sessionStore');
+        if (HARDCODED_ADMINS[req.user.email] && 
+            (HARDCODED_ADMINS[req.user.email].role === 'event_office' || 
+             HARDCODED_ADMINS[req.user.email].role === 'admin')) {
+          approvedBy = HARDCODED_ADMINS[req.user.email]._id;
+        }
+      }
+    }
+
+    if (!approvedBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify event office user' 
+      });
+    }
+
+    // Determine final status based on dates
+    const now = new Date();
+    let finalStatus = 'approved';
+    if (workshop.startDate <= now && workshop.endDate >= now) {
+      finalStatus = 'ongoing';
+    } else if (workshop.startDate > now) {
+      finalStatus = 'upcoming';
+    } else if (workshop.endDate < now) {
+      finalStatus = 'completed';
+    }
+
+    // Update workshop status
+    workshop.status = finalStatus;
+    workshop.approvedBy = approvedBy;
+    workshop.approvedAt = new Date();
+    await workshop.save();
+
+    console.log(`✅ Workshop approved: ${workshop.name} by ${req.user.email}, status: ${finalStatus}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Workshop approved and published successfully',
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        status: workshop.status,
+        approvedAt: workshop.approvedAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error approving workshop:', err);
+    res.status(500).json({ message: 'Server error during workshop approval' });
   }
 };
 
-// Test route
-exports.testWorkshop = (req, res) => {
-  res.json({ message: 'Workshop route is working!' });
+// Request edits for a workshop (Events Office)
+const requestEdits = async (req, res) => {
+  try {
+    const { workshopId } = req.params;
+    const { editRequestReason } = req.body;
+
+    if (!workshopId) {
+      return res.status(400).json({ message: 'Workshop ID is required' });
+    }
+
+    // Get the workshop
+    const workshop = await Workshop.findById(workshopId);
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    if (workshop.status !== 'pending') {
+      return res.status(400).json({ 
+        message: `Workshop is already ${workshop.status}. Only pending workshops can have edits requested.` 
+      });
+    }
+
+    // Get the Events Office user who requested edits
+    let editRequestedBy = null;
+    if (req.user && req.user._id) {
+      // Check if it's a hardcoded account (starts with zeros) or a real ObjectId
+      const userIdStr = req.user._id.toString();
+      if (userIdStr.startsWith('00000000000000000000000')) {
+        // This is a hardcoded account, use the _id directly
+        editRequestedBy = req.user._id;
+      } else {
+        // Real database user, use the _id
+        editRequestedBy = req.user._id;
+      }
+    } else if (req.user && req.user.email) {
+      const eventOfficeUser = await User.findOne({ 
+        email: req.user.email, 
+        role: { $in: ['event_office', 'admin'] } 
+      });
+      if (eventOfficeUser) {
+        editRequestedBy = eventOfficeUser._id;
+      } else {
+        // Check if it's a hardcoded account
+        const { HARDCODED_ADMINS } = require('../middleware/sessionStore');
+        if (HARDCODED_ADMINS[req.user.email] && 
+            (HARDCODED_ADMINS[req.user.email].role === 'event_office' || 
+             HARDCODED_ADMINS[req.user.email].role === 'admin')) {
+          editRequestedBy = HARDCODED_ADMINS[req.user.email]._id;
+        }
+      }
+    }
+
+    if (!editRequestedBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify event office user' 
+      });
+    }
+
+    // Update workshop status and edit request fields
+    workshop.status = 'edit_requested';
+    workshop.editRequestedBy = editRequestedBy;
+    workshop.editRequestedAt = new Date();
+    workshop.editRequestReason = editRequestReason ? editRequestReason.trim() : '';
+    await workshop.save();
+
+    console.log(`📝 Edit requested for workshop: ${workshop.name} by ${req.user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Edit request submitted successfully',
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        status: workshop.status,
+        editRequestedAt: workshop.editRequestedAt,
+        editRequestReason: workshop.editRequestReason
+      }
+    });
+
+  } catch (err) {
+    console.error('Error requesting edits for workshop:', err);
+    res.status(500).json({ message: 'Server error during edit request' });
+  }
 };
 
-// Send certificate emails for finished workshops
-exports.sendCertificateEmailsForFinishedWorkshops = async () => {
+// Reject a workshop (Events Office)
+const rejectWorkshop = async (req, res) => {
   try {
-    const today = new Date();
+    const { workshopId } = req.params;
+    const { rejectionReason } = req.body;
+
+    if (!workshopId) {
+      return res.status(400).json({ message: 'Workshop ID is required' });
+    }
+
+    // Get the workshop
+    const workshop = await Workshop.findById(workshopId);
+
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    if (workshop.status !== 'pending') {
+      return res.status(400).json({ 
+        message: `Workshop is already ${workshop.status}. Only pending workshops can be rejected.` 
+      });
+    }
+
+    // Get the Events Office user who rejected this
+    let rejectedBy = null;
+    if (req.user && req.user._id) {
+      // Check if it's a hardcoded account (starts with zeros) or a real ObjectId
+      const userIdStr = req.user._id.toString();
+      if (userIdStr.startsWith('00000000000000000000000')) {
+        // This is a hardcoded account, use the _id directly
+        rejectedBy = req.user._id;
+      } else {
+        // Real database user, use the _id
+        rejectedBy = req.user._id;
+      }
+    } else if (req.user && req.user.email) {
+      const eventOfficeUser = await User.findOne({ 
+        email: req.user.email, 
+        role: { $in: ['event_office', 'admin'] } 
+      });
+      if (eventOfficeUser) {
+        rejectedBy = eventOfficeUser._id;
+      } else {
+        // Check if it's a hardcoded account
+        const { HARDCODED_ADMINS } = require('../middleware/sessionStore');
+        if (HARDCODED_ADMINS[req.user.email] && 
+            (HARDCODED_ADMINS[req.user.email].role === 'event_office' || 
+             HARDCODED_ADMINS[req.user.email].role === 'admin')) {
+          rejectedBy = HARDCODED_ADMINS[req.user.email]._id;
+        }
+      }
+    }
+
+    if (!rejectedBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify event office user' 
+      });
+    }
+
+    // Update workshop status
+    workshop.status = 'rejected';
+    workshop.rejectedBy = rejectedBy;
+    workshop.rejectedAt = new Date();
+    workshop.rejectionReason = rejectionReason ? rejectionReason.trim() : '';
+    await workshop.save();
+
+    console.log(`❌ Workshop rejected: ${workshop.name} by ${req.user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Workshop rejected successfully',
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        status: workshop.status,
+        rejectedAt: workshop.rejectedAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error rejecting workshop:', err);
+    res.status(500).json({ message: 'Server error during workshop rejection' });
+  }
+};
+
+// Delete a workshop (Event Office/Admin only, if no registrations)
+const deleteWorkshop = async (req, res) => {
+  try {
+    const { workshopId } = req.params;
+
+    if (!workshopId) {
+      return res.status(400).json({ message: 'Workshop ID is required' });
+    }
+
+    // Get the workshop
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    // Check if there are any registrations
+    const registrationCount = await EventRegistration.countDocuments({ 
+      eventType: 'workshop',
+      eventId: workshopId
+    });
+    if (registrationCount > 0) {
+      return res.status(400).json({ 
+        message: `Cannot delete workshop. There are ${registrationCount} registration(s) for this workshop.` 
+      });
+    }
+
+    // Delete the workshop
+    await Workshop.findByIdAndDelete(workshopId);
+
+    console.log(`🗑️ Workshop deleted: ${workshop.name} by ${req.user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Workshop deleted successfully',
+      deletedWorkshop: {
+        id: workshop._id,
+        name: workshop.name
+      }
+    });
+
+  } catch (err) {
+    console.error('Error deleting workshop:', err);
+    res.status(500).json({ message: 'Server error during workshop deletion' });
+  }
+};
+
+// Get all workshops created by the current professor
+const getMyWorkshops = async (req, res) => {
+  try {
+    // Get the current user ID
+    let currentUserId = null;
+    if (req.user && req.user._id) {
+      currentUserId = req.user._id;
+    } else if (req.user && req.user.email) {
+      const professorUser = await User.findOne({ 
+        email: req.user.email, 
+        role: { $in: ['professor', 'admin'] } 
+      });
+      if (professorUser) {
+        currentUserId = professorUser._id;
+      }
+    }
+
+    if (!currentUserId) {
+      return res.status(401).json({ 
+        message: 'Unable to identify professor user' 
+      });
+    }
+
+    // Find all workshops created by this professor
+    const workshops = await Workshop.find({ createdBy: currentUserId })
+      .populate('createdBy', 'firstName lastName email')
+      .sort({ createdAt: -1 }) // Newest first
+      .lean();
+
+    // Handle populate failures and normalize IDs
+    const processedWorkshops = workshops.map(workshop => {
+      if (!workshop.createdBy || typeof workshop.createdBy === 'string') {
+        workshop.createdBy = { 
+          email: workshop.createdBy || 'Unknown', 
+          firstName: '', 
+          lastName: '' 
+        };
+      }
+      // Normalize ID - ensure both _id and id are available
+      if (workshop._id && !workshop.id) {
+        workshop.id = workshop._id.toString();
+      }
+      return workshop;
+    });
+
+    res.status(200).json({
+      success: true,
+      workshops: processedWorkshops,
+      total: processedWorkshops.length
+    });
+  } catch (err) {
+    console.error('Error fetching professor workshops:', err);
+    res.status(500).json({ message: 'Server error fetching workshops' });
+  }
+};
+
+// Update/edit a workshop (Professor only, only if created by the same professor)
+const updateWorkshop = async (req, res) => {
+  try {
+    const { workshopId } = req.params;
+    const { 
+      name, 
+      location, 
+      startDate, 
+      endDate, 
+      description, 
+      fullAgenda, 
+      facultyResponsible, 
+      participatingProfessors, 
+      requiredBudget, 
+      fundingSource, 
+      extraRequiredResources, 
+      capacity, 
+      registrationDeadline,
+      price
+    } = req.body;
+
+    // Validate workshop ID
+    if (!workshopId || !mongoose.Types.ObjectId.isValid(workshopId)) {
+      return res.status(400).json({ message: 'Invalid workshop ID format' });
+    }
+
+    // Find the workshop
+    const workshop = await Workshop.findById(workshopId);
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    // Get the current user ID
+    let currentUserId = null;
+    if (req.user && req.user._id) {
+      currentUserId = req.user._id;
+    } else if (req.user && req.user.email) {
+      const professorUser = await User.findOne({ 
+        email: req.user.email, 
+        role: { $in: ['professor', 'admin'] } 
+      });
+      if (professorUser) {
+        currentUserId = professorUser._id;
+      }
+    }
+
+    if (!currentUserId) {
+      return res.status(401).json({ 
+        message: 'Unable to identify professor user' 
+      });
+    }
+
+    // Check if the workshop was created by the current professor
+    // Handle both ObjectId and string comparisons
+    const workshopCreatorId = workshop.createdBy.toString();
+    const currentUserIdStr = currentUserId.toString();
     
-    // Find workshops that ended yesterday or earlier but certificates not sent
-    const finishedWorkshops = await Workshop.find({
-      endDate: { $lt: today },
-      certificateSent: { $ne: true },
-      status: { $in: ['approved', 'published'] }
-    });
-
-    let totalCertificatesSent = 0;
-
-    for (const workshop of finishedWorkshops) {
-      console.log(`📧 Processing certificates for workshop: ${workshop.name}`);
-      console.log(`👥 Registered users:`, workshop.registeredUsers);
-      
-      // Get user details for each registered user
-      for (const userId of workshop.registeredUsers) {
-        try {
-          const user = await User.findById(userId).select('email firstName lastName');
-          if (!user || !user.email) {
-            console.log(`❌ Skipping - No user found or no email for user ID: ${userId}`);
-            continue;
-          }
-          
-          console.log(`🔧 Sending certificate email to: ${user.email}`);
-          await sendCertificateEmail(
-            user.email,
-            `${user.firstName} ${user.lastName}`,
-            workshop.name,
-            workshop.startDate,
-            workshop.endDate
-          );
-          totalCertificatesSent++;
-          console.log(`✅ Certificate sent to: ${user.email}`);
-        } catch (emailError) {
-          console.error(`❌ Failed to send certificate to user ${userId}:`, emailError);
-        }
-      }
-      
-      // Mark workshop as having certificates sent
-      workshop.certificateSent = true;
-      await workshop.save();
+    if (workshopCreatorId !== currentUserIdStr) {
+      return res.status(403).json({ 
+        message: 'Access denied. You can only edit workshops that you created.' 
+      });
     }
 
-    console.log(`🎓 Total certificates sent: ${totalCertificatesSent} for ${finishedWorkshops.length} workshops`);
-    return totalCertificatesSent;
-  } catch (error) {
-    console.error('❌ Error in certificate email process:', error);
-    throw error;
+    // Validate required fields
+    if (!name || !location || !startDate || !endDate || !description || !fullAgenda || 
+        !facultyResponsible || !requiredBudget || !fundingSource || !capacity || !registrationDeadline) {
+      return res.status(400).json({ 
+        message: 'All required fields must be provided: name, location, startDate, endDate, description, fullAgenda, facultyResponsible, requiredBudget, fundingSource, capacity, registrationDeadline' 
+      });
+    }
+
+    // Validate location
+    if (!['GUC Cairo', 'GUC Berlin'].includes(location)) {
+      return res.status(400).json({ 
+        message: 'Location must be either "GUC Cairo" or "GUC Berlin"' 
+      });
+    }
+
+    // Validate funding source
+    if (!['external', 'GUC'].includes(fundingSource)) {
+      return res.status(400).json({ 
+        message: 'Funding source must be either "external" or "GUC"' 
+      });
+    }
+
+    // Validate budget
+    if (requiredBudget < 0) {
+      return res.status(400).json({ 
+        message: 'Required budget must be a positive number' 
+      });
+    }
+
+    // Validate price if provided
+    if (price !== undefined && price < 0) {
+      return res.status(400).json({ 
+        message: 'Price must be a positive number' 
+      });
+    }
+
+    // Validate capacity
+    if (capacity < 1) {
+      return res.status(400).json({ 
+        message: 'Capacity must be at least 1' 
+      });
+    }
+
+    // Validate dates
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    const deadline = new Date(registrationDeadline);
+    const now = new Date();
+
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || isNaN(deadline.getTime())) {
+      return res.status(400).json({ message: 'Invalid date format' });
+    }
+
+    // Validate date logic
+    if (end <= start) {
+      return res.status(400).json({ 
+        message: 'End date must be after start date' 
+      });
+    }
+
+    if (deadline >= start) {
+      return res.status(400).json({ 
+        message: 'Registration deadline must be before the workshop start date' 
+      });
+    }
+
+    if (deadline < now) {
+      return res.status(400).json({ 
+        message: 'Registration deadline cannot be in the past' 
+      });
+    }
+
+    // Process participating professors (can be string or array)
+    let professorsArray = [];
+    if (participatingProfessors) {
+      if (Array.isArray(participatingProfessors)) {
+        professorsArray = participatingProfessors.filter(p => p && p.trim());
+      } else if (typeof participatingProfessors === 'string') {
+        // Split by comma or newline
+        professorsArray = participatingProfessors
+          .split(/[,\n]/)
+          .map(p => p.trim())
+          .filter(p => p);
+      }
+    }
+
+    // Update workshop fields
+    workshop.name = name.trim();
+    workshop.location = location;
+    workshop.startDate = start;
+    workshop.endDate = end;
+    workshop.description = description.trim();
+    workshop.fullAgenda = fullAgenda.trim();
+    workshop.facultyResponsible = facultyResponsible.trim();
+    workshop.participatingProfessors = professorsArray;
+    workshop.requiredBudget = parseFloat(requiredBudget);
+    workshop.fundingSource = fundingSource;
+    workshop.extraRequiredResources = extraRequiredResources ? extraRequiredResources.trim() : '';
+    workshop.capacity = parseInt(capacity);
+    workshop.registrationDeadline = deadline;
+    
+    // Update price if provided
+    if (price !== undefined && price !== null && price !== '') {
+      const priceNum = parseFloat(price);
+      if (!isNaN(priceNum) && priceNum >= 0) {
+        workshop.price = priceNum;
+      }
+    }
+
+    // If workshop was in 'edit_requested' status, reset to 'pending' after editing
+    if (workshop.status === 'edit_requested') {
+      workshop.status = 'pending';
+      // Clear edit request fields
+      workshop.editRequestedBy = null;
+      workshop.editRequestedAt = null;
+      workshop.editRequestReason = null;
+    }
+
+    await workshop.save();
+
+    console.log(`✅ Workshop updated: ${workshop.name} by ${req.user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Workshop updated successfully',
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        location: workshop.location,
+        startDate: workshop.startDate,
+        endDate: workshop.endDate,
+        description: workshop.description,
+        fullAgenda: workshop.fullAgenda,
+        facultyResponsible: workshop.facultyResponsible,
+        participatingProfessors: workshop.participatingProfessors,
+        requiredBudget: workshop.requiredBudget,
+        fundingSource: workshop.fundingSource,
+        extraRequiredResources: workshop.extraRequiredResources,
+        capacity: workshop.capacity,
+        registrationDeadline: workshop.registrationDeadline,
+        price: workshop.price,
+        status: workshop.status
+      }
+    });
+
+  } catch (err) {
+    console.error('Error updating workshop:', err);
+    res.status(500).json({ message: 'Server error during workshop update' });
   }
 };
 
-// Manual trigger for certificates (for testing)
-exports.manualSendCertificates = async (req, res) => {
-  try {
-    const count = await exports.sendCertificateEmailsForFinishedWorkshops();
-    res.json({ 
-      success: true, 
-      message: `Sent ${count} certificate emails successfully` 
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to send certificates',
-      error: error.message 
-    });
-  }
+module.exports = {
+  createWorkshop,
+  getPendingWorkshops,
+  approveWorkshop,
+  rejectWorkshop,
+  requestEdits,
+  deleteWorkshop,
+  getMyWorkshops,
+  updateWorkshop
 };
+

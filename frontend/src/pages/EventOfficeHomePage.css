@@ -1,0 +1,114 @@
+.event-office-home-page {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.home-header {
+  margin-bottom: var(--space-8, 2rem);
+  text-align: center;
+}
+
+.home-header h1 {
+  font-size: var(--text-3xl, 1.875rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-2, 0.5rem) 0;
+}
+
+.home-header p {
+  font-size: var(--text-base, 1rem);
+  color: var(--text-secondary, #6b7280);
+  margin: 0;
+}
+
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: var(--space-6, 1.5rem);
+  justify-items: center;
+  min-height: 400px;
+  align-items: center;
+}
+
+.action-card {
+  max-width: 500px;
+  width: 100%;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.action-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.action-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-6, 1.5rem);
+  padding: var(--space-4, 1rem);
+}
+
+.action-icon {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  margin: 0 auto;
+}
+
+.action-icon-bazaar {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.action-icon-trip {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.action-icon-conference {
+  background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+}
+
+.action-icon-gym {
+  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+}
+
+.action-info h3 {
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-2, 0.5rem) 0;
+}
+
+.action-info p {
+  font-size: var(--text-base, 1rem);
+  color: var(--text-secondary, #6b7280);
+  margin: 0;
+  line-height: var(--leading-relaxed, 1.6);
+}
+
+@media (max-width: 768px) {
+  .home-header h1 {
+    font-size: var(--text-2xl, 1.5rem);
+  }
+
+  .action-card {
+    max-width: 100%;
+  }
+
+  .action-icon {
+    width: 100px;
+    height: 100px;
+  }
+
+  .action-icon svg {
+    width: 40px;
+    height: 40px;
+  }
+}
+

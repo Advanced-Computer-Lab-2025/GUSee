@@ -1,74 +1,78 @@
 /**
- * Calculate participation fees for vendor applications
+ * Calculate participation fee for vendor applications
  * 
- * For Bazaar: Based on location and booth size
- * For Booth: Based on duration (weeks) and location
+ * For bazaar: based on location and booth size
+ * For booth: based on duration and location
  */
 
-// Fee structure - can be configured
+// Fee structure configuration
 const FEE_STRUCTURE = {
   bazaar: {
-    // Base fees by location (can be customized)
-    locationMultipliers: {
-      'Main Hall': 1.2,
-      'Outdoor Area': 0.8,
-      'Exhibition Center': 1.5,
-      'default': 1.0
-    },
-    // Base fees by booth size
-    boothSize: {
-      '2x2': 100,  // Base fee for 2x2
-      '4x4': 200   // Base fee for 4x4
+    // Base fees by location (per day)
+    location: {
+      'GUC Cairo': { base: 50, '2x2': 100, '4x4': 200 },
+      'GUC Berlin': { base: 75, '2x2': 150, '4x4': 300 },
+      'default': { base: 50, '2x2': 100, '4x4': 200 }
     }
   },
   booth: {
-    // Base fee per week
-    baseFeePerWeek: 50,
-    // Location multipliers
-    locationMultipliers: {
-      'Main Entrance': 1.3,
-      'Food Court': 1.1,
-      'Student Center': 1.0,
-      'Library Area': 0.9,
-      'default': 1.0
-    },
-    // Minimum fee
-    minimumFee: 50
+    // Base fees by location (per day)
+    location: {
+      'GUC Cairo': { base: 30 },
+      'GUC Berlin': { base: 45 },
+      'default': { base: 30 }
+    }
   }
 };
 
 /**
- * Calculate fee for bazaar application
- * @param {string} location - Bazaar location
- * @param {string} boothSize - Booth size ('2x2' or '4x4')
- * @returns {number} Calculated fee
+ * Calculate participation fee for a bazaar application
+ * @param {String} location - Bazaar location
+ * @param {String} boothSize - Booth size ('2x2' or '4x4')
+ * @param {Date} startDate - Bazaar start date
+ * @param {Date} endDate - Bazaar end date
+ * @returns {Number} Calculated fee
  */
-function calculateBazaarFee(location, boothSize) {
-  const baseFee = FEE_STRUCTURE.bazaar.boothSize[boothSize] || FEE_STRUCTURE.bazaar.boothSize['2x2'];
-  const locationMultiplier = FEE_STRUCTURE.bazaar.locationMultipliers[location] || 
-                            FEE_STRUCTURE.bazaar.locationMultipliers['default'];
+const calculateBazaarFee = (location, boothSize, startDate, endDate) => {
+  const locationConfig = FEE_STRUCTURE.bazaar.location[location] || FEE_STRUCTURE.bazaar.location['default'];
   
-  return Math.round(baseFee * locationMultiplier);
-}
+  // Calculate duration in days
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  const durationDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1; // Include both start and end day
+  
+  // Get booth size fee
+  const boothFee = locationConfig[boothSize] || locationConfig.base;
+  
+  // Calculate total: base fee + (booth size fee * duration)
+  const totalFee = locationConfig.base + (boothFee * durationDays);
+  
+  return Math.round(totalFee * 100) / 100; // Round to 2 decimal places
+};
 
 /**
- * Calculate fee for booth application
- * @param {number} durationWeeks - Duration in weeks (1-4)
- * @param {string} boothLocation - Booth location
- * @returns {number} Calculated fee
+ * Calculate participation fee for a booth application
+ * @param {String} location - Booth location
+ * @param {Date} startDate - Booth start date
+ * @param {Date} endDate - Booth end date
+ * @returns {Number} Calculated fee
  */
-function calculateBoothFee(durationWeeks, boothLocation) {
-  const baseFeePerWeek = FEE_STRUCTURE.booth.baseFeePerWeek;
-  const locationMultiplier = FEE_STRUCTURE.booth.locationMultipliers[boothLocation] || 
-                            FEE_STRUCTURE.booth.locationMultipliers['default'];
+const calculateBoothFee = (location, startDate, endDate) => {
+  const locationConfig = FEE_STRUCTURE.booth.location[location] || FEE_STRUCTURE.booth.location['default'];
   
-  const totalFee = baseFeePerWeek * durationWeeks * locationMultiplier;
-  return Math.max(Math.round(totalFee), FEE_STRUCTURE.booth.minimumFee);
-}
+  // Calculate duration in days
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  const durationDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1; // Include both start and end day
+  
+  // Calculate total: base fee * duration
+  const totalFee = locationConfig.base * durationDays;
+  
+  return Math.round(totalFee * 100) / 100; // Round to 2 decimal places
+};
 
 module.exports = {
   calculateBazaarFee,
-  calculateBoothFee,
-  FEE_STRUCTURE
+  calculateBoothFee
 };
 

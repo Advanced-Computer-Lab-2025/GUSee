@@ -1,0 +1,112 @@
+.create-gym-session-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: var(--space-6, 1.5rem);
+}
+
+.page-header {
+  margin-bottom: var(--space-6, 1.5rem);
+}
+
+.page-header h1 {
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin-bottom: var(--space-2, 0.5rem);
+}
+
+.page-header p {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.form-card {
+  margin-bottom: var(--space-6, 1.5rem);
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-4, 1rem);
+  border-radius: var(--radius-md, 0.5rem);
+  margin-bottom: var(--space-4, 1rem);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.message-success {
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #86efac;
+}
+
+.message-error {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.gym-session-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6, 1.5rem);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--space-4, 1rem);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.form-group label {
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--font-medium, 500);
+  color: var(--text-primary, #1f2937);
+}
+
+.required {
+  color: var(--color-error, #ef4444);
+  margin-left: var(--space-1, 0.25rem);
+}
+
+.hint {
+  font-weight: var(--font-normal, 400);
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--text-xs, 0.75rem);
+  margin-left: var(--space-1, 0.25rem);
+}
+
+.error-text {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-error, #ef4444);
+  margin-top: var(--space-1, 0.25rem);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3, 0.75rem);
+  padding-top: var(--space-4, 1rem);
+  border-top: 1px solid var(--border-light, #e5e7eb);
+}
+
+@media (max-width: 768px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .form-actions button {
+    width: 100%;
+  }
+}
+

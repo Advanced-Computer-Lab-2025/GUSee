@@ -24,20 +24,25 @@ const workshopSchema = new mongoose.Schema({
     required: true, 
     trim: true 
   },
-  agenda: { 
+  fullAgenda: { 
     type: String, 
     required: true, 
     trim: true 
   },
-  faculty: { 
+  facultyResponsible: { 
     type: String, 
     required: true, 
     trim: true 
   },
-  professors: [{ 
+  participatingProfessors: [{ 
     type: String, 
     trim: true 
   }],
+  price: { 
+    type: Number, 
+    default: 0,
+    min: 0 
+  },
   requiredBudget: { 
     type: Number, 
     required: true, 
@@ -48,7 +53,7 @@ const workshopSchema = new mongoose.Schema({
     enum: ['external', 'GUC'],
     required: true 
   },
-  extraResources: { 
+  extraRequiredResources: { 
     type: String, 
     trim: true 
   },
@@ -61,47 +66,49 @@ const workshopSchema = new mongoose.Schema({
     type: Date, 
     required: true 
   },
-  price: {
-    type: Number,
-    default: 0,
-    min: 0
-  },
-  
   createdBy: {
-    type: String,
-    required: true,
-    default: 'professor-system'
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
   },
   status: {
     type: String,
-    enum: ['draft', 'pending', 'approved', 'rejected', 'needs_revision', 'archived'],
-    default: 'draft'
+    enum: ['pending', 'edit_requested', 'approved', 'rejected', 'upcoming', 'ongoing', 'completed', 'cancelled'],
+    default: 'pending'
+  },
+  approvedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  approvedAt: {
+    type: Date
+  },
+  rejectedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  rejectedAt: {
+    type: Date
   },
   rejectionReason: {
     type: String,
     trim: true
   },
-  revisionNotes: {
+  editRequestedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  editRequestedAt: {
+    type: Date
+  },
+  editRequestReason: {
     type: String,
     trim: true
   },
-  approvedBy: {
-    type: String,
-    default: null
-  },
-  approvedAt: {
-    type: Date
-  },
-  isPublished: {
-    type: Boolean,
-    default: false
-  },
-  lastEditedBy: {
-    type: String,
-    default: null
-  },
-  lastEditedAt: {
-    type: Date
+  registeredCount: {
+    type: Number,
+    default: 0,
+    min: 0
   },
   createdAt: { 
     type: Date, 
@@ -110,52 +117,20 @@ const workshopSchema = new mongoose.Schema({
   updatedAt: { 
     type: Date, 
     default: Date.now 
-  },
-  deleted: {
-    type: Boolean,
-    default: false
-  },
-  deletedAt: {
-    type: Date
-  },
-  certificateSent: {
-    type: Boolean,
-    default: false
-  },
-  registeredUsers: [{
-    type: String,
-    default: []
-  }],
-  allowedRoles: [{
-    type: String,
-    enum: ['student', 'staff', 'ta', 'professor', 'admin', 'event_office'],
-    default: []
-  }],
-  // ADD RATINGS AND COMMENTS FIELDS
-  ratings: [{
-    userId: { type: String, required: true },
-    rating: { type: Number, required: true, min: 1, max: 5 },
-    comment: String,
-    createdAt: { type: Date, default: Date.now }
-  }],
-  comments: [{
-    userId: { type: String, required: true },
-    comment: { type: String, required: true },
-    createdAt: { type: Date, default: Date.now }
-  }],
-  averageRating: { type: Number, default: 0 },
-  totalRatings: { type: Number, default: 0 },
-  totalComments: { type: Number, default: 0 }
+  }
 });
 
+// Update updatedAt before saving
 workshopSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
-  
-  if (this.isModified('status') && (this.status === 'needs_revision' || this.status === 'pending')) {
-    this.lastEditedAt = new Date();
-  }
-  
   next();
 });
 
+// Index for efficient queries
+workshopSchema.index({ startDate: 1 });
+workshopSchema.index({ status: 1 });
+workshopSchema.index({ createdBy: 1 });
+workshopSchema.index({ facultyResponsible: 1 });
+
 module.exports = mongoose.model('Workshop', workshopSchema);
+

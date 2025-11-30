@@ -9,24 +9,8 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    required: true,
-    enum: [
-      'workshop_submitted',
-      'workshop_approved',
-      'workshop_rejected',
-      'new_event',
-      'event_reminder_1day',
-      'event_reminder_1hour',
-      'new_loyalty_partner',
-      'vendor_request_pending',
-      'vendor_application_pending',
-      'loyalty_application_approved',
-      'loyalty_application_rejected',
-      'bazaar_application_approved',
-      'bazaar_application_rejected',
-      'booth_application_approved',
-      'booth_application_rejected'
-    ]
+    enum: ['workshop_approved', 'workshop_rejected', 'application_approved', 'application_rejected', 'payment_required', 'payment_received'],
+    required: true
   },
   title: {
     type: String,
@@ -40,11 +24,11 @@ const notificationSchema = new mongoose.Schema({
   },
   relatedEntityType: {
     type: String,
-    enum: ['workshop', 'bazaar', 'trip', 'conference', 'gymSession', 'loyaltyPartner', 'loyaltyApplication', 'vendorApplication', 'vendorRequest', 'boothApplication'],
+    enum: ['workshop', 'bazaar_application', 'payment'],
     default: null
   },
   relatedEntityId: {
-    type: String,
+    type: mongoose.Schema.Types.ObjectId,
     default: null
   },
   isRead: {
@@ -56,19 +40,16 @@ const notificationSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  metadata: {
-    type: mongoose.Schema.Types.Mixed,
-    default: {}
+  createdAt: {
+    type: Date,
+    default: Date.now,
+    index: true
   }
-}, {
-  timestamps: true
 });
 
-// Index for efficient queries
-notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
-notificationSchema.index({ type: 1, createdAt: -1 });
+// Compound index for efficient queries
+notificationSchema.index({ userId: 1, isRead: 1 });
+notificationSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Notification', notificationSchema);
-
-
 

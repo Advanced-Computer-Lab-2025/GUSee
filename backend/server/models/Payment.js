@@ -3,51 +3,62 @@ const mongoose = require('mongoose');
 const paymentSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    refPath: 'userTypeModel',
     required: true
+  },
+  userTypeModel: {
+    type: String,
+    enum: ['User', 'Vendor'],
+    default: 'User'
   },
   registrationId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Registration',
-    required: false
+    ref: 'EventRegistration',
+    required: function() {
+      return this.userTypeModel === 'User';
+    },
+    default: null
   },
   eventType: {
     type: String,
-    enum: ['workshop', 'trip', 'bazaar', 'booth', 'conference', 'gymSession', 'wallet_topup'],
-    required: true
+    enum: ['workshop', 'trip', 'bazaar', 'booth'],
+    required: false
   },
   eventId: {
     type: mongoose.Schema.Types.ObjectId,
+    required: false,
+    refPath: 'eventTypeModel'
+  },
+  eventTypeModel: {
+    type: String,
+    enum: ['Workshop', 'Trip', 'Bazaar', 'VendorBazaarApplication'],
     required: false
   },
-  eventName: {
-    type: String,
-    required: true
+  applicationId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'VendorBazaarApplication',
+    default: null
   },
   amount: {
     type: Number,
     required: true,
     min: 0
   },
-  paymentMethod: {
+  currency: {
     type: String,
-    enum: ['wallet', 'card', 'mixed'],
+    default: 'USD',
     required: true
   },
-  walletAmount: {
-    type: Number,
-    default: 0,
-    min: 0
-  },
-  cardAmount: {
-    type: Number,
-    default: 0,
-    min: 0
+  paymentMethod: {
+    type: String,
+    enum: ['stripe', 'wallet'],
+    required: true
   },
   status: {
     type: String,
     enum: ['pending', 'completed', 'failed', 'refunded'],
-    default: 'pending'
+    default: 'pending',
+    required: true
   },
   stripePaymentIntentId: {
     type: String,
@@ -62,39 +73,51 @@ const paymentSchema = new mongoose.Schema({
     unique: true,
     required: true
   },
-  metadata: {
-    type: mongoose.Schema.Types.Mixed,
-    default: {}
-  },
-  failureReason: {
+  walletTransactionId: {
     type: String,
+    default: null
+  },
+  paidAt: {
+    type: Date,
     default: null
   },
   refundedAt: {
     type: Date,
     default: null
   },
-  refundAmount: {
-    type: Number,
-    default: 0,
-    min: 0
-  },
-  refundDetails: {
-    type: mongoose.Schema.Types.Mixed,
-    default: {}
-  },
   refundReason: {
     type: String,
+    trim: true,
     default: null
+  },
+  metadata: {
+    type: Map,
+    of: String,
+    default: {}
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
   }
-}, {
-  timestamps: true
 });
 
-// Index for faster queries
-paymentSchema.index({ userId: 1, createdAt: -1 });
+// Update updatedAt before saving
+paymentSchema.pre('save', function(next) {
+  this.updatedAt = Date.now();
+  next();
+});
+
+// Indexes
+paymentSchema.index({ userId: 1 });
 paymentSchema.index({ registrationId: 1 });
-paymentSchema.index({ status: 1 });
+paymentSchema.index({ eventType: 1, eventId: 1 });
 paymentSchema.index({ transactionId: 1 });
+paymentSchema.index({ status: 1 });
+paymentSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('Payment', paymentSchema);
+

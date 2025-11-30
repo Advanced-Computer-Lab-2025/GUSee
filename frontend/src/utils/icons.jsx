@@ -9,6 +9,7 @@ import {
   FaDumbbell,
   FaCalendarAlt,
   FaSearch,
+  FaCreditCard,
 } from 'react-icons/fa';
 import {
   HiHome,
@@ -34,6 +35,7 @@ import {
   IoPeople,
   IoCash,
   IoWallet,
+  IoCard,
   IoStar,
   IoStarOutline,
   IoCheckmarkCircle,
@@ -51,6 +53,8 @@ import {
   IoFootball,
   IoBaseball,
   IoDownload,
+  IoList,
+  IoCube,
 } from 'react-icons/io5';
 import {
   FaBasketballBall,
@@ -67,6 +71,7 @@ import {
 export const Icons = {
   // Navigation
   home: HiHome,
+  dashboard: HiHome,
   calendar: HiCalendar,
   search: HiSearch,
   ticket: BsTicket,
@@ -92,6 +97,8 @@ export const Icons = {
   // Financial
   wallet: IoWallet,
   money: IoCash,
+  creditCard: FaCreditCard,
+  card: FaCreditCard,
   
   // Social
   star: IoStar,
@@ -165,6 +172,9 @@ export const Icons = {
   refresh: FaCalendarAlt,
   export: FaTicketAlt,
   filter: FaSearch,
+  list: IoList,
+  box: IoCube,
+  users: IoPeople,
 };
 
 // Helper component to render icons with consistent styling

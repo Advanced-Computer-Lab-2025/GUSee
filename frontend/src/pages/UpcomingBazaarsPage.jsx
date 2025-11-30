@@ -1,0 +1,477 @@
+import React, { useState, useEffect } from 'react';
+import { Card, Button, Input, Select, Modal } from '../components/ui';
+import { bazaarAPI, bazaarApplicationAPI } from '../services/api';
+import { Icons } from '../utils/icons';
+import './UpcomingBazaarsPage.css';
+
+const UpcomingBazaarsPage = () => {
+  const [bazaars, setBazaars] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedBazaar, setSelectedBazaar] = useState(null);
+  const [showApplicationModal, setShowApplicationModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [applicationMessage, setApplicationMessage] = useState({ type: '', text: '' });
+  
+  const [formData, setFormData] = useState({
+    boothSize: '',
+    attendees: [{ name: '', email: '' }]
+  });
+  const [formErrors, setFormErrors] = useState({});
+
+  useEffect(() => {
+    fetchBazaars();
+  }, []);
+
+  const fetchBazaars = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const response = await bazaarAPI.getUpcomingBazaars();
+      if (response.success) {
+        setBazaars(response.bazaars || []);
+      } else {
+        setError(response.message || 'Failed to fetch bazaars');
+      }
+    } catch (err) {
+      console.error('Error fetching bazaars:', err);
+      setError(err.message || 'Server error fetching bazaars');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const getStatusBadge = (status) => {
+    const statusMap = {
+      'upcoming': { label: 'Upcoming', class: 'status-upcoming' },
+      'ongoing': { label: 'Ongoing', class: 'status-ongoing' },
+      'completed': { label: 'Completed', class: 'status-completed' },
+      'cancelled': { label: 'Cancelled', class: 'status-cancelled' }
+    };
+    const statusInfo = statusMap[status] || { label: status, class: 'status-default' };
+    return <span className={`status-badge ${statusInfo.class}`}>{statusInfo.label}</span>;
+  };
+
+  const filteredBazaars = bazaars.filter(bazaar => {
+    if (!bazaar || !bazaar.name) return false;
+    const matchesSearch = bazaar.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (bazaar.description && bazaar.description.toLowerCase().includes(searchTerm.toLowerCase())) ||
+                         (bazaar.location && bazaar.location.toLowerCase().includes(searchTerm.toLowerCase()));
+    return matchesSearch;
+  });
+
+  const handleOpenApplicationModal = (bazaar) => {
+    setSelectedBazaar(bazaar);
+    setFormData({
+      boothSize: '',
+      attendees: [{ name: '', email: '' }]
+    });
+    setFormErrors({});
+    setApplicationMessage({ type: '', text: '' });
+    setShowApplicationModal(true);
+  };
+
+  const handleCloseApplicationModal = () => {
+    setShowApplicationModal(false);
+    setSelectedBazaar(null);
+    setFormData({
+      boothSize: '',
+      attendees: [{ name: '', email: '' }]
+    });
+    setFormErrors({});
+    setApplicationMessage({ type: '', text: '' });
+  };
+
+  const handleBoothSizeChange = (e) => {
+    setFormData(prev => ({
+      ...prev,
+      boothSize: e.target.value
+    }));
+    if (formErrors.boothSize) {
+      setFormErrors(prev => ({
+        ...prev,
+        boothSize: ''
+      }));
+    }
+  };
+
+  const handleAttendeeChange = (index, field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      attendees: prev.attendees.map((att, i) => 
+        i === index ? { ...att, [field]: value } : att
+      )
+    }));
+    
+    if (formErrors[`attendee_${index}_${field}`]) {
+      setFormErrors(prev => {
+        const newErrors = { ...prev };
+        delete newErrors[`attendee_${index}_${field}`];
+        return newErrors;
+      });
+    }
+  };
+
+  const addAttendee = () => {
+    if (formData.attendees.length >= 5) {
+      setApplicationMessage({ type: 'error', text: 'Maximum 5 attendees allowed' });
+      return;
+    }
+    setFormData(prev => ({
+      ...prev,
+      attendees: [...prev.attendees, { name: '', email: '' }]
+    }));
+  };
+
+  const removeAttendee = (index) => {
+    if (formData.attendees.length <= 1) {
+      setApplicationMessage({ type: 'error', text: 'At least one attendee is required' });
+      return;
+    }
+    setFormData(prev => ({
+      ...prev,
+      attendees: prev.attendees.filter((_, i) => i !== index)
+    }));
+  };
+
+  const validateForm = () => {
+    const newErrors = {};
+
+    if (!formData.boothSize) {
+      newErrors.boothSize = 'Booth size is required';
+    }
+
+    if (formData.attendees.length === 0) {
+      newErrors.attendees = 'At least one attendee is required';
+    }
+
+    formData.attendees.forEach((attendee, index) => {
+      if (!attendee.name.trim()) {
+        newErrors[`attendee_${index}_name`] = 'Name is required';
+      }
+      if (!attendee.email.trim()) {
+        newErrors[`attendee_${index}_email`] = 'Email is required';
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email)) {
+        newErrors[`attendee_${index}_email`] = 'Invalid email format';
+      }
+    });
+
+    setFormErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmitApplication = async (e) => {
+    e.preventDefault();
+
+    if (!validateForm()) {
+      setApplicationMessage({ type: 'error', text: 'Please fix the errors in the form' });
+      return;
+    }
+
+    setSubmitting(true);
+    setApplicationMessage({ type: '', text: '' });
+
+    try {
+      const response = await bazaarApplicationAPI.applyToBazaar(selectedBazaar._id || selectedBazaar.id, {
+        boothSize: formData.boothSize,
+        attendees: formData.attendees.map(att => ({
+          name: att.name.trim(),
+          email: att.email.trim()
+        }))
+      });
+
+      setApplicationMessage({
+        type: 'success',
+        text: response.message || 'Application submitted successfully!'
+      });
+
+      // Close modal after 2 seconds
+      setTimeout(() => {
+        handleCloseApplicationModal();
+        fetchBazaars(); // Refresh the list
+      }, 2000);
+
+    } catch (error) {
+      console.error('Error submitting application:', error);
+      setApplicationMessage({
+        type: 'error',
+        text: error.message || 'Failed to submit application. Please try again.'
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="upcoming-bazaars-page">
+        <div className="loading-state">
+          <p>Loading upcoming bazaars...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="upcoming-bazaars-page">
+        <div className="error-state">
+          <p>{error}</p>
+          <Button onClick={fetchBazaars} variant="primary">Retry</Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="upcoming-bazaars-page">
+      <div className="page-header">
+        <h1>Upcoming Bazaars</h1>
+        <p>Browse and discover upcoming bazaars where you can showcase your products</p>
+      </div>
+
+      <div className="search-section">
+        <Input
+          type="text"
+          placeholder="Search bazaars by name, description, or location..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="search-input"
+          icon={<Icons.search size={20} />}
+        />
+      </div>
+
+      <div className="bazaars-stats">
+        <p>Showing {filteredBazaars.length} of {bazaars.length} bazaars</p>
+      </div>
+
+      {filteredBazaars.length === 0 ? (
+        <div className="empty-state">
+          <Icons.bazaar size={64} />
+          <p>{bazaars.length === 0 ? 'No upcoming bazaars available' : 'No bazaars found matching your search'}</p>
+        </div>
+      ) : (
+        <div className="bazaars-grid">
+          {filteredBazaars.map(bazaar => (
+            <Card key={bazaar.id} variant="default" padding="lg" className="bazaar-card">
+              <div className="bazaar-header">
+                <div className="bazaar-icon-wrapper">
+                  <Icons.bazaar size={32} />
+                </div>
+                <div className="bazaar-title-section">
+                  <h3 className="bazaar-name">{bazaar.name}</h3>
+                  <div className="bazaar-meta">
+                    {getStatusBadge(bazaar.status)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bazaar-content">
+                {bazaar.description && (
+                  <div className="bazaar-field">
+                    <strong>Description:</strong>
+                    <p>{bazaar.description}</p>
+                  </div>
+                )}
+
+                <div className="bazaar-details-grid">
+                  <div className="bazaar-detail">
+                    <strong>Start Date:</strong>
+                    <span>{formatDate(bazaar.startDate)}</span>
+                  </div>
+                  <div className="bazaar-detail">
+                    <strong>End Date:</strong>
+                    <span>{formatDate(bazaar.endDate)}</span>
+                  </div>
+                  <div className="bazaar-detail">
+                    <strong>Location:</strong>
+                    <span>{bazaar.location}</span>
+                  </div>
+                  <div className="bazaar-detail">
+                    <strong>Registration Deadline:</strong>
+                    <span>{formatDate(bazaar.registrationDeadline)}</span>
+                  </div>
+                </div>
+
+                {bazaar.createdBy && (
+                  <div className="bazaar-field">
+                    <strong>Created By:</strong>
+                    <p>{bazaar.createdBy.firstName} {bazaar.createdBy.lastName} ({bazaar.createdBy.email})</p>
+                  </div>
+                )}
+
+                <div className="bazaar-actions">
+                  <Button
+                    variant="primary"
+                    onClick={() => handleOpenApplicationModal(bazaar)}
+                    fullWidth
+                  >
+                    <Icons.add size={16} style={{ marginRight: '0.5rem' }} />
+                    Apply to Join
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Application Modal */}
+      <Modal
+        isOpen={showApplicationModal}
+        onClose={handleCloseApplicationModal}
+        title="Apply to Join Bazaar"
+        description={selectedBazaar?.name}
+        size="lg"
+        closeOnOverlay={!submitting}
+      >
+        {selectedBazaar && (
+          <form onSubmit={handleSubmitApplication} className="application-form-modal">
+            <div className="bazaar-summary-modal">
+              <div className="bazaar-summary-item">
+                <strong>Location:</strong>
+                <span>{selectedBazaar.location}</span>
+              </div>
+              <div className="bazaar-summary-item">
+                <strong>Start Date:</strong>
+                <span>{formatDate(selectedBazaar.startDate)}</span>
+              </div>
+              <div className="bazaar-summary-item">
+                <strong>End Date:</strong>
+                <span>{formatDate(selectedBazaar.endDate)}</span>
+              </div>
+              <div className="bazaar-summary-item">
+                <strong>Registration Deadline:</strong>
+                <span>{formatDate(selectedBazaar.registrationDeadline)}</span>
+              </div>
+            </div>
+
+            <div className="form-section-modal">
+              <h3 className="form-section-title">Booth Information</h3>
+              
+              <div className="form-field">
+                <label className="form-label">Booth Size</label>
+                <Select
+                  value={formData.boothSize}
+                  onChange={handleBoothSizeChange}
+                  options={[
+                    { value: '', label: 'Select booth size' },
+                    { value: '2x2', label: '2x2 meters' },
+                    { value: '4x4', label: '4x4 meters' }
+                  ]}
+                  error={formErrors.boothSize}
+                />
+                {formErrors.boothSize && (
+                  <span className="form-error">{formErrors.boothSize}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="form-section-modal">
+              <div className="form-section-header">
+                <h3 className="form-section-title">Attendees (Maximum 5)</h3>
+                {formData.attendees.length < 5 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={addAttendee}
+                  >
+                    <Icons.add size={16} style={{ marginRight: '0.5rem' }} />
+                    Add Attendee
+                  </Button>
+                )}
+              </div>
+
+              {formErrors.attendees && (
+                <span className="form-error">{formErrors.attendees}</span>
+              )}
+
+              <div className="attendees-list-modal">
+                {formData.attendees.map((attendee, index) => (
+                  <div key={index} className="attendee-card-modal">
+                    <div className="attendee-card-header">
+                      <h4>Attendee {index + 1}</h4>
+                      {formData.attendees.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => removeAttendee(index)}
+                        >
+                          <Icons.remove size={16} />
+                        </Button>
+                      )}
+                    </div>
+                    <div className="attendee-fields">
+                      <Input
+                        label="Full Name"
+                        name={`attendee_${index}_name`}
+                        value={attendee.name}
+                        onChange={(e) => handleAttendeeChange(index, 'name', e.target.value)}
+                        placeholder="Enter attendee's full name"
+                        error={formErrors[`attendee_${index}_name`]}
+                        required
+                      />
+                      <Input
+                        label="Email"
+                        name={`attendee_${index}_email`}
+                        type="email"
+                        value={attendee.email}
+                        onChange={(e) => handleAttendeeChange(index, 'email', e.target.value)}
+                        placeholder="Enter attendee's email"
+                        error={formErrors[`attendee_${index}_email`]}
+                        required
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {applicationMessage.text && (
+              <div className={`form-message form-message-${applicationMessage.type}`}>
+                {applicationMessage.text}
+              </div>
+            )}
+
+            <Modal.Footer>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleCloseApplicationModal}
+                disabled={submitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={submitting}
+                disabled={submitting}
+              >
+                Submit Application
+              </Button>
+            </Modal.Footer>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default UpcomingBazaarsPage;
+

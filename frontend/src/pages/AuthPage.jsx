@@ -235,16 +235,14 @@ const AuthPage = () => {
         };
 
         if (selectedRole.id === 'vendor') {
-          if (!formData.taxCard || !formData.logo) {
-            setMessage({ type: 'error', text: 'Please upload both tax card and company logo.' });
+          if (!formData.companyName) {
+            setMessage({ type: 'error', text: 'Company name is required.' });
             setLoading(false);
             return;
           }
           payload = {
             ...payload,
-            companyName: formData.companyName,
-            taxCard: formData.taxCard,
-            logo: formData.logo
+            companyName: formData.companyName
           };
         } else {
           payload = {
@@ -257,7 +255,9 @@ const AuthPage = () => {
 
         await authAPI.signup(payload);
 
-        if (selectedRole.id === 'student') {
+        if (selectedRole.id === 'vendor') {
+          setMessage({ type: 'success', text: 'Vendor account created successfully! You can now log in.' });
+        } else if (selectedRole.id === 'student') {
           setMessage({ type: 'success', text: 'Account created! Please check your email for verification.' });
         } else {
           setMessage({ type: 'success', text: 'Registration submitted! Please wait for admin approval.' });
@@ -492,41 +492,6 @@ const AuthPage = () => {
                 required
               />
 
-              {/* Vendor file uploads */}
-              {!isLogin && selectedRole.id === 'vendor' && (
-                <div className="auth-file-uploads">
-                  <div className="auth-file-upload">
-                    <label className="auth-file-label">Tax Card</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileUpload('taxCard', e.target.files[0])}
-                      className="auth-file-input"
-                    />
-                    {formData.taxCard && (
-                      <div className="auth-file-preview">
-                        <img src={formData.taxCard} alt="Tax Card" />
-                        <span className="auth-file-success">✓ Uploaded</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="auth-file-upload">
-                    <label className="auth-file-label">Company Logo</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileUpload('logo', e.target.files[0])}
-                      className="auth-file-input"
-                    />
-                    {formData.logo && (
-                      <div className="auth-file-preview">
-                        <img src={formData.logo} alt="Logo" />
-                        <span className="auth-file-success">✓ Uploaded</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
 
               <Button
                 type="submit"

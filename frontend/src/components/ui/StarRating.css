@@ -1,0 +1,46 @@
+.star-rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.star-rating-label {
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--font-medium, 500);
+  color: var(--text-primary, #1f2937);
+}
+
+.star-rating-stars {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+}
+
+.star {
+  color: #d1d5db;
+  transition: color var(--transition-fast, 0.15s);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.star-filled {
+  color: #fbbf24;
+}
+
+.star-interactive:hover {
+  color: #f59e0b;
+}
+
+.star-interactive:active {
+  transform: scale(0.95);
+}
+
+.star-interactive:focus {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+

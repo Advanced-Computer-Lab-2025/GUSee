@@ -12,7 +12,9 @@ const PendingWorkshopsPage = () => {
   const [selectedWorkshop, setSelectedWorkshop] = useState(null);
   const [showApproveModal, setShowApproveModal] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [showRequestEditsModal, setShowRequestEditsModal] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [editRequestReason, setEditRequestReason] = useState('');
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
@@ -36,9 +38,15 @@ const PendingWorkshopsPage = () => {
   const handleApprove = async () => {
     if (!selectedWorkshop) return;
 
+    const workshopId = selectedWorkshop._id || selectedWorkshop.id;
+    if (!workshopId) {
+      alert('Invalid workshop ID');
+      return;
+    }
+
     try {
       setProcessing(true);
-      await workshopAPI.approveWorkshop(selectedWorkshop.id);
+      await workshopAPI.approveWorkshop(workshopId);
       setShowApproveModal(false);
       setSelectedWorkshop(null);
       await fetchPendingWorkshops(); // Refresh list
@@ -53,9 +61,15 @@ const PendingWorkshopsPage = () => {
   const handleReject = async () => {
     if (!selectedWorkshop) return;
 
+    const workshopId = selectedWorkshop._id || selectedWorkshop.id;
+    if (!workshopId) {
+      alert('Invalid workshop ID');
+      return;
+    }
+
     try {
       setProcessing(true);
-      await workshopAPI.rejectWorkshop(selectedWorkshop.id, rejectionReason);
+      await workshopAPI.rejectWorkshop(workshopId, rejectionReason);
       setShowRejectModal(false);
       setSelectedWorkshop(null);
       setRejectionReason('');
@@ -63,6 +77,30 @@ const PendingWorkshopsPage = () => {
     } catch (err) {
       console.error('Error rejecting workshop:', err);
       alert(err.message || 'Failed to reject workshop');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleRequestEdits = async () => {
+    if (!selectedWorkshop) return;
+
+    const workshopId = selectedWorkshop._id || selectedWorkshop.id;
+    if (!workshopId) {
+      alert('Invalid workshop ID');
+      return;
+    }
+
+    try {
+      setProcessing(true);
+      await workshopAPI.requestEdits(workshopId, editRequestReason);
+      setShowRequestEditsModal(false);
+      setSelectedWorkshop(null);
+      setEditRequestReason('');
+      await fetchPendingWorkshops(); // Refresh list
+    } catch (err) {
+      console.error('Error requesting edits:', err);
+      alert(err.message || 'Failed to request edits');
     } finally {
       setProcessing(false);
     }
@@ -243,6 +281,16 @@ const PendingWorkshopsPage = () => {
                   variant="secondary"
                   onClick={() => {
                     setSelectedWorkshop(workshop);
+                    setShowRequestEditsModal(true);
+                  }}
+                >
+                  <Icons.edit size={16} style={{ marginRight: '0.5rem' }} />
+                  Request Edits
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setSelectedWorkshop(workshop);
                     setShowRejectModal(true);
                   }}
                 >
@@ -342,6 +390,65 @@ const PendingWorkshopsPage = () => {
               disabled={processing}
             >
               Reject Workshop
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Request Edits Modal */}
+      <Modal
+        isOpen={showRequestEditsModal}
+        onClose={() => {
+          setShowRequestEditsModal(false);
+          setSelectedWorkshop(null);
+          setEditRequestReason('');
+        }}
+        title="Request Edits"
+      >
+        <div className="modal-content">
+          <p>Please provide feedback on what needs to be edited in this workshop.</p>
+          {selectedWorkshop && (
+            <div className="modal-workshop-info">
+              <strong>{selectedWorkshop.name}</strong>
+              <p>Location: {selectedWorkshop.location}</p>
+              <p>Start Date: {formatDate(selectedWorkshop.startDate)}</p>
+            </div>
+          )}
+          <div className="form-group">
+            <label className="input-label">Edit Request Details <span className="required">*</span></label>
+            <textarea
+              value={editRequestReason}
+              onChange={(e) => setEditRequestReason(e.target.value)}
+              placeholder="Please specify what needs to be edited (e.g., budget too high, dates conflict, missing information, etc.)..."
+              rows={5}
+              className="textarea"
+              required
+            />
+            {!editRequestReason.trim() && (
+              <p className="error-text" style={{ fontSize: '0.75rem', marginTop: '0.25rem', color: '#ef4444' }}>
+                Please provide details about what needs to be edited
+              </p>
+            )}
+          </div>
+          <div className="modal-actions">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowRequestEditsModal(false);
+                setSelectedWorkshop(null);
+                setEditRequestReason('');
+              }}
+              disabled={processing}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleRequestEdits}
+              loading={processing}
+              disabled={processing || !editRequestReason.trim()}
+            >
+              Request Edits
             </Button>
           </div>
         </div>

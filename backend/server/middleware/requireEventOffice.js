@@ -1,136 +1,93 @@
-const HARDCODED_EVENT_OFFICE = {
-  'events@guc.edu.eg': {
-    _id: 'event-office-user',
-    firstName: 'Event',
-    lastName: 'Office',
-    email: 'events@guc.edu.eg',
-    role: 'event_office',
-    status: 'active'
-  }
-};
+// Middleware to require event_office authentication
+const { getSession, HARDCODED_ADMINS } = require('./sessionStore');
+const User = require('../models/User');
 
-// In-memory session store (for development without DB)
-const activeSessions = new Map();
-
-const requireEventOffice = async function(req, res, next) {
+const requireEventOffice = async (req, res, next) => {
   try {
-    console.log('=== requireEventOffice Middleware Debug ===');
-
-    const auth = req.headers.authorization || '';
-    let sessionId = null;
-
-    // Accept: "Session <id>" OR "Bearer <id>" OR "x-session-id" header
-    if (auth.startsWith('Session ')) {
-      sessionId = auth.slice(8).trim();
-    } else if (auth.startsWith('Bearer ')) {
-      sessionId = auth.slice(7).trim();
-    } else if (req.headers['x-session-id']) {
-      sessionId = String(req.headers['x-session-id']).trim();
-    } else if (req.headers['session-id']) {
-      sessionId = String(req.headers['session-id']).trim();
-    }
-
-    console.log('Extracted sessionId:', sessionId);
-
+    // Get session ID from headers
+    const sessionId = req.headers['session-id'] || req.headers['x-session-id'];
+    
     if (!sessionId) {
-      console.log('No sessionId found');
-      return res.status(401).json({ message: 'Missing Authorization token or session id' });
+      return res.status(401).json({
+        success: false,
+        message: 'No session ID provided. Please log in.'
+      });
     }
 
     // Check in-memory session store first
-    const sessionData = activeSessions.get(sessionId);
-    console.log('Session data from memory:', sessionData);
+    let sessionData = getSession(sessionId);
+    
+    // If not in memory, check database
+    if (!sessionData) {
+      const user = await User.findOne({ sessionId });
+      if (user) {
+        sessionData = {
+          _id: user._id,
+          email: user.email,
+          role: user.role,
+          firstName: user.firstName,
+          lastName: user.lastName
+        };
+      }
+    }
 
-    let user = null;
-
-    if (sessionData) {
-      // Try to get user from hardcoded event office first
-      user = HARDCODED_EVENT_OFFICE[sessionData.email];
-      console.log('Hardcoded event office user found:', user);
-
-      // If not found in hardcoded, try database
-      if (!user) {
-        try {
-          const User = require('../models/User');
-          const dbUser = await User.findOne({
-            email: sessionData.email,
-            role: 'event_office',
-            sessionId: sessionId
-          });
-
-          if (dbUser) {
-            user = {
-              _id: dbUser._id,
-              firstName: dbUser.firstName,
-              lastName: dbUser.lastName,
-              email: dbUser.email,
-              role: dbUser.role,
-              status: dbUser.status
-            };
-            console.log('Database event office user found:', user);
-          }
-        } catch (dbErr) {
-          console.log('Database lookup failed:', dbErr.message);
+    // Check hardcoded event office/admin - if session exists but missing _id, add it
+    if (sessionData && !sessionData._id && sessionData.email) {
+      // Check if it's a hardcoded account
+      if (HARDCODED_ADMINS[sessionData.email]) {
+        const hardcoded = HARDCODED_ADMINS[sessionData.email];
+        if (hardcoded.role === 'event_office' || hardcoded.role === 'admin') {
+          sessionData._id = hardcoded._id;
+          sessionData.firstName = hardcoded.firstName;
+          sessionData.lastName = hardcoded.lastName;
         }
       }
-    } else {
-      // If not in memory, try database lookup by sessionId
-      try {
-        const User = require('../models/User');
-        const dbUser = await User.findOne({
-          sessionId: sessionId,
-          role: 'event_office'
-        });
-
-        if (dbUser) {
-          user = {
-            _id: dbUser._id,
-            firstName: dbUser.firstName,
-            lastName: dbUser.lastName,
-            email: dbUser.email,
-            role: dbUser.role,
-            status: dbUser.status
+    }
+    
+    // If still no sessionData, check hardcoded accounts
+    if (!sessionData) {
+      // Check if sessionId matches any hardcoded admin/event_office
+      const memSession = getSession(sessionId);
+      if (memSession && memSession.email) {
+        const hardcoded = HARDCODED_ADMINS[memSession.email];
+        if (hardcoded && (hardcoded.role === 'event_office' || hardcoded.role === 'admin')) {
+          sessionData = {
+            _id: hardcoded._id,
+            email: hardcoded.email,
+            role: hardcoded.role,
+            firstName: hardcoded.firstName,
+            lastName: hardcoded.lastName
           };
-          console.log('Database event office user found by sessionId:', user);
         }
-      } catch (dbErr) {
-        console.log('Database sessionId lookup failed:', dbErr.message);
       }
     }
 
-    if (!user) {
-      console.log('User not found in hardcoded event office or database');
-      return res.status(401).json({ message: 'Invalid or expired session' });
+    if (!sessionData) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid or expired session. Please log in again.'
+      });
     }
 
-    if (user.role !== 'event_office') {
-      console.log('User is not event office. Role:', user.role);
-      return res.status(403).json({ message: 'Event office access required' });
+    // Verify user is event_office or admin (admin can also manage events)
+    if (sessionData.role !== 'event_office' && sessionData.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. Event Office privileges required.'
+      });
     }
 
-    console.log('Event office access granted for:', user.email);
-    req.user = user;
+    // Attach user data to request
+    req.user = sessionData;
     next();
-  } catch (err) {
-    console.error('requireEventOffice error:', err);
-    return res.status(401).json({ message: 'Invalid or expired session' });
+  } catch (error) {
+    console.error('❌ requireEventOffice middleware error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during authentication'
+    });
   }
 };
 
-// Helper function to store sessions (call this after successful login)
-const storeSession = (sessionId, userData) => {
-  activeSessions.set(sessionId, userData);
-  console.log('Stored session:', sessionId, 'for user:', userData.email);
-  console.log('Active sessions count:', activeSessions.size);
-};
-
-// Helper function to remove sessions (call this on logout)
-const removeSession = (sessionId) => {
-  activeSessions.delete(sessionId);
-  console.log('Removed session:', sessionId);
-};
-
 module.exports = requireEventOffice;
-module.exports.storeSession = storeSession;
-module.exports.removeSession = removeSession;
-module.exports.HARDCODED_EVENT_OFFICE = HARDCODED_EVENT_OFFICE;
+
