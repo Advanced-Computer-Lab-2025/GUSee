@@ -154,8 +154,7 @@ const MyRequestsPage = () => {
             options={[
               { value: 'all', label: 'All Statuses' },
               { value: 'pending', label: 'Pending' },
-              { value: 'rejected', label: 'Rejected' },
-              { value: 'cancelled', label: 'Cancelled' }
+              { value: 'rejected', label: 'Rejected' }
             ]}
           />
         </div>

@@ -238,9 +238,56 @@ const getAllLoyaltyPartners = async (req, res) => {
   }
 };
 
+/**
+ * Get vendor's own loyalty program participation
+ */
+const getMyLoyaltyProgram = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+
+    const loyaltyPartner = await LoyaltyPartner.findOne({
+      vendorId: vendorId
+    })
+      .populate('vendorId', 'companyName email')
+      .lean();
+
+    if (!loyaltyPartner) {
+      return res.status(200).json({
+        success: true,
+        hasParticipation: false,
+        message: 'No loyalty program participation found'
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      hasParticipation: true,
+      loyaltyPartner: {
+        id: loyaltyPartner._id,
+        name: loyaltyPartner.name,
+        discountRate: loyaltyPartner.discountRate,
+        promoCode: loyaltyPartner.promoCode,
+        termsAndConditions: loyaltyPartner.termsAndConditions,
+        status: loyaltyPartner.status,
+        category: loyaltyPartner.category,
+        createdAt: loyaltyPartner.createdAt,
+        cancelledAt: loyaltyPartner.cancelledAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error fetching vendor loyalty program:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server error fetching loyalty program'
+    });
+  }
+};
+
 module.exports = {
   applyToLoyaltyProgram,
   cancelLoyaltyProgram,
-  getAllLoyaltyPartners
+  getAllLoyaltyPartners,
+  getMyLoyaltyProgram
 };
 

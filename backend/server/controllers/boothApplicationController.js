@@ -94,34 +94,9 @@ const applyForBooth = async (req, res) => {
       return res.status(404).json({ message: 'Vendor not found' });
     }
 
-    // Check for overlapping applications from the same vendor
-    const overlappingApplications = await VendorBoothApplication.find({
-      vendorId: vendorId,
-      status: { $in: ['pending', 'approved'] },
-      $or: [
-        {
-          // Application starts during existing application
-          startDate: { $lte: start },
-          endDate: { $gte: start }
-        },
-        {
-          // Application ends during existing application
-          startDate: { $lte: end },
-          endDate: { $gte: end }
-        },
-        {
-          // Application completely contains existing application
-          startDate: { $gte: start },
-          endDate: { $lte: end }
-        }
-      ]
-    });
-
-    if (overlappingApplications.length > 0) {
-      return res.status(400).json({ 
-        message: 'You already have a booth application for this time period' 
-      });
-    }
+    // Allow vendors to apply for multiple booths
+    // Removed overlap restriction - vendors can have multiple booths at the same time
+    // (e.g., at different locations or with different staff managing them)
 
     // Calculate participation fee
     const participationFee = calculateBoothFee(location, start, end);

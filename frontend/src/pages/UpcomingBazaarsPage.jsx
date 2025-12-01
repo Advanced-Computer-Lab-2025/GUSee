@@ -147,6 +147,101 @@ const UpcomingBazaarsPage = () => {
     }));
   };
 
+  // Compress image before converting to base64
+  const compressImage = (file, maxWidth = 1200, maxHeight = 1200, quality = 0.8) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > maxWidth) {
+              height = (height * maxWidth) / width;
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = (width * maxHeight) / height;
+              height = maxHeight;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                reject(new Error('Failed to compress image'));
+                return;
+              }
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error('Failed to read compressed image'));
+              reader.readAsDataURL(blob);
+            },
+            'image/jpeg',
+            quality
+          );
+        };
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleAttendeeIdUpload = async (index, file) => {
+    if (!file) return;
+    
+    // Check file extension
+    const fileName = file.name.toLowerCase();
+    const validExtensions = ['.png', '.jpg', '.jpeg'];
+    const hasValidExtension = validExtensions.some(ext => fileName.endsWith(ext));
+    
+    // Check MIME type
+    const validMimeTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+    const hasValidMimeType = validMimeTypes.includes(file.type);
+    
+    if (!hasValidExtension || !hasValidMimeType) {
+      setApplicationMessage({ type: 'error', text: 'Please upload a PNG, JPG, or JPEG file only.' });
+      return;
+    }
+    
+    if (file.size > 10 * 1024 * 1024) {
+      setApplicationMessage({ type: 'error', text: 'File size must be less than 10MB.' });
+      return;
+    }
+    
+    try {
+      setApplicationMessage({ type: '', text: '' });
+      // Handle image files with compression
+      const compressedBase64 = await compressImage(file);
+      setFormData(prev => ({
+        ...prev,
+        attendees: prev.attendees.map((att, i) => 
+          i === index ? { ...att, idDocument: compressedBase64 } : att
+        )
+      }));
+      
+      // Clear any previous errors for this field
+      if (formErrors[`attendee_${index}_idDocument`]) {
+        setFormErrors(prev => {
+          const newErrors = { ...prev };
+          delete newErrors[`attendee_${index}_idDocument`];
+          return newErrors;
+        });
+      }
+    } catch (err) {
+      console.error('Error processing ID document:', err);
+      setApplicationMessage({ type: 'error', text: 'Failed to process file. Please try again.' });
+    }
+  };
+
   const validateForm = () => {
     const newErrors = {};
 

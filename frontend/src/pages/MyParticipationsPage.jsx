@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button } from '../components/ui';
-import { vendorParticipationAPI } from '../services/api';
+import { vendorParticipationAPI, vendorPaymentAPI } from '../services/api';
 import { Icons } from '../utils/icons';
+import VendorPaymentModal from '../components/VendorPaymentModal';
 import './MyParticipationsPage.css';
 
 const MyParticipationsPage = () => {
   const [participations, setParticipations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedParticipation, setSelectedParticipation] = useState(null);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [cancellingId, setCancellingId] = useState(null);
 
   useEffect(() => {
     fetchParticipations();
@@ -80,6 +85,80 @@ const MyParticipationsPage = () => {
     return <span className={`payment-status-badge ${badge.className}`}>{badge.text}</span>;
   };
 
+  const handleOpenPaymentModal = async (participation) => {
+    try {
+      const applicationType = participation.type || 'bazaar';
+      const statusResponse = await vendorPaymentAPI.getPaymentStatus(participation.id, applicationType);
+      if (statusResponse.success) {
+        setWalletBalance(statusResponse.walletBalance || 0);
+        setSelectedParticipation({
+          ...participation,
+          paymentStatus: statusResponse.paymentStatus,
+          participationFee: statusResponse.participationFee,
+          paymentDeadline: statusResponse.paymentDeadline
+        });
+        setShowPaymentModal(true);
+      } else {
+        setSelectedParticipation(participation);
+        setShowPaymentModal(true);
+      }
+    } catch (err) {
+      console.error('Error fetching payment status:', err);
+      setSelectedParticipation(participation);
+      setShowPaymentModal(true);
+    }
+  };
+
+  const handlePaymentSuccess = () => {
+    fetchParticipations();
+    setShowPaymentModal(false);
+    setSelectedParticipation(null);
+  };
+
+  const canPay = (participation) => {
+    return participation.paymentStatus !== 'paid' && 
+           (participation.participationFee || 0) > 0;
+  };
+
+  const handleCancelParticipation = async (participation) => {
+    // Check if payment has been made
+    if (participation.paymentStatus === 'paid') {
+      alert('Cannot cancel participation. Payment has already been made.');
+      return;
+    }
+
+    // Confirm cancellation
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel your ${participation.type === 'bazaar' ? 'bazaar' : 'booth'} participation? This action cannot be undone.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setCancellingId(participation.id);
+      const response = await vendorParticipationAPI.cancelApplication(participation.id, participation.type);
+      
+      if (response.success) {
+        alert('Participation cancelled successfully');
+        fetchParticipations(); // Refresh the list
+      } else {
+        alert(response.message || 'Failed to cancel participation');
+      }
+    } catch (err) {
+      console.error('Error cancelling participation:', err);
+      alert(err.message || 'Failed to cancel participation. Please try again.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const canCancelParticipation = (participation) => {
+    // Can cancel if payment hasn't been made and status is not already cancelled
+    return participation.paymentStatus !== 'paid' && participation.status !== 'cancelled';
+  };
+
   if (loading) {
     return (
       <div className="my-participations-page">
@@ -104,14 +183,14 @@ const MyParticipationsPage = () => {
   return (
     <div className="my-participations-page">
       <div className="page-header">
-        <h1>My Upcoming Participations</h1>
+        <h1>My Accepted Applications</h1>
         <p>View all approved bazaars and booth setups you are participating in</p>
       </div>
 
       {participations.length === 0 ? (
         <div className="empty-state">
           <Icons.calendar size={64} />
-          <p>No upcoming participations</p>
+          <p>No accepted applications</p>
           <p className="empty-hint">You don't have any approved upcoming bazaars or booth setups</p>
         </div>
       ) : (
@@ -206,16 +285,70 @@ const MyParticipationsPage = () => {
                       </div>
                     )}
                   </div>
-                  {participation.approvedAt && (
-                    <div className="approved-date">
-                      <span>Approved: {formatDateShort(participation.approvedAt)}</span>
+                  <div className="participation-actions">
+                    <div className="action-buttons">
+                      {canPay(participation) && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleOpenPaymentModal(participation)}
+                          className="pay-button"
+                        >
+                          <Icons.creditCard size={16} style={{ marginRight: '0.5rem' }} />
+                          Pay Now
+                        </Button>
+                      )}
+                      {canCancelParticipation(participation) && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleCancelParticipation(participation)}
+                          disabled={cancellingId === participation.id}
+                          className="cancel-button"
+                        >
+                          {cancellingId === participation.id ? (
+                            <>
+                              <Icons.loading size={14} style={{ marginRight: '0.5rem' }} />
+                              Cancelling...
+                            </>
+                          ) : (
+                            <>
+                              <Icons.cancel size={14} style={{ marginRight: '0.5rem' }} />
+                              Cancel
+                            </>
+                          )}
+                        </Button>
+                      )}
                     </div>
-                  )}
+                    {participation.approvedAt && (
+                      <div className="approved-date">
+                        <span>Approved: {formatDateShort(participation.approvedAt)}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </Card>
           ))}
         </div>
+      )}
+
+      {selectedParticipation && (
+        <VendorPaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => {
+            setShowPaymentModal(false);
+            setSelectedParticipation(null);
+          }}
+          applicationId={selectedParticipation.id}
+          applicationType={selectedParticipation.type || 'bazaar'}
+          bazaarName={selectedParticipation.type === 'bazaar' 
+            ? (selectedParticipation.bazaar?.name || 'Bazaar')
+            : `Booth Setup - ${selectedParticipation.location}`}
+          amount={selectedParticipation.participationFee || 0}
+          walletBalance={walletBalance}
+          onPaymentSuccess={handlePaymentSuccess}
+        />
       )}
     </div>
   );

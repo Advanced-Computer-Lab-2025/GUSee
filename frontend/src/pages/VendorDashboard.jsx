@@ -7,8 +7,9 @@ import ApplyToBazaarPage from './ApplyToBazaarPage';
 import ApplyToBoothPage from './ApplyToBoothPage';
 import MyApplicationsPage from './MyApplicationsPage';
 import MyParticipationsPage from './MyParticipationsPage';
-import MyRequestsPage from './MyRequestsPage';
 import WalletPage from './WalletPage';
+import ApplyToLoyaltyProgramPage from './ApplyToLoyaltyProgramPage';
+import MyLoyaltyProgramPage from './MyLoyaltyProgramPage';
 import { Icons } from '../utils/icons';
 
 const VendorDashboard = () => {
@@ -38,22 +39,22 @@ const VendorDashboard = () => {
       path: '/vendor/my-applications'
     },
     {
-      id: 'my-participations',
-      label: 'My Participations',
+      id: 'my-accepted-applications',
+      label: 'My Accepted Applications',
       icon: Icons.calendar,
-      path: '/vendor/my-participations'
-    },
-    {
-      id: 'my-requests',
-      label: 'My Requests',
-      icon: Icons.list,
-      path: '/vendor/my-requests'
+      path: '/vendor/my-accepted-applications'
     },
     {
       id: 'wallet',
       label: 'My Wallet',
       icon: Icons.wallet,
       path: '/vendor/wallet'
+    },
+    {
+      id: 'loyalty-program',
+      label: 'Loyalty Program',
+      icon: Icons.star,
+      path: '/vendor/loyalty-program'
     }
   ];
 
@@ -68,9 +69,10 @@ const VendorDashboard = () => {
         <Route path="upcoming-bazaars" element={<UpcomingBazaarsPage />} />
         <Route path="apply-booth" element={<ApplyToBoothPage />} />
         <Route path="my-applications" element={<MyApplicationsPage />} />
-        <Route path="my-participations" element={<MyParticipationsPage />} />
-        <Route path="my-requests" element={<MyRequestsPage />} />
+        <Route path="my-accepted-applications" element={<MyParticipationsPage />} />
         <Route path="wallet" element={<WalletPage />} />
+        <Route path="loyalty-program" element={<MyLoyaltyProgramPage />} />
+        <Route path="loyalty-program/apply" element={<ApplyToLoyaltyProgramPage />} />
         <Route path="bazaars/:bazaarId/apply" element={<ApplyToBazaarPage />} />
         <Route path="*" element={<Navigate to="/vendor" replace />} />
       </Routes>

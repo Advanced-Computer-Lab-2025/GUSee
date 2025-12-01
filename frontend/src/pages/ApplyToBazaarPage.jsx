@@ -208,6 +208,9 @@ const ApplyToBazaarPage = () => {
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email)) {
         newErrors[`attendee_${index}_email`] = 'Invalid email format';
       }
+      if (!attendee.idDocument) {
+        newErrors[`attendee_${index}_idDocument`] = 'ID document is required';
+      }
     });
 
     setErrors(newErrors);

@@ -1,17 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { vendorParticipationAPI, vendorPaymentAPI } from '../services/api';
-import { Button, Card } from '../components/ui';
+import { vendorParticipationAPI } from '../services/api';
+import { Button, Card, Select } from '../components/ui';
 import { Icons } from '../utils/icons';
-import VendorPaymentModal from '../components/VendorPaymentModal';
 import './MyApplicationsPage.css';
 
 const MyApplicationsPage = () => {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [selectedApplication, setSelectedApplication] = useState(null);
-  const [walletBalance, setWalletBalance] = useState(0);
+  const [statusFilter, setStatusFilter] = useState('all');
 
   useEffect(() => {
     fetchApplications();
@@ -21,9 +18,9 @@ const MyApplicationsPage = () => {
     try {
       setLoading(true);
       setError('');
-      const response = await vendorParticipationAPI.getAllMyApplications();
+      const response = await vendorParticipationAPI.getMyRequests();
       if (response.success) {
-        setApplications(response.applications || []);
+        setApplications(response.requests || []);
       } else {
         setError(response.message || 'Failed to fetch applications');
       }
@@ -35,36 +32,6 @@ const MyApplicationsPage = () => {
     }
   };
 
-  const handleOpenPaymentModal = async (application) => {
-    // Fetch latest payment status
-    try {
-      const applicationType = application.type || 'bazaar'; // 'bazaar' or 'booth'
-      const statusResponse = await vendorPaymentAPI.getPaymentStatus(application.id, applicationType);
-      if (statusResponse.success) {
-        setWalletBalance(statusResponse.walletBalance || 0);
-        setSelectedApplication({
-          ...application,
-          paymentStatus: statusResponse.paymentStatus,
-          participationFee: statusResponse.participationFee,
-          paymentDeadline: statusResponse.paymentDeadline
-        });
-        setShowPaymentModal(true);
-      } else {
-        setSelectedApplication(application);
-        setShowPaymentModal(true);
-      }
-    } catch (err) {
-      console.error('Error fetching payment status:', err);
-      setSelectedApplication(application);
-      setShowPaymentModal(true);
-    }
-  };
-
-  const handlePaymentSuccess = () => {
-    fetchApplications();
-    setShowPaymentModal(false);
-    setSelectedApplication(null);
-  };
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -78,20 +45,20 @@ const MyApplicationsPage = () => {
     });
   };
 
-  const getPaymentStatusBadge = (status, deadline) => {
-    const now = new Date();
-    const isOverdue = deadline && new Date(deadline) < now && status === 'pending';
-    const actualStatus = isOverdue ? 'overdue' : status;
-
+  const getStatusBadge = (status) => {
     const badges = {
-      pending: { text: 'Payment Pending', className: 'status-pending' },
-      paid: { text: 'Paid', className: 'status-paid' },
-      overdue: { text: 'Payment Overdue', className: 'status-overdue' },
-      refunded: { text: 'Refunded', className: 'status-refunded' }
+      pending: { text: 'Pending Review', className: 'status-pending', icon: Icons.time },
+      rejected: { text: 'Rejected', className: 'status-rejected', icon: Icons.close },
+      cancelled: { text: 'Cancelled', className: 'status-cancelled', icon: Icons.close }
     };
-
-    const badge = badges[actualStatus] || badges.pending;
-    return <span className={`payment-status-badge ${badge.className}`}>{badge.text}</span>;
+    const badge = badges[status] || badges.pending;
+    const StatusIcon = badge.icon;
+    return (
+      <span className={`status-badge ${badge.className}`}>
+        <StatusIcon size={14} style={{ marginRight: '0.25rem' }} />
+        {badge.text}
+      </span>
+    );
   };
 
   const [cancellingId, setCancellingId] = useState(null);
@@ -135,11 +102,10 @@ const MyApplicationsPage = () => {
     return application.paymentStatus !== 'paid' && application.status !== 'cancelled';
   };
 
-  const canPay = (application) => {
-    return application.status === 'approved' && 
-           application.paymentStatus !== 'paid' && 
-           (application.participationFee || 0) > 0;
-  };
+  const filteredApplications = applications.filter(application => {
+    if (statusFilter === 'all') return true;
+    return application.status === statusFilter;
+  });
 
   if (loading) {
     return (
@@ -168,17 +134,33 @@ const MyApplicationsPage = () => {
     <div className="my-applications-page">
       <div className="page-header">
         <h1>My Applications</h1>
-        <p>View and manage your bazaar and booth applications</p>
+        <p>View all your pending and rejected requests for upcoming bazaars and booth setups</p>
       </div>
 
-      {applications.length === 0 ? (
+      <div className="filters-section">
+        <div className="filter-group">
+          <label className="filter-label">Status</label>
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'All Statuses' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'rejected', label: 'Rejected' }
+            ]}
+          />
+        </div>
+      </div>
+
+      {filteredApplications.length === 0 ? (
         <div className="empty-state">
-          <Icons.bazaar size={64} />
-          <p>You haven't applied to any bazaars or booths yet.</p>
+          <Icons.list size={64} />
+          <p>No requests found</p>
+          <p className="empty-hint">You don't have any pending or rejected requests for upcoming events</p>
         </div>
       ) : (
         <div className="applications-grid">
-          {applications.map((app) => (
+          {filteredApplications.map((app) => (
             <Card key={app.id} className="application-card">
               <div className="application-header">
                 <div className="application-type-header">
@@ -193,9 +175,7 @@ const MyApplicationsPage = () => {
                       : `Booth Setup - ${app.location}`}
                   </h3>
                 </div>
-                <span className={`status-badge status-${app.status}`}>
-                  {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
-                </span>
+                {getStatusBadge(app.status)}
               </div>
 
               <div className="application-details">
@@ -245,32 +225,19 @@ const MyApplicationsPage = () => {
                 )}
               </div>
 
-              {app.status === 'approved' && (
-                <div className="payment-section">
-                  <div className="payment-info">
-                    <p><strong>Participation Fee:</strong> ${(app.participationFee || 0).toFixed(2)}</p>
-                    {app.paymentDeadline && (
-                      <p><strong>Payment Deadline:</strong> {formatDate(app.paymentDeadline)}</p>
-                    )}
-                    {getPaymentStatusBadge(app.paymentStatus, app.paymentDeadline)}
-                  </div>
-                  {canPay(app) && (
-                    <Button
-                      variant="primary"
-                      onClick={() => handleOpenPaymentModal(app)}
-                      className="pay-button"
-                    >
-                      <Icons.creditCard size={16} />
-                      Pay Now
-                    </Button>
-                  )}
-                </div>
-              )}
 
               {app.status === 'rejected' && app.rejectionReason && (
-                <div className="rejection-section">
-                  <p><strong>Rejection Reason:</strong></p>
-                  <p>{app.rejectionReason}</p>
+                <div className="rejection-info">
+                  <div className="rejection-header">
+                    <Icons.warning size={16} />
+                    <strong>Rejection Reason:</strong>
+                  </div>
+                  <p className="rejection-reason">{app.rejectionReason}</p>
+                  {app.rejectedAt && (
+                    <p className="rejection-date">
+                      Rejected on: {formatDate(app.rejectedAt)}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -304,23 +271,6 @@ const MyApplicationsPage = () => {
         </div>
       )}
 
-      {selectedApplication && (
-        <VendorPaymentModal
-          isOpen={showPaymentModal}
-          onClose={() => {
-            setShowPaymentModal(false);
-            setSelectedApplication(null);
-          }}
-          applicationId={selectedApplication.id}
-          applicationType={selectedApplication.type || 'bazaar'}
-          bazaarName={selectedApplication.type === 'bazaar' 
-            ? (selectedApplication.bazaar?.name || 'Bazaar')
-            : `Booth Setup - ${selectedApplication.location}`}
-          amount={selectedApplication.participationFee || 0}
-          walletBalance={walletBalance}
-          onPaymentSuccess={handlePaymentSuccess}
-        />
-      )}
     </div>
   );
 };
