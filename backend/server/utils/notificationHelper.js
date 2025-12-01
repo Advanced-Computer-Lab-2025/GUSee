@@ -1,5 +1,6 @@
 const Notification = require('../models/Notification');
 const User = require('../models/User');
+const { HARDCODED_ADMINS } = require('../middleware/sessionStore');
 
 /**
  * Send notifications to eligible users based on their roles
@@ -15,24 +16,50 @@ const sendNotificationsToUsers = async (roles, type, title, message, relatedEnti
     // Find all users with the specified roles
     const users = await User.find({ 
       role: { $in: roles },
-      isVerified: true // Only send to verified users
-    }).select('_id');
+      isEmailVerified: true,
+      status: 'active'
+    }).select('_id role');
 
-    if (users.length === 0) {
+    const notifications = [];
+    const targetedUserIds = new Set();
+
+    users.forEach(user => {
+      notifications.push({
+        userId: user._id,
+        type,
+        title,
+        message,
+        relatedEntityType,
+        relatedEntityId,
+        isRead: false
+      });
+      targetedUserIds.add(user._id.toString());
+    });
+
+    // Include hardcoded accounts (e.g., demo event office/admin) if they match roles
+    Object.values(HARDCODED_ADMINS).forEach(account => {
+      if (!roles.includes(account.role)) {
+        return;
+      }
+      if (targetedUserIds.has(account._id.toString())) {
+        return;
+      }
+      notifications.push({
+        userId: account._id,
+        type,
+        title,
+        message,
+        relatedEntityType,
+        relatedEntityId,
+        isRead: false
+      });
+      targetedUserIds.add(account._id.toString());
+    });
+
+    if (notifications.length === 0) {
       console.log(`⚠️ No eligible users found for roles: ${roles.join(', ')}`);
-      return;
+      return 0;
     }
-
-    // Create notifications for all eligible users
-    const notifications = users.map(user => ({
-      userId: user._id,
-      type: type,
-      title: title,
-      message: message,
-      relatedEntityType: relatedEntityType,
-      relatedEntityId: relatedEntityId,
-      isRead: false
-    }));
 
     // Insert all notifications in bulk
     await Notification.insertMany(notifications);

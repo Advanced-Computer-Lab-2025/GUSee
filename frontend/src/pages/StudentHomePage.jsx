@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../components/ui';
 import { Icons } from '../utils/icons';
+import NotificationsPanel from '../components/notifications/NotificationsPanel';
 import './StudentHomePage.css';
 
 const StudentHomePage = () => {
@@ -9,6 +10,7 @@ const StudentHomePage = () => {
 
   return (
     <div className="student-home-page">
+      <NotificationsPanel />
       <div className="home-actions">
         <Card 
           variant="default" 

@@ -2,12 +2,19 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../components/ui';
 import { Icons } from '../utils/icons';
+import NotificationsPanel from '../components/notifications/NotificationsPanel';
 import './EventOfficeHomePage.css';
 
 const EventOfficeHomePage = () => {
   const navigate = useNavigate();
 
   return (
+    <div className="event-office-home-page">
+      <NotificationsPanel 
+        title="Notifications"
+        showWhenEmpty
+        emptyStateText="No notifications yet. You're all caught up!"
+      />
       <div className="home-actions">
         <Card 
           variant="default" 
@@ -78,6 +85,7 @@ const EventOfficeHomePage = () => {
           </div>
         </Card>
       </div>
+    </div>
   );
 };
 

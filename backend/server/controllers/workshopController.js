@@ -3,6 +3,7 @@ const User = require('../models/User');
 const EventRegistration = require('../models/EventRegistration');
 const Notification = require('../models/Notification');
 const { sendCertificateEmail } = require('../utils/emailService');
+const { sendNotificationsToUsers } = require('../utils/notificationHelper');
 const mongoose = require('mongoose');
 
 // Create a new workshop
@@ -144,28 +145,20 @@ const createWorkshop = async (req, res) => {
 
     await workshop.save();
 
-    // Create notification for Event Office/Admin when professor submits workshop
+    // Notify Event Office about the pending workshop approval
     try {
-      // Find all Event Office and Admin users
-      const eventOfficeUsers = await User.find({
-        role: { $in: ['event_office', 'admin'] }
-      }).select('_id');
-
-      // Create notification for each Event Office/Admin user
-      for (const user of eventOfficeUsers) {
-        const notification = new Notification({
-          userId: user._id,
-          type: 'workshop_submitted',
-          title: 'New Workshop Submission',
-          message: `Professor ${req.user.firstName || ''} ${req.user.lastName || ''} has submitted a new workshop request: "${workshop.name}"`,
-          relatedEntityType: 'workshop',
-          relatedEntityId: workshop._id
-        });
-        await notification.save();
-      }
-      console.log(`✅ Notifications created for workshop submission: ${workshop.name}`);
+      const professorName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email || 'A professor';
+      await sendNotificationsToUsers(
+        ['event_office'],
+        'workshop_submitted',
+        'Workshop Approval Needed',
+        `${professorName} submitted a new workshop request: "${workshop.name}"`,
+        'workshop',
+        workshop._id
+      );
+      console.log(`✅ Event Office notified about workshop submission: ${workshop.name}`);
     } catch (notifErr) {
-      console.error('Error creating workshop submission notifications:', notifErr);
+      console.error('Error notifying Event Office about workshop submission:', notifErr);
       // Don't fail the workshop creation if notification fails
     }
 
@@ -362,6 +355,22 @@ const approveWorkshop = async (req, res) => {
     } catch (notifErr) {
       console.error('Error creating approval notification:', notifErr);
       // Don't fail the approval if notification fails
+    }
+
+    // Notify all users about the newly published workshop
+    if (oldStatus === 'pending') {
+      try {
+        await sendNotificationsToUsers(
+          ['student', 'staff', 'ta', 'professor', 'event_office'],
+          'new_event',
+          'New Workshop Available',
+          `The workshop "${workshop.name}" is now open for registration.`,
+          'workshop',
+          workshop._id
+        );
+      } catch (notifErr) {
+        console.error('Error sending new workshop notifications:', notifErr);
+      }
     }
 
     console.log(`✅ Workshop approved: ${workshop.name} by ${req.user.email}, status: ${finalStatus}`);
