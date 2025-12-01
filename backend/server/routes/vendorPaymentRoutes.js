@@ -4,7 +4,10 @@ const {
   createStripePaymentIntent,
   confirmStripePayment,
   payWithWallet,
-  getPaymentStatus
+  getPaymentStatus,
+  getVendorWalletInfo,
+  createVendorWalletTopUpIntent,
+  confirmVendorWalletTopUp
 } = require('../controllers/vendorPaymentController');
 const requireVendor = require('../middleware/requireVendor');
 
@@ -13,6 +16,9 @@ router.post('/stripe/create-payment-intent', requireVendor, createStripePaymentI
 router.post('/stripe/confirm-payment/:paymentId', requireVendor, confirmStripePayment);
 router.post('/wallet/pay', requireVendor, payWithWallet);
 router.get('/status/:applicationId', requireVendor, getPaymentStatus);
+router.get('/wallet/info', requireVendor, getVendorWalletInfo);
+router.post('/wallet/topup/create-intent', requireVendor, createVendorWalletTopUpIntent);
+router.post('/wallet/topup/confirm', requireVendor, confirmVendorWalletTopUp);
 
 module.exports = router;
 

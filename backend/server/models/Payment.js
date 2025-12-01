@@ -15,7 +15,15 @@ const paymentSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'EventRegistration',
     required: function() {
-      return this.userTypeModel === 'User';
+      // Don't require registrationId for wallet top-ups
+      if (this.userTypeModel === 'User') {
+        // Check if this is a wallet top-up by checking metadata
+        if (this.metadata && (this.metadata.get ? this.metadata.get('type') : this.metadata.type) === 'wallet_topup') {
+          return false;
+        }
+        return true;
+      }
+      return false;
     },
     default: null
   },

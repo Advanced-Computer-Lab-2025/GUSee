@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, Select, Input, Modal, StarRating } from '../components/ui';
-import { eventAPI, registrationAPI, ratingAPI, bazaarAPI, workshopAPI, gymSessionAPI } from '../services/api';
+import { eventAPI, registrationAPI, ratingAPI, bazaarAPI, workshopAPI, gymSessionAPI, favoriteAPI } from '../services/api';
 import { Icons } from '../utils/icons';
 import './AllEventsPage.css';
 
@@ -39,12 +39,19 @@ const AllEventsPage = () => {
 
   // Rating state
   const [eventRatings, setEventRatings] = useState({}); // { eventId: { averageRating, totalRatings, ratings: [] } }
+  const [allRatingsData, setAllRatingsData] = useState({}); // { eventId: { ratings: [], averageRating, totalRatings } }
   const [userRatings, setUserRatings] = useState({}); // { eventId: { rating, comment, canRate } }
   const [selectedRatingEvent, setSelectedRatingEvent] = useState(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [ratingFormData, setRatingFormData] = useState({ rating: 0, comment: '' });
   const [submittingRating, setSubmittingRating] = useState(false);
   const [ratingMessage, setRatingMessage] = useState({ type: '', text: '' });
+  const [expandedRatingsEventId, setExpandedRatingsEventId] = useState(null); // Track which event's ratings are expanded
+  const [loadingRatings, setLoadingRatings] = useState({}); // Track loading state for each event
+  
+  // Favorites state
+  const [favorites, setFavorites] = useState({}); // { eventId: true/false }
+  const [togglingFavorite, setTogglingFavorite] = useState({}); // Track which event is being toggled
 
   // Delete state
   const [selectedDeleteEvent, setSelectedDeleteEvent] = useState(null);
@@ -92,13 +99,13 @@ const AllEventsPage = () => {
 
   // Fetch ratings for all events when events are loaded
   useEffect(() => {
-    if (events.length > 0 && canRegister) {
+    if (events.length > 0) {
       fetchAllRatings();
     }
-  }, [events, canRegister]);
+  }, [events]);
 
   const fetchAllRatings = async () => {
-    // Fetch all event ratings
+    // Fetch all event ratings (summary only for performance)
     const ratingsPromises = events.map(async (event) => {
       try {
         const ratingsResponse = await ratingAPI.getEventRatings(event.type, event.id);
@@ -126,7 +133,7 @@ const AllEventsPage = () => {
     });
     setEventRatings(ratingsMap);
 
-    // Fetch user's own ratings and eligibility
+    // Fetch user's own ratings and eligibility (only for users who can rate)
     if (canRegister) {
       const userRatingsPromises = events.map(async (event) => {
         try {
@@ -158,6 +165,102 @@ const AllEventsPage = () => {
         }
       });
       setUserRatings(userRatingsMap);
+    }
+  };
+
+  // Fetch detailed ratings and comments for a specific event
+  const fetchEventRatingsDetails = async (event) => {
+    const eventKey = event.id;
+    
+    // If already loaded, just toggle expansion
+    if (allRatingsData[eventKey]) {
+      setExpandedRatingsEventId(expandedRatingsEventId === eventKey ? null : eventKey);
+      return;
+    }
+
+    // Otherwise, fetch the data
+    setLoadingRatings(prev => ({ ...prev, [eventKey]: true }));
+    try {
+      const ratingsResponse = await ratingAPI.getEventRatings(event.type, event.id);
+      if (ratingsResponse.success) {
+        setAllRatingsData(prev => ({
+          ...prev,
+          [eventKey]: {
+            ratings: ratingsResponse.ratings || [],
+            averageRating: ratingsResponse.averageRating || 0,
+            totalRatings: ratingsResponse.totalRatings || 0
+          }
+        }));
+        setExpandedRatingsEventId(eventKey);
+      } else {
+        console.error('Failed to fetch ratings:', ratingsResponse.message);
+      }
+    } catch (err) {
+      console.error(`Error fetching detailed ratings for event ${event.id}:`, err);
+    } finally {
+      setLoadingRatings(prev => ({ ...prev, [eventKey]: false }));
+    }
+  };
+
+  // Fetch favorite status for all events
+  const fetchAllFavorites = async () => {
+    if (!canRegister) return;
+
+    const favoritesPromises = events.map(async (event) => {
+      try {
+        const response = await favoriteAPI.checkFavorite(event.id, event.type);
+        if (response.success) {
+          return {
+            eventId: event.id,
+            isFavorite: response.isFavorite
+          };
+        }
+      } catch (err) {
+        console.error(`Error checking favorite for event ${event.id}:`, err);
+      }
+      return null;
+    });
+
+    const favoritesResults = await Promise.all(favoritesPromises);
+    const favoritesMap = {};
+    favoritesResults.forEach(result => {
+      if (result) {
+        favoritesMap[result.eventId] = result.isFavorite;
+      }
+    });
+    setFavorites(favoritesMap);
+  };
+
+  // Toggle favorite status
+  const handleToggleFavorite = async (event) => {
+    if (!canRegister) return;
+
+    const eventKey = event.id;
+    const isCurrentlyFavorite = favorites[eventKey];
+
+    setTogglingFavorite(prev => ({ ...prev, [eventKey]: true }));
+
+    try {
+      let response;
+      if (isCurrentlyFavorite) {
+        response = await favoriteAPI.removeFromFavorites(event.id, event.type);
+      } else {
+        response = await favoriteAPI.addToFavorites(event.id, event.type);
+      }
+
+      if (response.success) {
+        setFavorites(prev => ({
+          ...prev,
+          [eventKey]: !isCurrentlyFavorite
+        }));
+      } else {
+        alert(response.message || 'Failed to update favorite');
+      }
+    } catch (err) {
+      console.error('Error toggling favorite:', err);
+      alert(err.message || 'Failed to update favorite. Please try again.');
+    } finally {
+      setTogglingFavorite(prev => ({ ...prev, [eventKey]: false }));
     }
   };
 
@@ -1038,7 +1141,26 @@ const AllEventsPage = () => {
             <EventIcon size={32} />
           </div>
           <div className="event-title-section">
-            <h3 className="event-name">{event.name}</h3>
+            <div className="event-title-row">
+              <h3 className="event-name">{event.name}</h3>
+              {/* Favorite button - only for users who can favorite */}
+              {canRegister && (
+                <button
+                  className="favorite-button"
+                  onClick={() => handleToggleFavorite(event)}
+                  disabled={togglingFavorite[event.id]}
+                  title={favorites[event.id] ? 'Remove from favorites' : 'Add to favorites'}
+                >
+                  {togglingFavorite[event.id] ? (
+                    <Icons.loading size={20} />
+                  ) : favorites[event.id] ? (
+                    <Icons.heartFilled size={20} style={{ color: '#ef4444' }} />
+                  ) : (
+                    <Icons.heartEmpty size={20} />
+                  )}
+                </button>
+              )}
+            </div>
             <div className="event-meta">
               <span className="event-type">{getEventTypeLabel(event.type)}</span>
               {getStatusBadge(event.status)}
@@ -1225,6 +1347,74 @@ const AllEventsPage = () => {
                   size={18}
                 />
                 <span className="rating-count">(0 ratings)</span>
+              </div>
+            )}
+            
+            {/* View All Ratings Button - Available to all authenticated users */}
+            {(eventRatings[event.id]?.totalRatings > 0 || expandedRatingsEventId === event.id) && (
+              <div className="view-ratings-section">
+                <Button
+                  variant="text"
+                  onClick={() => fetchEventRatingsDetails(event)}
+                  className="view-ratings-button"
+                  disabled={loadingRatings[event.id]}
+                >
+                  {loadingRatings[event.id] ? (
+                    <>
+                      <Icons.loading size={14} style={{ marginRight: '0.5rem' }} />
+                      Loading...
+                    </>
+                  ) : expandedRatingsEventId === event.id ? (
+                    <>
+                      <Icons.chevronUp size={14} style={{ marginRight: '0.5rem' }} />
+                      Hide Ratings & Comments
+                    </>
+                  ) : (
+                    <>
+                      <Icons.chevronDown size={14} style={{ marginRight: '0.5rem' }} />
+                      View All Ratings & Comments
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+
+            {/* Expanded Ratings and Comments Section */}
+            {expandedRatingsEventId === event.id && allRatingsData[event.id] && (
+              <div className="all-ratings-section">
+                <h4 className="ratings-section-title">
+                  All Ratings & Comments ({allRatingsData[event.id].totalRatings})
+                </h4>
+                {allRatingsData[event.id].ratings.length > 0 ? (
+                  <div className="ratings-list">
+                    {allRatingsData[event.id].ratings.map((ratingItem) => (
+                      <div key={ratingItem.id} className="rating-item">
+                        <div className="rating-item-header">
+                          <div className="rating-user-info">
+                            <span className="rating-user-name">
+                              {ratingItem.user?.firstName} {ratingItem.user?.lastName}
+                            </span>
+                            <span className="rating-date">
+                              {formatDate(ratingItem.createdAt)}
+                            </span>
+                          </div>
+                          <StarRating 
+                            rating={ratingItem.rating} 
+                            readonly 
+                            size={16}
+                          />
+                        </div>
+                        {ratingItem.comment && (
+                          <div className="rating-comment">
+                            <p>{ratingItem.comment}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="no-ratings-text">No ratings or comments yet.</p>
+                )}
               </div>
             )}
           </div>

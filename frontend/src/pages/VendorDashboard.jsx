@@ -8,6 +8,7 @@ import ApplyToBoothPage from './ApplyToBoothPage';
 import MyApplicationsPage from './MyApplicationsPage';
 import MyParticipationsPage from './MyParticipationsPage';
 import MyRequestsPage from './MyRequestsPage';
+import WalletPage from './WalletPage';
 import { Icons } from '../utils/icons';
 
 const VendorDashboard = () => {
@@ -47,6 +48,12 @@ const VendorDashboard = () => {
       label: 'My Requests',
       icon: Icons.list,
       path: '/vendor/my-requests'
+    },
+    {
+      id: 'wallet',
+      label: 'My Wallet',
+      icon: Icons.wallet,
+      path: '/vendor/wallet'
     }
   ];
 
@@ -63,6 +70,7 @@ const VendorDashboard = () => {
         <Route path="my-applications" element={<MyApplicationsPage />} />
         <Route path="my-participations" element={<MyParticipationsPage />} />
         <Route path="my-requests" element={<MyRequestsPage />} />
+        <Route path="wallet" element={<WalletPage />} />
         <Route path="bazaars/:bazaarId/apply" element={<ApplyToBazaarPage />} />
         <Route path="*" element={<Navigate to="/vendor" replace />} />
       </Routes>

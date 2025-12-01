@@ -50,6 +50,8 @@ import {
   IoRemove,
   IoChevronBack,
   IoChevronForward,
+  IoChevronUp,
+  IoChevronDown,
   IoClose,
   IoCheckmark,
   IoWarning,
@@ -149,6 +151,8 @@ export const Icons = {
   // Navigation arrows
   chevronLeft: IoChevronBack,
   chevronRight: IoChevronForward,
+  chevronUp: IoChevronUp,
+  chevronDown: IoChevronDown,
   arrowLeft: IoChevronBack,
   arrowRight: IoChevronForward,
   

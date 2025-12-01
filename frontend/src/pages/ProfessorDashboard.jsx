@@ -7,6 +7,8 @@ import AllEventsPage from './AllEventsPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import MyWorkshopsPage from './MyWorkshopsPage';
 import GymSchedulePage from './GymSchedulePage';
+import WalletPage from './WalletPage';
+import FavoritesPage from './FavoritesPage';
 import { Icons } from '../utils/icons';
 
 const ProfessorDashboard = () => {
@@ -46,6 +48,18 @@ const ProfessorDashboard = () => {
       label: 'Gym Schedule',
       icon: Icons.gym,
       path: '/professor/gym-schedule'
+    },
+    {
+      id: 'wallet',
+      label: 'My Wallet',
+      icon: Icons.wallet,
+      path: '/professor/wallet'
+    },
+    {
+      id: 'favorites',
+      label: 'My Favorites',
+      icon: Icons.heart,
+      path: '/professor/favorites'
     }
   ];
 
@@ -62,6 +76,8 @@ const ProfessorDashboard = () => {
         <Route path="create-workshop" element={<CreateWorkshopPage />} />
         <Route path="my-workshops" element={<MyWorkshopsPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
+        <Route path="wallet" element={<WalletPage />} />
+        <Route path="favorites" element={<FavoritesPage />} />
         <Route path="*" element={<Navigate to="/professor" replace />} />
       </Routes>
     </DashboardLayout>

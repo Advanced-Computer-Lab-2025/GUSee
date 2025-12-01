@@ -94,6 +94,47 @@ const MyApplicationsPage = () => {
     return <span className={`payment-status-badge ${badge.className}`}>{badge.text}</span>;
   };
 
+  const [cancellingId, setCancellingId] = useState(null);
+
+  const handleCancelApplication = async (application) => {
+    // Check if payment has been made
+    if (application.paymentStatus === 'paid') {
+      alert('Cannot cancel application. Payment has already been made.');
+      return;
+    }
+
+    // Confirm cancellation
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel your ${application.type === 'bazaar' ? 'bazaar' : 'booth'} application? This action cannot be undone.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setCancellingId(application.id);
+      const response = await vendorParticipationAPI.cancelApplication(application.id, application.type);
+      
+      if (response.success) {
+        alert('Application cancelled successfully');
+        fetchApplications(); // Refresh the list
+      } else {
+        alert(response.message || 'Failed to cancel application');
+      }
+    } catch (err) {
+      console.error('Error cancelling application:', err);
+      alert(err.message || 'Failed to cancel application. Please try again.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const canCancelApplication = (application) => {
+    // Can cancel if payment hasn't been made and status is not already cancelled
+    return application.paymentStatus !== 'paid' && application.status !== 'cancelled';
+  };
+
   const canPay = (application) => {
     return application.status === 'approved' && 
            application.paymentStatus !== 'paid' && 
@@ -237,6 +278,26 @@ const MyApplicationsPage = () => {
                 <span className="submitted-date">
                   Applied: {formatDate(app.createdAt)}
                 </span>
+                {canCancelApplication(app) && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => handleCancelApplication(app)}
+                    disabled={cancellingId === app.id}
+                    className="cancel-button"
+                  >
+                    {cancellingId === app.id ? (
+                      <>
+                        <Icons.loading size={14} style={{ marginRight: '0.5rem' }} />
+                        Cancelling...
+                      </>
+                    ) : (
+                      <>
+                        <Icons.cancel size={14} style={{ marginRight: '0.5rem' }} />
+                        Cancel Application
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
             </Card>
           ))}

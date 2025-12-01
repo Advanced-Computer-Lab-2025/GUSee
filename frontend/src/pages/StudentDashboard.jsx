@@ -6,6 +6,8 @@ import AllEventsPage from './AllEventsPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import GymSchedulePage from './GymSchedulePage';
 import CourtsPage from './CourtsPage';
+import WalletPage from './WalletPage';
+import FavoritesPage from './FavoritesPage';
 import { Icons } from '../utils/icons';
 
 const StudentDashboard = () => {
@@ -39,6 +41,18 @@ const StudentDashboard = () => {
       label: 'Courts',
       icon: Icons.court,
       path: '/student/courts'
+    },
+    {
+      id: 'wallet',
+      label: 'My Wallet',
+      icon: Icons.wallet,
+      path: '/student/wallet'
+    },
+    {
+      id: 'favorites',
+      label: 'My Favorites',
+      icon: Icons.heart,
+      path: '/student/favorites'
     }
   ];
 
@@ -54,6 +68,8 @@ const StudentDashboard = () => {
         <Route path="registrations" element={<MyRegistrationsPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="courts" element={<CourtsPage />} />
+        <Route path="wallet" element={<WalletPage />} />
+        <Route path="favorites" element={<FavoritesPage />} />
         <Route path="*" element={<Navigate to="/student" replace />} />
       </Routes>
     </DashboardLayout>

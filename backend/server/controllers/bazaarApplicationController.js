@@ -429,12 +429,78 @@ const getAllBazaarApplications = async (req, res) => {
   }
 };
 
+// Cancel vendor bazaar application (Vendor only, if not paid)
+const cancelBazaarApplication = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+    const vendorId = req.user._id;
+
+    const application = await VendorBazaarApplication.findById(applicationId)
+      .populate('bazaarId')
+      .populate('vendorId');
+
+    if (!application) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Application not found' 
+      });
+    }
+
+    // Verify vendor owns this application
+    if (application.vendorId._id.toString() !== vendorId.toString()) {
+      return res.status(403).json({ 
+        success: false,
+        message: 'You can only cancel your own applications' 
+      });
+    }
+
+    // Check if already cancelled
+    if (application.status === 'cancelled') {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Application is already cancelled' 
+      });
+    }
+
+    // Check if payment has been made
+    if (application.paymentStatus === 'paid') {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Cannot cancel application. Payment has already been made.' 
+      });
+    }
+
+    // Update application status to cancelled
+    application.status = 'cancelled';
+    await application.save();
+
+    console.log(`✅ Bazaar application cancelled: ${application.vendorId?.companyName} for ${application.bazaarId?.name}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Application cancelled successfully',
+      application: {
+        id: application._id,
+        status: application.status
+      }
+    });
+
+  } catch (err) {
+    console.error('Error cancelling bazaar application:', err);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error cancelling application' 
+    });
+  }
+};
+
 module.exports = {
   applyToBazaar,
   getMyApplications,
   approveApplication,
   rejectApplication,
   getPendingApplications,
-  getAllBazaarApplications
+  getAllBazaarApplications,
+  cancelBazaarApplication
 };
 

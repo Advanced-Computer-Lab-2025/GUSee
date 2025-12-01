@@ -97,3 +97,77 @@
   color: var(--color-green-500, #22c55e);
 }
 
+/* Wallet Top-Up Styles */
+.topup-amount-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  margin-bottom: var(--space-4, 1rem);
+}
+
+.topup-amount-section label {
+  font-weight: 500;
+  color: var(--color-gray-700, #374151);
+  font-size: 0.875rem;
+}
+
+.amount-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.currency-symbol {
+  position: absolute;
+  left: 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-gray-600, #4b5563);
+  z-index: 1;
+}
+
+.amount-input {
+  padding-left: 2.5rem !important;
+  font-size: 1.5rem !important;
+  font-weight: 600 !important;
+  text-align: left;
+}
+
+.quick-amounts {
+  margin-top: var(--space-2, 0.5rem);
+}
+
+.quick-amounts p {
+  font-size: 0.875rem;
+  color: var(--color-gray-600, #4b5563);
+  margin-bottom: var(--space-2, 0.5rem);
+}
+
+.quick-amount-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}
+
+.quick-amount-btn {
+  padding: 0.5rem 1rem;
+  background-color: var(--bg-secondary, #f9fafb);
+  border: 1px solid var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-gray-700, #374151);
+  cursor: pointer;
+  transition: all var(--transition-fast, 0.15s);
+}
+
+.quick-amount-btn:hover {
+  background-color: var(--color-primary, #3b82f6);
+  color: white;
+  border-color: var(--color-primary, #3b82f6);
+}
+
+.quick-amount-btn:active {
+  transform: scale(0.98);
+}
+

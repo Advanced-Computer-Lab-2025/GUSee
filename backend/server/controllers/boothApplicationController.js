@@ -404,11 +404,76 @@ const rejectBoothApplication = async (req, res) => {
   }
 };
 
+// Cancel vendor booth application (Vendor only, if not paid)
+const cancelBoothApplication = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+    const vendorId = req.user._id;
+
+    const application = await VendorBoothApplication.findById(applicationId)
+      .populate('vendorId');
+
+    if (!application) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Application not found' 
+      });
+    }
+
+    // Verify vendor owns this application
+    if (application.vendorId._id.toString() !== vendorId.toString()) {
+      return res.status(403).json({ 
+        success: false,
+        message: 'You can only cancel your own applications' 
+      });
+    }
+
+    // Check if already cancelled
+    if (application.status === 'cancelled') {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Application is already cancelled' 
+      });
+    }
+
+    // Check if payment has been made
+    if (application.paymentStatus === 'paid') {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Cannot cancel application. Payment has already been made.' 
+      });
+    }
+
+    // Update application status to cancelled
+    application.status = 'cancelled';
+    await application.save();
+
+    console.log(`✅ Booth application cancelled: ${application.vendorId?.companyName} for ${application.location}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Application cancelled successfully',
+      application: {
+        id: application._id,
+        status: application.status
+      }
+    });
+
+  } catch (err) {
+    console.error('Error cancelling booth application:', err);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error cancelling application' 
+    });
+  }
+};
+
 module.exports = {
   applyForBooth,
   getMyBoothApplications,
   getAllBoothApplications,
   approveBoothApplication,
-  rejectBoothApplication
+  rejectBoothApplication,
+  cancelBoothApplication
 };
 

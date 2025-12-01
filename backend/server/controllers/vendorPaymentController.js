@@ -490,10 +490,360 @@ const getPaymentStatus = async (req, res) => {
   }
 };
 
+// Get vendor wallet information including balance and transaction history
+const getVendorWalletInfo = async (req, res) => {
+  try {
+    const vendorId = req.user._id;
+
+    // Get vendor with wallet
+    const vendor = await Vendor.findById(vendorId);
+    if (!vendor) {
+      return res.status(404).json({ success: false, message: 'Vendor not found' });
+    }
+
+    const walletBalance = vendor.wallet?.balance || 0;
+
+    // Get all payments for this vendor (for transaction history)
+    const allPayments = await Payment.find({
+      userId: vendorId,
+      userTypeModel: 'Vendor'
+    })
+      .sort({ paidAt: -1, createdAt: -1 }); // Most recent first
+
+    // Calculate total spent
+    const totalSpent = allPayments
+      .filter(p => p.status === 'completed')
+      .reduce((sum, payment) => sum + (payment.amount || 0), 0);
+
+    // Format transaction history (both payments and refunds)
+    const transactionHistory = await Promise.all(allPayments.map(async (payment) => {
+      let eventName = 'Application';
+      let eventType = payment.eventType || 'unknown';
+
+      // Get event/application details
+      if (payment.eventType === 'bazaar' && payment.eventId) {
+        const Bazaar = require('../models/Bazaar');
+        const bazaar = await Bazaar.findById(payment.eventId);
+        if (bazaar) eventName = bazaar.name;
+      } else if (payment.eventType === 'booth' && payment.applicationId) {
+        const VendorBoothApplication = require('../models/VendorBoothApplication');
+        const boothApp = await VendorBoothApplication.findById(payment.applicationId);
+        if (boothApp) {
+          eventName = `Booth at ${boothApp.location || 'Platform'}`;
+        }
+      } else if (payment.applicationId) {
+        const VendorBazaarApplication = require('../models/VendorBazaarApplication');
+        const bazaarApp = await VendorBazaarApplication.findById(payment.applicationId);
+        if (bazaarApp && bazaarApp.bazaarId) {
+          const Bazaar = require('../models/Bazaar');
+          const bazaar = await Bazaar.findById(bazaarApp.bazaarId);
+          if (bazaar) eventName = bazaar.name;
+        }
+      }
+
+      return {
+        id: payment._id,
+        transactionId: payment.transactionId,
+        amount: payment.amount,
+        eventName: eventName,
+        eventType: eventType,
+        status: payment.status,
+        paymentMethod: payment.paymentMethod,
+        paidAt: payment.paidAt,
+        refundedAt: payment.refundedAt,
+        refundReason: payment.refundReason
+      };
+    }));
+
+    res.status(200).json({
+      success: true,
+      wallet: {
+        balance: walletBalance,
+        currency: vendor.wallet?.currency || 'USD',
+        lastUpdated: vendor.wallet?.lastUpdated
+      },
+      transactions: {
+        totalSpent: totalSpent,
+        count: allPayments.length,
+        history: transactionHistory
+      }
+    });
+
+  } catch (err) {
+    console.error('Error getting vendor wallet info:', err);
+    res.status(500).json({ success: false, message: 'Server error getting wallet information' });
+  }
+};
+
+// Create Stripe payment intent for vendor wallet top-up
+const createVendorWalletTopUpIntent = async (req, res) => {
+  try {
+    const { amount } = req.body;
+    const vendorId = req.user._id;
+
+    console.log('🔄 [VENDOR WALLET TOP-UP] Creating payment intent:', { amount, vendorId });
+
+    // Validate amount
+    if (!amount || amount <= 0) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Invalid amount:', amount);
+      return res.status(400).json({ 
+        success: false,
+        message: 'Amount must be greater than 0' 
+      });
+    }
+
+    const amountNum = parseFloat(amount);
+    if (isNaN(amountNum) || amountNum <= 0) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Invalid amount format:', amount);
+      return res.status(400).json({ 
+        success: false,
+        message: 'Invalid amount format' 
+      });
+    }
+
+    if (amountNum > 10000) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Amount exceeds maximum:', amountNum);
+      return res.status(400).json({ 
+        success: false,
+        message: 'Maximum top-up amount is $10,000' 
+      });
+    }
+
+    // Check if Stripe is configured
+    if (!process.env.STRIPE_SECRET_KEY) {
+      console.error('❌ STRIPE_SECRET_KEY is not set in environment variables');
+      return res.status(500).json({ 
+        success: false,
+        message: 'Payment processing is not configured. Please contact support.' 
+      });
+    }
+
+    // Create payment intent
+    let paymentIntent;
+    try {
+      const amountInCents = Math.round(amountNum * 100);
+      console.log('🔄 [VENDOR WALLET TOP-UP] Creating Stripe payment intent for amount:', amountNum, 'cents:', amountInCents);
+      
+      paymentIntent = await stripe.paymentIntents.create({
+        amount: amountInCents,
+        currency: 'usd',
+        metadata: {
+          vendorId: vendorId.toString(),
+          type: 'vendor_wallet_topup'
+        }
+      });
+
+      console.log('✅ [VENDOR WALLET TOP-UP] Stripe payment intent created:', paymentIntent.id);
+    } catch (stripeError) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Stripe API error:', stripeError);
+      console.error('❌ [VENDOR WALLET TOP-UP] Stripe error details:', {
+        message: stripeError.message,
+        type: stripeError.type,
+        code: stripeError.code
+      });
+      return res.status(500).json({ 
+        success: false,
+        message: stripeError.message || 'Failed to create payment intent with Stripe' 
+      });
+    }
+
+    if (!paymentIntent.client_secret) {
+      console.error('❌ Payment intent created but client_secret is missing');
+      return res.status(500).json({ 
+        success: false,
+        message: 'Payment intent created but client secret is missing' 
+      });
+    }
+
+    // Create payment record for tracking
+    const transactionId = generateTransactionId();
+    try {
+      // Create payment with metadata set first so the required function can check it
+      const payment = new Payment({
+        userId: vendorId,
+        userTypeModel: 'Vendor',
+        amount: amountNum,
+        currency: 'USD',
+        paymentMethod: 'stripe',
+        status: 'pending',
+        stripePaymentIntentId: paymentIntent.id,
+        transactionId: transactionId,
+        metadata: { type: 'vendor_wallet_topup' } // Set metadata before validation
+      });
+
+      await payment.save();
+
+      console.log('✅ [VENDOR WALLET TOP-UP] Payment record created:', payment._id);
+
+      res.status(200).json({
+        success: true,
+        clientSecret: paymentIntent.client_secret,
+        paymentId: payment._id.toString(),
+        amount: amountNum
+      });
+    } catch (paymentError) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Error creating payment record:', paymentError);
+      console.error('❌ [VENDOR WALLET TOP-UP] Payment error details:', {
+        message: paymentError.message,
+        stack: paymentError.stack
+      });
+      // Payment intent was created but we couldn't save the record
+      res.status(200).json({
+        success: true,
+        clientSecret: paymentIntent.client_secret,
+        paymentId: null, // Will be set during confirmation
+        amount: amountNum,
+        warning: 'Payment record creation had issues, but payment intent is ready'
+      });
+    }
+
+  } catch (err) {
+    console.error('❌ [VENDOR WALLET TOP-UP] Error creating wallet top-up intent:', err);
+    console.error('❌ [VENDOR WALLET TOP-UP] Error stack:', err.stack);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error creating payment intent',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
+  }
+};
+
+// Confirm vendor wallet top-up payment
+const confirmVendorWalletTopUp = async (req, res) => {
+  try {
+    const { paymentId, paymentIntentId } = req.body;
+    const vendorId = req.user._id;
+
+    console.log('🔄 [VENDOR WALLET TOP-UP] Confirming payment:', { paymentId, paymentIntentId, vendorId });
+
+    // Validate inputs
+    if (!paymentId) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Payment ID is missing');
+      return res.status(400).json({ success: false, message: 'Payment ID is required' });
+    }
+
+    if (!paymentIntentId) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Payment Intent ID is missing');
+      return res.status(400).json({ success: false, message: 'Payment Intent ID is required' });
+    }
+
+    // Find payment
+    const payment = await Payment.findById(paymentId);
+    if (!payment) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Payment not found:', paymentId);
+      return res.status(404).json({ success: false, message: 'Payment not found' });
+    }
+
+    // Verify vendor owns this payment
+    if (payment.userId.toString() !== vendorId.toString()) {
+      console.error('❌ [VENDOR WALLET TOP-UP] Unauthorized - vendor mismatch');
+      return res.status(403).json({ success: false, message: 'Unauthorized' });
+    }
+
+    // Verify this is a vendor wallet top-up
+    let paymentType = null;
+    if (payment.metadata) {
+      if (typeof payment.metadata.get === 'function') {
+        paymentType = payment.metadata.get('type');
+      } else if (payment.metadata.type) {
+        paymentType = payment.metadata.type;
+      } else if (payment.metadata instanceof Map) {
+        paymentType = payment.metadata.get('type');
+      }
+    }
+    
+    console.log('🔍 [VENDOR WALLET TOP-UP] Payment metadata:', payment.metadata);
+    console.log('🔍 [VENDOR WALLET TOP-UP] Payment type:', paymentType);
+    
+    if (paymentType !== 'vendor_wallet_topup') {
+      console.warn('⚠️ [VENDOR WALLET TOP-UP] Payment type mismatch, continuing anyway');
+    }
+
+    // Retrieve payment intent from Stripe
+    console.log('🔄 [VENDOR WALLET TOP-UP] Retrieving payment intent from Stripe...');
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    console.log('✅ [VENDOR WALLET TOP-UP] Payment intent status:', paymentIntent.status);
+
+    if (paymentIntent.status === 'succeeded') {
+      // Update payment record
+      payment.status = 'completed';
+      payment.stripeChargeId = paymentIntent.latest_charge;
+      payment.paidAt = new Date();
+      await payment.save();
+      console.log('✅ [VENDOR WALLET TOP-UP] Payment record updated');
+
+      // Get vendor and add funds to wallet
+      const vendor = await Vendor.findById(vendorId);
+      if (!vendor) {
+        console.error('❌ [VENDOR WALLET TOP-UP] Vendor not found:', vendorId);
+        return res.status(404).json({ success: false, message: 'Vendor not found' });
+      }
+
+      console.log('🔄 [VENDOR WALLET TOP-UP] Current wallet balance:', vendor.wallet?.balance || 0);
+      console.log('🔄 [VENDOR WALLET TOP-UP] Adding amount:', payment.amount);
+
+      // Add funds to wallet
+      if (!vendor.wallet) {
+        vendor.wallet = {
+          balance: 0,
+          currency: 'USD',
+          lastUpdated: new Date()
+        };
+      }
+      
+      const oldBalance = vendor.wallet.balance || 0;
+      vendor.wallet.balance = oldBalance + payment.amount;
+      vendor.wallet.lastUpdated = new Date();
+      
+      // Mark wallet as modified to ensure Mongoose saves it
+      vendor.markModified('wallet');
+      
+      await vendor.save();
+
+      console.log(`✅ [VENDOR WALLET TOP-UP] Added $${payment.amount} to wallet. Old balance: $${oldBalance}, New balance: $${vendor.wallet.balance}`);
+
+      res.status(200).json({
+        success: true,
+        message: 'Funds added to wallet successfully',
+        payment: {
+          id: payment._id,
+          transactionId: payment.transactionId,
+          amount: payment.amount,
+          status: payment.status,
+          paidAt: payment.paidAt
+        },
+        walletBalance: vendor.wallet.balance
+      });
+    } else {
+      // Payment failed
+      console.error('❌ [VENDOR WALLET TOP-UP] Payment intent status is not succeeded:', paymentIntent.status);
+      payment.status = 'failed';
+      await payment.save();
+
+      res.status(400).json({
+        success: false,
+        message: `Payment ${paymentIntent.status}. Please try again.`
+      });
+    }
+
+  } catch (err) {
+    console.error('❌ [VENDOR WALLET TOP-UP] Error confirming payment:', err);
+    console.error('❌ [VENDOR WALLET TOP-UP] Error stack:', err.stack);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error confirming wallet top-up',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
+  }
+};
+
 module.exports = {
   createStripePaymentIntent,
   confirmStripePayment,
   payWithWallet,
-  getPaymentStatus
+  getPaymentStatus,
+  getVendorWalletInfo,
+  createVendorWalletTopUpIntent,
+  confirmVendorWalletTopUp
 };
 

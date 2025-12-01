@@ -610,6 +610,21 @@ export const bazaarApplicationAPI = {
     
     return handleResponse(response);
   },
+
+  cancelApplication: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/applications/${applicationId}/cancel`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const boothApplicationAPI = {
@@ -723,6 +738,26 @@ export const vendorParticipationAPI = {
     const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/vendor-participations/all-applications`, {
       method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  cancelApplication: async (applicationId, applicationType) => {
+    const sessionId = getSessionId();
+    // Use the appropriate API based on application type
+    const endpoint = applicationType === 'booth' 
+      ? `${API_BASE}/booth-applications/cancel/${applicationId}`
+      : `${API_BASE}/applications/cancel/${applicationId}`;
+    
+    const response = await fetch(endpoint, {
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'session-id': sessionId || '',
@@ -1024,6 +1059,70 @@ export const ratingAPI = {
   },
 };
 
+export const favoriteAPI = {
+  addToFavorites: async (eventId, eventType) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/favorites/add`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ eventId, eventType }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  removeFromFavorites: async (eventId, eventType) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/favorites/remove`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ eventId, eventType }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getFavorites: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/favorites/list`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  checkFavorite: async (eventId, eventType) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/favorites/check/${eventType}/${eventId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+};
+
 export const paymentAPI = {
   createStripePaymentIntent: async (registrationId) => {
     const sessionId = getSessionId();
@@ -1087,6 +1186,53 @@ export const paymentAPI = {
     
     return handleResponse(response);
   },
+
+  getWalletInfo: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/payments/wallet/info`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  createWalletTopUpIntent: async (amount) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/payments/wallet/topup/create-intent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ amount }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  confirmWalletTopUp: async (paymentId, paymentIntentId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/payments/wallet/topup/confirm`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ paymentId, paymentIntentId }),
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const vendorPaymentAPI = {
@@ -1133,6 +1279,53 @@ export const vendorPaymentAPI = {
       },
       credentials: 'include',
       body: JSON.stringify({ applicationId, applicationType }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getWalletInfo: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-payments/wallet/info`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  createWalletTopUpIntent: async (amount) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-payments/wallet/topup/create-intent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ amount }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  confirmWalletTopUp: async (paymentId, paymentIntentId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-payments/wallet/topup/confirm`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ paymentId, paymentIntentId }),
     });
     
     return handleResponse(response);

@@ -54,11 +54,53 @@ const MyRequestsPage = () => {
     });
   };
 
+  const [cancellingId, setCancellingId] = useState(null);
+
+  const handleCancelRequest = async (request) => {
+    // Check if payment has been made
+    if (request.paymentStatus === 'paid') {
+      alert('Cannot cancel request. Payment has already been made.');
+      return;
+    }
+
+    // Confirm cancellation
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel your ${request.type === 'bazaar' ? 'bazaar' : 'booth'} participation request? This action cannot be undone.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setCancellingId(request.id);
+      const response = await vendorParticipationAPI.cancelApplication(request.id, request.type);
+      
+      if (response.success) {
+        alert('Request cancelled successfully');
+        fetchRequests(); // Refresh the list
+      } else {
+        alert(response.message || 'Failed to cancel request');
+      }
+    } catch (err) {
+      console.error('Error cancelling request:', err);
+      alert(err.message || 'Failed to cancel request. Please try again.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const canCancelRequest = (request) => {
+    // Can cancel if payment hasn't been made and status is not already cancelled
+    return request.paymentStatus !== 'paid' && request.status !== 'cancelled';
+  };
+
   const getStatusBadge = (status) => {
     const badges = {
       pending: { text: 'Pending Review', className: 'status-pending', icon: Icons.time },
       rejected: { text: 'Rejected', className: 'status-rejected', icon: Icons.close },
-      approved: { text: 'Approved', className: 'status-approved', icon: Icons.checkmark }
+      approved: { text: 'Approved', className: 'status-approved', icon: Icons.checkmark },
+      cancelled: { text: 'Cancelled', className: 'status-cancelled', icon: Icons.close }
     };
     const badge = badges[status] || badges.pending;
     const StatusIcon = badge.icon;
@@ -112,7 +154,8 @@ const MyRequestsPage = () => {
             options={[
               { value: 'all', label: 'All Statuses' },
               { value: 'pending', label: 'Pending' },
-              { value: 'rejected', label: 'Rejected' }
+              { value: 'rejected', label: 'Rejected' },
+              { value: 'cancelled', label: 'Cancelled' }
             ]}
           />
         </div>
@@ -220,6 +263,26 @@ const MyRequestsPage = () => {
                   <div className="submitted-date">
                     <span>Submitted: {formatDateShort(request.createdAt)}</span>
                   </div>
+                  {canCancelRequest(request) && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => handleCancelRequest(request)}
+                      disabled={cancellingId === request.id}
+                      className="cancel-request-button"
+                    >
+                      {cancellingId === request.id ? (
+                        <>
+                          <Icons.loading size={14} style={{ marginRight: '0.5rem' }} />
+                          Cancelling...
+                        </>
+                      ) : (
+                        <>
+                          <Icons.cancel size={14} style={{ marginRight: '0.5rem' }} />
+                          Cancel Request
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
               </div>
             </Card>

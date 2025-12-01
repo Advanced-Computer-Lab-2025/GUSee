@@ -4,7 +4,10 @@ const {
   createStripePaymentIntent,
   confirmStripePayment,
   payWithWallet,
-  getPaymentStatus
+  getPaymentStatus,
+  getWalletInfo,
+  createWalletTopUpIntent,
+  confirmWalletTopUp
 } = require('../controllers/paymentController');
 const requireRegistrationAuth = require('../middleware/requireRegistrationAuth');
 
@@ -13,6 +16,9 @@ router.post('/stripe/create-intent', requireRegistrationAuth, createStripePaymen
 router.post('/stripe/confirm', requireRegistrationAuth, confirmStripePayment);
 router.post('/wallet', requireRegistrationAuth, payWithWallet);
 router.get('/status/:registrationId', requireRegistrationAuth, getPaymentStatus);
+router.get('/wallet/info', requireRegistrationAuth, getWalletInfo);
+router.post('/wallet/topup/create-intent', requireRegistrationAuth, createWalletTopUpIntent);
+router.post('/wallet/topup/confirm', requireRegistrationAuth, confirmWalletTopUp);
 
 module.exports = router;
 
