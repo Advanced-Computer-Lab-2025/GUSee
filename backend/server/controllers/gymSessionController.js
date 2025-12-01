@@ -536,7 +536,19 @@ const cancelGymSession = async (req, res) => {
 
     // Cancel the gym session
     gymSession.status = 'cancelled';
-    gymSession.updatedAt = Date.now();
+    gymSession.cancelled = true;
+    
+    // Explicitly set updatedAt
+    gymSession.updatedAt = new Date();
+    
+    // Ensure time is preserved (defensive programming)
+    if (!gymSession.time || gymSession.time.trim() === '') {
+      console.error(`⚠️ Warning: gym session ${gymSessionId} has missing time field before saving:`, gymSession.time);
+      return res.status(400).json({
+        message: 'Gym session has missing required fields (time). Cannot cancel.'
+      });
+    }
+
     await gymSession.save();
 
     // Get all registrations for this gym session and send cancellation emails

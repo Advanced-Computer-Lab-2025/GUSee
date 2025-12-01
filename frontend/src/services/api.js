@@ -501,6 +501,21 @@ export const gymSessionAPI = {
     return handleResponse(response);
   },
 
+  cancelGymSession: async (gymSessionId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/gym-sessions/${gymSessionId}/cancel`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
   getGymSchedule: async () => {
     const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/gym-sessions/schedule`, {

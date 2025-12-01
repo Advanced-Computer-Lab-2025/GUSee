@@ -65,6 +65,12 @@ const AllEventsPage = () => {
   const [archiving, setArchiving] = useState(false);
   const [archiveMessage, setArchiveMessage] = useState({ type: '', text: '' });
 
+  // Cancel gym session state (event office only)
+  const [selectedCancelEvent, setSelectedCancelEvent] = useState(null);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelMessage, setCancelMessage] = useState({ type: '', text: '' });
+
   // Edit state (for bazaars and trips)
   const [selectedEditEvent, setSelectedEditEvent] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -863,13 +869,23 @@ const AllEventsPage = () => {
         response = await bazaarAPI.updateTrip(selectedEditEvent.id, editFormData);
       } else if (selectedEditEvent.type === 'conference') {
         response = await bazaarAPI.updateConference(selectedEditEvent.id, editFormData);
+      } else if (selectedEditEvent.type === 'gymSession') {
+        // Only send allowed fields for gym sessions
+        const payload = {
+          date: editFormData.date,
+          time: editFormData.time,
+          duration: editFormData.duration
+        };
+        response = await gymSessionAPI.updateGymSession(selectedEditEvent.id, payload);
       } else {
         throw new Error('Invalid event type for editing');
       }
 
       const eventTypeName = selectedEditEvent.type === 'bazaar' ? 'Bazaar' : 
                            selectedEditEvent.type === 'trip' ? 'Trip' : 
-                           'Conference';
+                           selectedEditEvent.type === 'conference' ? 'Conference' : 
+                           selectedEditEvent.type === 'gymSession' ? 'Gym session' : 
+                           selectedEditEvent.type;
 
       setEditMessage({
         type: 'success',
@@ -1496,6 +1512,24 @@ const AllEventsPage = () => {
             </div>
           )}
 
+          {/* Cancel button for Gym Sessions (Event Office/Admin only) */}
+          {event.type === 'gymSession' && canDelete && event.status !== 'cancelled' && (
+            <div className="event-actions">
+              <Button
+                variant="warning"
+                onClick={() => {
+                  setSelectedCancelEvent(event);
+                  setCancelMessage({ type: '', text: '' });
+                  setShowCancelModal(true);
+                }}
+                fullWidth
+              >
+                <Icons.cancel size={16} style={{ marginRight: '0.5rem' }} />
+                Cancel Session
+              </Button>
+            </div>
+          )}
+
           {/* Delete button for Event Office/Admin */}
           {canDelete && (
             <div className="event-actions">
@@ -1599,6 +1633,33 @@ const AllEventsPage = () => {
       });
     } finally {
       setArchiving(false);
+    }
+  };
+
+  const handleCancelGymSession = async () => {
+    if (!selectedCancelEvent) return;
+    try {
+      setCancelling(true);
+      setCancelMessage({ type: '', text: '' });
+      console.log('Attempting to cancel gym session:', selectedCancelEvent);
+      const response = await gymSessionAPI.cancelGymSession(selectedCancelEvent.id);
+      if (response.success) {
+        setCancelMessage({ type: 'success', text: response.message || 'Gym session cancelled successfully' });
+        setTimeout(() => {
+          setShowCancelModal(false);
+          setSelectedCancelEvent(null);
+          setCancelMessage({ type: '', text: '' });
+          fetchEvents();
+        }, 800);
+      }
+    } catch (err) {
+      console.error('Error cancelling gym session:', err);
+      setCancelMessage({
+        type: 'error',
+        text: err.message || 'Failed to cancel gym session. Please try again.'
+      });
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -2012,6 +2073,63 @@ const AllEventsPage = () => {
         )}
       </Modal>
 
+      {/* Cancel Gym Session Confirmation Modal */}
+      <Modal
+        isOpen={showCancelModal}
+        onClose={() => {
+          if (cancelling) return;
+          setShowCancelModal(false);
+          setSelectedCancelEvent(null);
+          setCancelMessage({ type: '', text: '' });
+        }}
+        title="Cancel Gym Session"
+        description="Are you sure you want to cancel this gym session?"
+        size="sm"
+        closeOnOverlay={!cancelling}
+      >
+        {selectedCancelEvent && (
+          <div className="cancel-confirmation-content">
+            {cancelMessage.text && (
+              <div className={`message message-${cancelMessage.type}`}>
+                {cancelMessage.type === 'success' ? <Icons.success size={20} /> : <Icons.error size={20} />}
+                <span>{cancelMessage.text}</span>
+              </div>
+            )}
+            <div className="cancel-warning">
+              <Icons.warning size={32} />
+              <p>This will cancel the gym session and notify all registered participants.</p>
+            </div>
+            <div className="session-to-cancel-info">
+              <p><strong>Session Type:</strong> {selectedCancelEvent.type === 'gymSession' ? selectedCancelEvent.sessionType || 'Gym Session' : selectedCancelEvent.name}</p>
+              <p><strong>Date:</strong> {formatDate(selectedCancelEvent.date)}</p>
+              <p><strong>Time:</strong> {selectedCancelEvent.time}</p>
+              <p><strong>Status:</strong> <span style={{ color: selectedCancelEvent.status === 'cancelled' ? '#dc3545' : '#28a745' }}>{selectedCancelEvent.status === 'cancelled' ? 'Cancelled' : 'Active'}</span></p>
+            </div>
+            <Modal.Footer>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setShowCancelModal(false);
+                  setSelectedCancelEvent(null);
+                  setCancelMessage({ type: '', text: '' });
+                }}
+                disabled={cancelling}
+              >
+                Keep Session
+              </Button>
+              <Button
+                variant="warning"
+                onClick={handleCancelGymSession}
+                loading={cancelling}
+                disabled={cancelling}
+              >
+                {cancelling ? 'Cancelling...' : 'Cancel Session'}
+              </Button>
+            </Modal.Footer>
+          </div>
+        )}
+      </Modal>
+
       {/* Edit Event Modal (Bazaar, Trip, Conference, or Gym Session) */}
       {selectedEditEvent && (
         <Modal
@@ -2277,7 +2395,6 @@ const AllEventsPage = () => {
             </form>
           </Modal>
         )}
-      )}
 
       {/* Archive Event Modal */}
       {selectedArchiveEvent && (
