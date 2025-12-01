@@ -60,12 +60,33 @@ const archiveEvent = async (req, res) => {
 
     // Check if event has already passed
     const now = new Date();
-    const eventEndDate = event.endDate || event.date;
-    
-    if (eventEndDate && eventEndDate > now) {
+    const endDateSource = event.endDate || event.date || event.startDate;
+    if (!endDateSource) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot determine event end date for archiving'
+      });
+    }
+
+    const eventEndDate = new Date(endDateSource);
+    if (isNaN(eventEndDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event end date. Cannot archive this event.'
+      });
+    }
+
+    if (eventEndDate > now) {
       return res.status(400).json({
         success: false,
         message: 'Cannot archive an event that has not yet ended'
+      });
+    }
+
+    if (event.archived) {
+      return res.status(400).json({
+        success: false,
+        message: 'Event is already archived'
       });
     }
 
@@ -146,6 +167,13 @@ const unarchiveEvent = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Event not found'
+      });
+    }
+
+    if (!event.archived) {
+      return res.status(400).json({
+        success: false,
+        message: 'Event is not archived'
       });
     }
 

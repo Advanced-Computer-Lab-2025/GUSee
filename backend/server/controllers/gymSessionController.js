@@ -306,54 +306,21 @@ const deleteGymSession = async (req, res) => {
       return res.status(404).json({ message: 'Gym session not found' });
     }
 
-    // Get all registrations for this gym session
-    const registrations = await EventRegistration.find({
+    // Ensure no users are registered before deleting
+    const registrationCount = await EventRegistration.countDocuments({
       eventType: 'gymSession',
-      eventId: gymSessionId,
-      status: { $in: ['registered'] } // Only active registrations
-    }).populate('registeredBy', 'firstName lastName email');
-
-    // Send cancellation emails to all registered users
-    if (registrations.length > 0) {
-      const sessionName = `${gymSession.type.charAt(0).toUpperCase() + gymSession.type.slice(1)} Session`;
-      const oldDate = gymSession.date;
-      const oldTime = gymSession.time;
-
-      for (const registration of registrations) {
-        if (registration.registeredBy && registration.registeredBy.email) {
-          const userName = registration.registeredBy.firstName 
-            ? `${registration.registeredBy.firstName} ${registration.registeredBy.lastName || ''}`.trim()
-            : registration.registrantName || 'User';
-          
-          try {
-            await sendGymSessionUpdateEmail(
-              registration.registeredBy.email,
-              userName,
-              sessionName,
-              'cancelled',
-              oldDate,
-              null,
-              oldTime,
-              null
-            );
-          } catch (emailErr) {
-            console.error(`Error sending cancellation email to ${registration.registeredBy.email}:`, emailErr);
-            // Continue with other emails even if one fails
-          }
-        }
-      }
-
-      // Update all registrations to cancelled status
-      await EventRegistration.updateMany(
-        { eventType: 'gymSession', eventId: gymSessionId, status: 'registered' },
-        { status: 'cancelled' }
-      );
+      eventId: gymSessionId
+    });
+    if (registrationCount > 0) {
+      return res.status(400).json({
+        message: `Cannot delete gym session. There are ${registrationCount} registration(s) for this session.`
+      });
     }
 
     // Delete the gym session
     await GymSession.findByIdAndDelete(gymSessionId);
 
-    console.log(`🗑️ Gym session deleted: ${gymSession.type} on ${gymSession.date} by ${req.user.email}. ${registrations.length} users notified.`);
+    console.log(`🗑️ Gym session deleted: ${gymSession.type} on ${gymSession.date} by ${req.user.email}.`);
 
     res.status(200).json({
       success: true,

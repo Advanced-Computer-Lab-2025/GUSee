@@ -702,9 +702,16 @@ const deleteConference = async (req, res) => {
       return res.status(404).json({ message: 'Conference not found' });
     }
 
-    // Conferences don't have registrations yet, so we can delete them directly
-    // But we'll check for any future registrations if they're added
-    // For now, conferences can be deleted if no one registered
+    // Ensure there are no registered users for this conference
+    const registrationCount = await EventRegistration.countDocuments({
+      eventType: 'conference',
+      eventId: conferenceId
+    });
+    if (registrationCount > 0) {
+      return res.status(400).json({
+        message: `Cannot delete conference. There are ${registrationCount} registration(s) for this conference.`
+      });
+    }
 
     // Delete the conference
     await Conference.findByIdAndDelete(conferenceId);

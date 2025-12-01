@@ -62,6 +62,7 @@ import {
   IoList,
   IoCube,
   IoDocument,
+  IoArchive,
 } from 'react-icons/io5';
 import {
   FaBasketballBall,
@@ -138,6 +139,7 @@ export const Icons = {
   // Actions
   edit: IoCreate,
   delete: IoTrash,
+  archive: IoArchive,
   add: IoAdd,
   plus: IoAdd,
   remove: IoRemove,

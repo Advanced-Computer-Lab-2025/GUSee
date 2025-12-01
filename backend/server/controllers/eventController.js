@@ -20,11 +20,16 @@ const getAllEvents = async (req, res) => {
     let workshops = [];
     let gymSessions = [];
 
+    const userRole = req.user?.role;
+    const canViewArchived = userRole === 'event_office';
+
     try {
-      // Get all bazaars (past, ongoing, and upcoming) - exclude archived
-      bazaars = await Bazaar.find({
-        archived: { $ne: true } // Exclude archived events
-      })
+      // Get all bazaars (past, ongoing, and upcoming)
+      const bazaarQuery = {};
+      if (!canViewArchived) {
+        bazaarQuery.archived = { $ne: true }; // Exclude archived events for non-Event Office roles
+      }
+      bazaars = await Bazaar.find(bazaarQuery)
         .sort({ startDate: 1 })
         .lean();
       
@@ -52,10 +57,11 @@ const getAllEvents = async (req, res) => {
     }
 
     try {
-      // Get all trips (past, ongoing, and upcoming) - exclude archived
-      trips = await Trip.find({
-        archived: { $ne: true } // Exclude archived events
-      })
+      const tripQuery = {};
+      if (!canViewArchived) {
+        tripQuery.archived = { $ne: true };
+      }
+      trips = await Trip.find(tripQuery)
         .sort({ startDate: 1 })
         .lean();
       
@@ -82,10 +88,11 @@ const getAllEvents = async (req, res) => {
     }
 
     try {
-      // Get all conferences (past, ongoing, and upcoming) - exclude archived
-      conferences = await Conference.find({
-        archived: { $ne: true } // Exclude archived events
-      })
+      const conferenceQuery = {};
+      if (!canViewArchived) {
+        conferenceQuery.archived = { $ne: true };
+      }
+      conferences = await Conference.find(conferenceQuery)
         .sort({ startDate: 1 })
         .lean();
       
@@ -114,8 +121,6 @@ const getAllEvents = async (req, res) => {
     try {
       // Get the current user's role from the request (if available)
       // requireAuth middleware should set req.user
-      const userRole = req.user?.role;
-      
       console.log('📅 [GET ALL EVENTS] User role:', userRole);
       console.log('📅 [GET ALL EVENTS] req.user:', req.user);
       
@@ -132,13 +137,18 @@ const getAllEvents = async (req, res) => {
       // For Event Office and Admin: show all workshops except archived and rejected
       // For other users (student, staff, TA, professor): only show approved/upcoming/ongoing/completed workshops
       let workshopQuery = {};
-      if (userRole === 'event_office' || userRole === 'admin') {
-        // Event Office and Admin can see all workshops except archived and rejected
+      if (userRole === 'event_office') {
+        // Event Office can see all workshops except rejected (including archived)
+        workshopQuery = { 
+          status: { $ne: 'rejected' }
+        };
+        console.log('📅 [GET ALL EVENTS] Event Office: showing all workshops (including archived) except rejected');
+      } else if (userRole === 'admin') {
         workshopQuery = { 
           archived: { $ne: true },
           status: { $ne: 'rejected' }
         };
-        console.log('📅 [GET ALL EVENTS] Event Office/Admin: showing all workshops except archived/rejected');
+        console.log('📅 [GET ALL EVENTS] Admin: showing all non-archived workshops except rejected');
       } else {
         // Regular users can only see approved workshops and those with active statuses
         workshopQuery = { 
@@ -198,11 +208,14 @@ const getAllEvents = async (req, res) => {
     }
 
     try {
-      // Get all gym sessions (past, ongoing, and upcoming) - exclude only 'cancelled' status
-      gymSessions = await GymSession.find({
-        archived: { $ne: true }, // Exclude archived events
-        status: { $ne: 'cancelled' } // Exclude cancelled, show all other statuses
-      })
+      const gymQuery = {
+        status: { $ne: 'cancelled' }
+      };
+      if (!canViewArchived) {
+        gymQuery.archived = { $ne: true };
+      }
+      // Get all gym sessions (past, ongoing, and upcoming)
+      gymSessions = await GymSession.find(gymQuery)
         .sort({ date: 1, time: 1 })
         .lean();
       
@@ -250,6 +263,8 @@ const getAllEvents = async (req, res) => {
         status: bazaar.status,
         createdBy: bazaar.createdBy,
         createdAt: bazaar.createdAt,
+        archived: !!bazaar.archived,
+        archivedAt: bazaar.archivedAt || null,
         // Vendor/booth information will be added if available
         vendors: [] // Placeholder - will be populated if vendor/booth model exists
       })),
@@ -267,7 +282,9 @@ const getAllEvents = async (req, res) => {
         registrationDeadline: trip.registrationDeadline,
         status: trip.status,
         createdBy: trip.createdBy,
-        createdAt: trip.createdAt
+        createdAt: trip.createdAt,
+        archived: !!trip.archived,
+        archivedAt: trip.archivedAt || null
       })),
       ...conferences.map(conference => ({
         id: conference._id,
@@ -284,7 +301,9 @@ const getAllEvents = async (req, res) => {
         location: conference.location || '', // Some conferences might have location
         status: conference.status,
         createdBy: conference.createdBy,
-        createdAt: conference.createdAt
+        createdAt: conference.createdAt,
+        archived: !!conference.archived,
+        archivedAt: conference.archivedAt || null
       })),
       ...workshops.map(workshop => ({
         id: workshop._id,
@@ -304,7 +323,9 @@ const getAllEvents = async (req, res) => {
         registrationDeadline: workshop.registrationDeadline,
         status: workshop.status,
         createdBy: workshop.createdBy,
-        createdAt: workshop.createdAt
+        createdAt: workshop.createdAt,
+        archived: !!workshop.archived,
+        archivedAt: workshop.archivedAt || null
       })),
       ...(gymSessions || []).map(gymSession => {
         try {
@@ -354,7 +375,9 @@ const getAllEvents = async (req, res) => {
             registeredCount: gymSession.registeredCount || 0,
             status: gymSession.status || 'upcoming',
             createdBy: gymSession.createdBy,
-            createdAt: gymSession.createdAt
+            createdAt: gymSession.createdAt,
+            archived: !!gymSession.archived,
+            archivedAt: gymSession.archivedAt || null
           };
         } catch (err) {
           console.error(`Error formatting gym session ${gymSession._id}:`, err);

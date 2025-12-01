@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, Select, Input, Modal, StarRating } from '../components/ui';
-import { eventAPI, registrationAPI, ratingAPI, bazaarAPI, workshopAPI, gymSessionAPI, favoriteAPI } from '../services/api';
+import { eventAPI, registrationAPI, ratingAPI, bazaarAPI, workshopAPI, gymSessionAPI, favoriteAPI, archiveAPI } from '../services/api';
 import { Icons } from '../utils/icons';
 import './AllEventsPage.css';
 
@@ -58,6 +58,12 @@ const AllEventsPage = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState({ type: '', text: '' });
+
+  // Archive state (event office only)
+  const [selectedArchiveEvent, setSelectedArchiveEvent] = useState(null);
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveMessage, setArchiveMessage] = useState({ type: '', text: '' });
 
   // Edit state (for bazaars and trips)
   const [selectedEditEvent, setSelectedEditEvent] = useState(null);
@@ -351,74 +357,27 @@ const AllEventsPage = () => {
     return `${year}-${month}-${day}T${hours}:${minutes}`;
   };
 
-  // Check if a bazaar can be edited (hasn't started yet)
-  const canEditBazaar = (event) => {
-    if (event.type !== 'bazaar') return false;
-    const now = new Date();
-    const startDate = new Date(event.startDate);
-    return startDate > now;
+  const hasEventEnded = (event) => {
+    if (!event) return false;
+    const referenceDate = event.endDate || event.startDate || event.date;
+    if (!referenceDate) return false;
+    const normalizedDate = new Date(referenceDate);
+    if (Number.isNaN(normalizedDate.getTime())) return false;
+    return normalizedDate < new Date();
   };
 
-  // Check if a trip can be edited (start date hasn't passed yet)
-  const canEditTrip = (event) => {
-    if (event.type !== 'trip') return false;
-    const now = new Date();
-    const startDate = new Date(event.startDate);
-    return startDate > now;
+  const canArchiveEvent = (event) => {
+    if (userRole !== 'event_office' || !event) return false;
+    return !event.archived && hasEventEnded(event);
   };
 
-  // Check if a conference can be edited (start date hasn't passed yet)
-  const canEditConference = (event) => {
-    if (event.type !== 'conference') return false;
-    const now = new Date();
-    const startDate = new Date(event.startDate);
-    return startDate > now;
-  };
+  const canEditBazaar = (event) => !!event && canEdit;
 
-  // Check if a gym session can be edited (session hasn't started yet)
-  const canEditGymSession = (event) => {
-    if (event.type !== 'gymSession') return false;
-    
-    const now = new Date();
-    try {
-      // Gym sessions have startDate which is already the combined date and time
-      let sessionDateTime;
-      
-      if (event.startDate) {
-        // Use startDate directly (it's already combined)
-        sessionDateTime = new Date(event.startDate);
-      } else if (event.date && event.time) {
-        // Fallback: try to construct from date and time if startDate is not available
-        sessionDateTime = new Date(event.date);
-        const [hours, minutes] = event.time.split(':');
-        if (hours && minutes) {
-          sessionDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
-        }
-      } else {
-        console.warn('Gym session missing date/time:', event);
-        return false;
-      }
-      
-      if (isNaN(sessionDateTime.getTime())) {
-        console.warn('Invalid date for gym session:', event);
-        return false;
-      }
-      
-      const canEditSession = sessionDateTime > now;
-      if (!canEditSession) {
-        console.log('Gym session cannot be edited - already started:', {
-          sessionDateTime: sessionDateTime.toISOString(),
-          now: now.toISOString(),
-          eventId: event.id,
-          eventName: event.name
-        });
-      }
-      return canEditSession;
-    } catch (err) {
-      console.error('Error checking if gym session can be edited:', err, event);
-      return false;
-    }
-  };
+  const canEditTrip = (event) => !!event && canEdit;
+
+  const canEditConference = (event) => !!event && canEdit;
+
+  const canEditGymSession = (event) => !!event && canEdit;
 
 
   const formatDateOnly = (dateString) => {
@@ -1022,7 +981,8 @@ const AllEventsPage = () => {
     const matchesType = typeFilter === 'all' || event.type === typeFilter;
     
     // Status filter
-    const matchesStatus = statusFilter === 'all' || event.status === statusFilter;
+    const effectiveStatus = event.archived ? 'archived' : event.status;
+    const matchesStatus = statusFilter === 'all' || effectiveStatus === statusFilter;
     
     // Professor name filter (for workshops and conferences)
     let matchesProfessor = true;
@@ -1120,6 +1080,7 @@ const AllEventsPage = () => {
     }
     
     const EventIcon = getEventTypeIcon(event.type);
+    const eventStatus = event.archived ? 'archived' : event.status;
     
     // Debug: Check if button should show for this event
     const isWorkshopOrTripOrGymSession = event.type === 'workshop' || event.type === 'trip' || event.type === 'gymSession';
@@ -1163,7 +1124,7 @@ const AllEventsPage = () => {
             </div>
             <div className="event-meta">
               <span className="event-type">{getEventTypeLabel(event.type)}</span>
-              {getStatusBadge(event.status)}
+              {getStatusBadge(eventStatus)}
             </div>
           </div>
         </div>
@@ -1504,6 +1465,20 @@ const AllEventsPage = () => {
             </div>
           )}
 
+          {/* Archive button for Event Office */}
+          {canArchiveEvent(event) && (
+            <div className="event-actions">
+              <Button
+                variant="outline"
+                onClick={() => handleOpenArchiveModal(event)}
+                fullWidth
+              >
+                <Icons.archive size={16} style={{ marginRight: '0.5rem' }} />
+                Archive Event
+              </Button>
+            </div>
+          )}
+
           {/* Delete button for Event Office/Admin */}
           {canDelete && (
             <div className="event-actions">
@@ -1570,6 +1545,43 @@ const AllEventsPage = () => {
       });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleOpenArchiveModal = (event) => {
+    setSelectedArchiveEvent(event);
+    setArchiveMessage({ type: '', text: '' });
+    setShowArchiveModal(true);
+  };
+
+  const handleCloseArchiveModal = () => {
+    if (archiving) return;
+    setShowArchiveModal(false);
+    setSelectedArchiveEvent(null);
+    setArchiveMessage({ type: '', text: '' });
+  };
+
+  const handleArchiveEvent = async () => {
+    if (!selectedArchiveEvent) return;
+    try {
+      setArchiving(true);
+      setArchiveMessage({ type: '', text: '' });
+      const response = await archiveAPI.archiveEvent(selectedArchiveEvent.type, selectedArchiveEvent.id);
+      if (response.success) {
+        setArchiveMessage({ type: 'success', text: response.message || 'Event archived successfully' });
+        setTimeout(() => {
+          handleCloseArchiveModal();
+          fetchEvents();
+        }, 800);
+      }
+    } catch (err) {
+      console.error('Error archiving event:', err);
+      setArchiveMessage({
+        type: 'error',
+        text: err.message || 'Failed to archive event. Please try again.'
+      });
+    } finally {
+      setArchiving(false);
     }
   };
 
@@ -1982,18 +1994,19 @@ const AllEventsPage = () => {
             </Modal.Footer>
           </div>
         )}
+      </Modal>
 
-        {/* Edit Event Modal (Bazaar, Trip, Conference, or Gym Session) */}
-        {selectedEditEvent && (
-          <Modal
-            isOpen={showEditModal}
-            onClose={handleCloseEditModal}
-            title={`Edit ${selectedEditEvent.type === 'bazaar' ? 'Bazaar' : selectedEditEvent.type === 'trip' ? 'Trip' : selectedEditEvent.type === 'conference' ? 'Conference' : 'Gym Session'}`}
-            description={selectedEditEvent.type === 'gymSession' ? `Edit date, time, and duration for ${selectedEditEvent.sessionType || 'gym session'}` : `Edit details for ${selectedEditEvent.name}`}
-            size="lg"
-            closeOnOverlay={!updating}
-          >
-            <form onSubmit={handleSubmitEdit} className="edit-bazaar-form">
+      {/* Edit Event Modal (Bazaar, Trip, Conference, or Gym Session) */}
+      {selectedEditEvent && (
+        <Modal
+          isOpen={showEditModal}
+          onClose={handleCloseEditModal}
+          title={`Edit ${selectedEditEvent.type === 'bazaar' ? 'Bazaar' : selectedEditEvent.type === 'trip' ? 'Trip' : selectedEditEvent.type === 'conference' ? 'Conference' : 'Gym Session'}`}
+          description={selectedEditEvent.type === 'gymSession' ? `Edit date, time, and duration for ${selectedEditEvent.sessionType || 'gym session'}` : `Edit details for ${selectedEditEvent.name}`}
+          size="lg"
+          closeOnOverlay={!updating}
+        >
+          <form onSubmit={handleSubmitEdit} className="edit-bazaar-form">
               {/* Gym Session fields (only date, time, duration) */}
               {selectedEditEvent.type === 'gymSession' ? (
                 <>
@@ -2248,7 +2261,54 @@ const AllEventsPage = () => {
             </form>
           </Modal>
         )}
-      </Modal>
+      )}
+
+      {/* Archive Event Modal */}
+      {selectedArchiveEvent && (
+        <Modal
+          isOpen={showArchiveModal}
+          onClose={handleCloseArchiveModal}
+          title="Archive Event"
+          description="Archived events remain accessible only to the Events Office."
+          size="sm"
+          closeOnOverlay={!archiving}
+        >
+          <div className="delete-confirmation-content">
+            {archiveMessage.text && (
+              <div className={`message message-${archiveMessage.type}`}>
+                {archiveMessage.type === 'success' ? <Icons.success size={20} /> : <Icons.error size={20} />}
+                <span>{archiveMessage.text}</span>
+              </div>
+            )}
+            <div className="delete-warning">
+              <Icons.warning size={32} />
+              <p>Only past events can be archived. Archived events are hidden from all other roles.</p>
+            </div>
+            <div className="event-to-delete-info">
+              <p><strong>Event Name:</strong> {selectedArchiveEvent.name}</p>
+              <p><strong>Type:</strong> {getEventTypeLabel(selectedArchiveEvent.type)}</p>
+              <p><strong>Ended On:</strong> {formatDate(selectedArchiveEvent.endDate || selectedArchiveEvent.startDate)}</p>
+            </div>
+            <Modal.Footer>
+              <Button
+                variant="secondary"
+                onClick={handleCloseArchiveModal}
+                disabled={archiving}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleArchiveEvent}
+                loading={archiving}
+                disabled={archiving}
+              >
+                {archiving ? 'Archiving...' : 'Archive Event'}
+              </Button>
+            </Modal.Footer>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };
