@@ -54,6 +54,92 @@ GUSee enables universities to:
 - **User Management**: Role-based access control with approval workflows
 
 ---
+Motivation
+
+Universities run hundreds of events every semester, but most still rely on manual workflows such as Google Forms, Excel sheets, emails, and physical payment receipts. This causes:
+
+Miscommunication between students, professors, staff, and the event office
+
+Slow and unorganized registration processes
+
+Difficult tracking of approvals
+
+Complicated vendor management for bazaars
+
+No central platform for payment, registration, and event updates
+
+No automated reminders or notifications
+
+No reporting tools for the university
+
+GUSee was built to solve these problems by providing a modern, unified platform for all event-related processes across the university. The goal is to offer:
+
+Faster registration
+
+Accurate, automated approval flows
+
+Secure payments
+
+A central dashboard for every user role
+
+Better communication
+
+Reliable reporting and analytics
+
+GUSee improves the entire event experience by modernizing how a university handles events, vendors, payments, and student engagement.
+
+Build Status
+
+GUSee is currently in active development.
+Below are known issues, limitations, and incomplete features:
+
+⚠ Known Issues
+
+Some dashboards still need UI polishing
+
+Some pages are not fully responsive on small mobile screens
+
+No caching layer yet for improving backend performance
+
+The rating system is implemented but not yet connected to the analytics page
+
+Some email templates need design improvements
+
+QR attendance scanning workflow is partially implemented
+
+Vendor booth map UI still under construction
+
+Logging system (Winston/Morgan) partially configured
+
+Some error messages still need standardization
+
+Some routes lack robust validation
+
+🚧 Incomplete Features (planned for next sprint)
+
+Admin analytics dashboard
+
+Social sharing for events
+
+Event recommendations engine
+
+Multi-language support
+
+Push notifications
+
+Real-time updates using WebSockets
+
+FAQ and help center pages
+
+🟢 Current Build Status
+
+Backend: Stable (All main functionality working)
+Frontend: Stable with minor UI improvements needed
+Payments: Fully functional (Wallet + Stripe)
+Email system: Functional (SendGrid/Resend/Nodemailer)
+
+
+
 
 ## ✨ Features
 
@@ -340,6 +426,20 @@ GUSee enables universities to:
 - View availability and book slots
 
 ---
+export const getEvents = async (req, res) => {
+  const filters = {};
+
+  if (req.query.type) filters.type = req.query.type;
+  if (req.query.status) filters.status = req.query.status;
+  if (req.query.location) filters.location = req.query.location;
+
+  const events = await Event.find(filters);
+  res.json(events);
+};
+
+
+
+
 
 ## 🚀 Installation & Setup
 
@@ -944,6 +1044,57 @@ Send Confirmation Email
 - **Refund Tracking**: Complete refund audit trail
 
 ---
+Code Style & Conventions
+
+To maintain consistency and readability across the project, the following coding guidelines are used:
+
+📌 Naming Conventions
+
+Variables & Functions: camelCase
+
+React Components: PascalCase
+
+Files & Folders: kebab-case or lowercase
+
+Mongoose Models: PascalCase
+
+Constants: UPPER_CASE
+
+📌 Folder Structure Conventions
+
+controllers/ → business logic
+
+routes/ → route definitions only
+
+models/ → database schemas
+
+middleware/ → authentication, authorization, validations
+
+utils/ → reusable helper functions
+
+📌 Code Formatting
+
+ESLint configured using standard JS/React rules
+
+2-space indentation
+
+Arrow functions preferred
+
+Avoid long functions (>60 lines)
+
+Use try/catch for async controllers
+
+Keep controllers thin & services thick
+
+📌 Commenting Style
+
+Document complex logic with // comments
+
+JSDoc-style comments for important functions
+
+Avoid unnecessary comments (“self-explanatory” code)
+
+
 
 ## 📁 Project Structure
 
@@ -1130,30 +1281,30 @@ npm start
 
 ---
 
-## 📝 License
-
-This project is proprietary software for Georgetown University.
-
----
 
 ## 👨‍💻 Authors
 
 - Development Team
+  Omar ElGhazouly 
+  Rawan Shahin
+  Nouran 
+  Rawan Osama
+  Mohamed adel
+  Omar gamal
+  Injy mohamed
+  Doha maged
+  Nadine 
 
 ---
 
 ## 🙏 Acknowledgments
 
-- Georgetown University
+- GUC
 - All contributors and testers
 
 ---
 
-## 📞 Support
 
-For support, email support@yourdomain.com or create an issue in the repository.
-
----
 
 ## 🔮 Future Enhancements
 
