@@ -17,7 +17,7 @@ const checkAndSend1DayReminders = async () => {
 
     console.log(`🔔 [1-Day Reminder Job] Checking for events starting between ${oneDayFromNow.toISOString()} and ${oneDayFromNowPlus1Hour.toISOString()}`);
 
-    // Check bazaars
+    // Check bazaars (if any user registrations exist for bazaars)
     const bazaars = await Bazaar.find({
       startDate: {
         $gte: oneDayFromNow,
@@ -27,15 +27,15 @@ const checkAndSend1DayReminders = async () => {
     });
 
     for (const bazaar of bazaars) {
-      // Get all registrations for this bazaar
+      // Get all registrations for this bazaar (use registeredBy and 'registered' status)
       const registrations = await EventRegistration.find({
         eventType: 'bazaar',
         eventId: bazaar._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'bazaar', bazaar._id, bazaar.name, bazaar.startDate, '1day');
       }
     }
@@ -53,11 +53,11 @@ const checkAndSend1DayReminders = async () => {
       const registrations = await EventRegistration.find({
         eventType: 'trip',
         eventId: trip._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'trip', trip._id, trip.name, trip.startDate, '1day');
       }
     }
@@ -75,11 +75,11 @@ const checkAndSend1DayReminders = async () => {
       const registrations = await EventRegistration.find({
         eventType: 'conference',
         eventId: conference._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'conference', conference._id, conference.name, conference.startDate, '1day');
       }
     }
@@ -97,11 +97,11 @@ const checkAndSend1DayReminders = async () => {
       const registrations = await EventRegistration.find({
         eventType: 'workshop',
         eventId: workshop._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'workshop', workshop._id, workshop.name, workshop.startDate, '1day');
       }
     }
@@ -129,11 +129,11 @@ const checkAndSend1DayReminders = async () => {
         const registrations = await EventRegistration.find({
           eventType: 'gymSession',
           eventId: session._id,
-          status: 'confirmed'
-        }).select('userId');
+          status: 'registered'
+        }).select('registeredBy');
 
         if (registrations.length > 0) {
-          const userIds = registrations.map(r => r.userId);
+          const userIds = registrations.map(r => r.registeredBy);
           const sessionName = `${session.type.charAt(0).toUpperCase() + session.type.slice(1)} Session`;
           await sendEventReminders(userIds, 'gymSession', session._id, sessionName, sessionDateTime, '1day');
         }
@@ -157,7 +157,7 @@ const checkAndSend1HourReminders = async () => {
 
     console.log(`🔔 [1-Hour Reminder Job] Checking for events starting between ${oneHourFromNow.toISOString()} and ${oneHourFromNowPlus10Min.toISOString()}`);
 
-    // Check bazaars
+    // Check bazaars (user registrations if present)
     const bazaars = await Bazaar.find({
       startDate: {
         $gte: oneHourFromNow,
@@ -170,11 +170,11 @@ const checkAndSend1HourReminders = async () => {
       const registrations = await EventRegistration.find({
         eventType: 'bazaar',
         eventId: bazaar._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'bazaar', bazaar._id, bazaar.name, bazaar.startDate, '1hour');
       }
     }
@@ -192,11 +192,11 @@ const checkAndSend1HourReminders = async () => {
       const registrations = await EventRegistration.find({
         eventType: 'trip',
         eventId: trip._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'trip', trip._id, trip.name, trip.startDate, '1hour');
       }
     }
@@ -214,11 +214,11 @@ const checkAndSend1HourReminders = async () => {
       const registrations = await EventRegistration.find({
         eventType: 'conference',
         eventId: conference._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'conference', conference._id, conference.name, conference.startDate, '1hour');
       }
     }
@@ -236,11 +236,11 @@ const checkAndSend1HourReminders = async () => {
       const registrations = await EventRegistration.find({
         eventType: 'workshop',
         eventId: workshop._id,
-        status: 'confirmed'
-      }).select('userId');
+        status: 'registered'
+      }).select('registeredBy');
 
       if (registrations.length > 0) {
-        const userIds = registrations.map(r => r.userId);
+        const userIds = registrations.map(r => r.registeredBy);
         await sendEventReminders(userIds, 'workshop', workshop._id, workshop.name, workshop.startDate, '1hour');
       }
     }
@@ -268,11 +268,11 @@ const checkAndSend1HourReminders = async () => {
         const registrations = await EventRegistration.find({
           eventType: 'gymSession',
           eventId: session._id,
-          status: 'confirmed'
-        }).select('userId');
+          status: 'registered'
+        }).select('registeredBy');
 
         if (registrations.length > 0) {
-          const userIds = registrations.map(r => r.userId);
+          const userIds = registrations.map(r => r.registeredBy);
           const sessionName = `${session.type.charAt(0).toUpperCase() + session.type.slice(1)} Session`;
           await sendEventReminders(userIds, 'gymSession', session._id, sessionName, sessionDateTime, '1hour');
         }

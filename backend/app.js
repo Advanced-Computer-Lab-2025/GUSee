@@ -24,6 +24,7 @@ const qrCodeRoutes = require('./server/routes/qrCodeRoutes');
 const vendorApplicationRoutes = require('./server/routes/vendorApplicationRoutes');
 const loyaltyProgramRoutes = require('./server/routes/loyaltyProgramRoutes');
 const pollRoutes = require('./server/routes/pollRoutes');
+const eventReminderJob = require('./server/jobs/eventReminderJob');
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -79,6 +80,13 @@ app.use('/api/polls', pollRoutes);
 app.get('/', (req, res) => {
   res.send('Backend is running!');
 });
+
+// Schedule event reminders every 5 minutes
+setInterval(() => {
+  eventReminderJob.runEventReminderJob()
+    .then(() => console.log('🔔 Event reminder job executed'))
+    .catch(err => console.error('❌ Event reminder job error:', err));
+}, 5 * 60 * 1000); // 5 minutes
 
 // Error handling middleware - MUST BE LAST
 app.use((err, req, res, next) => {
