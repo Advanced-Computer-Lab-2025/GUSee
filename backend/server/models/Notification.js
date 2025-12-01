@@ -21,6 +21,8 @@ const notificationSchema = new mongoose.Schema({
       'event_reminder_1day',
       'event_reminder_1hour',
       'new_loyalty_partner',
+      'new_loyalty_partner_available',
+      'loyalty_partner_pending',
       'vendor_application_pending'
     ],
     required: true

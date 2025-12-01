@@ -10,6 +10,8 @@ import VendorApplicationsPage from './VendorApplicationsPage';
 import ManageCommentsPage from './ManageCommentsPage';
 import AttendeesReportPage from './AttendeesReportPage';
 import SalesReportPage from './SalesReportPage';
+import LoyaltyPartnersPage from './LoyaltyPartnersPage';
+import LoyaltyPartnerApplicationsPage from './LoyaltyPartnerApplicationsPage';
 import { Icons } from '../utils/icons';
 
 const AdminDashboard = () => {
@@ -67,6 +69,18 @@ const AdminDashboard = () => {
       label: 'Sales Report',
       icon: Icons.wallet,
       path: '/admin/sales-report'
+    },
+    {
+      id: 'loyalty-partners',
+      label: 'GUC Loyalty Partners',
+      icon: Icons.star,
+      path: '/admin/loyalty-partners'
+    },
+    {
+      id: 'loyalty-partner-applications',
+      label: 'Loyalty Partner Applications',
+      icon: Icons.list,
+      path: '/admin/loyalty-partner-applications'
     }
   ];
 
@@ -86,6 +100,8 @@ const AdminDashboard = () => {
         <Route path="manage-comments" element={<ManageCommentsPage />} />
         <Route path="attendees-report" element={<AttendeesReportPage />} />
         <Route path="sales-report" element={<SalesReportPage />} />
+        <Route path="loyalty-partners" element={<LoyaltyPartnersPage />} />
+        <Route path="loyalty-partner-applications" element={<LoyaltyPartnerApplicationsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </DashboardLayout>

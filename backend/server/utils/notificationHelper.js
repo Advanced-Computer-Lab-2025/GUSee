@@ -62,12 +62,27 @@ const sendNotificationsToUsers = async (roles, type, title, message, relatedEnti
     }
 
     // Insert all notifications in bulk
-    await Notification.insertMany(notifications);
-    console.log(`✅ Created ${notifications.length} notifications for ${roles.join(', ')} users`);
-    
-    return notifications.length;
+    try {
+      await Notification.insertMany(notifications);
+      console.log(`✅ Created ${notifications.length} notifications for ${roles.join(', ')} users`);
+      return notifications.length;
+    } catch (insertError) {
+      // Log detailed error information for debugging
+      if (insertError.name === 'ValidationError') {
+        console.error('❌ Notification validation error:', insertError.message);
+        console.error('❌ Invalid notification type or field:', insertError.errors);
+      } else {
+        console.error('❌ Error inserting notifications:', insertError.message);
+      }
+      throw insertError;
+    }
   } catch (error) {
     console.error('❌ Error sending notifications to users:', error);
+    console.error('❌ Error details:', {
+      message: error.message,
+      name: error.name,
+      stack: error.stack
+    });
     throw error;
   }
 };
