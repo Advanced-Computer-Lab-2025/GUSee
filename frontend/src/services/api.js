@@ -247,6 +247,37 @@ export const adminAPI = {
     
     return handleResponse(response);
   },
+
+  approveVendor: async (vendorId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/vendors/${vendorId}/approve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  rejectVendor: async (vendorId, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/auth/vendors/${vendorId}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ rejectionReason }),
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const bazaarAPI = {

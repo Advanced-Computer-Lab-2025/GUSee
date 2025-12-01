@@ -29,7 +29,7 @@ const vendorSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['pending', 'active', 'blocked'],
-    default: 'active' // Vendors are active immediately upon signup
+    default: 'pending' // Vendors are pending until admin approval
   },
   wallet: {
     balance: {

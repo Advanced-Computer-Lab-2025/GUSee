@@ -47,6 +47,34 @@ const RegistrationRequestsPage = () => {
   };
 
   const confirmApprove = async () => {
+    if (!selectedRequest) return;
+
+    // Handle vendor approval differently
+    if (selectedRequest.isVendor) {
+      try {
+        setProcessing(true);
+        setMessage({ type: '', text: '' });
+        await adminAPI.approveVendor(selectedRequest._id);
+        setMessage({ 
+          type: 'success', 
+          text: `Vendor approved successfully. ${selectedRequest.companyName} can now log in.` 
+        });
+        setShowApproveModal(false);
+        setSelectedRequest(null);
+        setAssignedRole('');
+        fetchRequests(); // Refresh the list
+      } catch (err) {
+        setMessage({ 
+          type: 'error', 
+          text: err.message || 'Failed to approve vendor' 
+        });
+      } finally {
+        setProcessing(false);
+      }
+      return;
+    }
+
+    // Handle registration request approval for other roles
     if (!assignedRole) {
       setMessage({ type: 'error', text: 'Please select a role' });
       return;
@@ -78,10 +106,20 @@ const RegistrationRequestsPage = () => {
     try {
       setProcessing(true);
       setMessage({ type: '', text: '' });
-      await adminAPI.rejectRegistrationRequest(
-        selectedRequest._id, 
-        rejectionReason || 'No reason provided'
-      );
+      
+      // Handle vendor rejection differently
+      if (selectedRequest.isVendor) {
+        await adminAPI.rejectVendor(
+          selectedRequest._id, 
+          rejectionReason || 'No reason provided'
+        );
+      } else {
+        await adminAPI.rejectRegistrationRequest(
+          selectedRequest._id, 
+          rejectionReason || 'No reason provided'
+        );
+      }
+      
       setMessage({ 
         type: 'success', 
         text: 'Request rejected successfully.' 
@@ -105,7 +143,8 @@ const RegistrationRequestsPage = () => {
       'student': 'Student',
       'staff': 'Staff',
       'ta': 'TA',
-      'professor': 'Professor'
+      'professor': 'Professor',
+      'vendor': 'Vendor'
     };
     return roleMap[role] || role;
   };
@@ -114,6 +153,9 @@ const RegistrationRequestsPage = () => {
     if (!request) return [];
     if (request.requestedRole === 'student') {
       return [{ value: 'student', label: 'Student' }];
+    }
+    if (request.requestedRole === 'vendor') {
+      return [{ value: 'vendor', label: 'Vendor' }];
     }
     return [
       { value: 'staff', label: 'Staff' },
@@ -205,6 +247,12 @@ const RegistrationRequestsPage = () => {
                     <span className="detail-value">{request.idNumber}</span>
                   </div>
                 )}
+                {request.companyName && (
+                  <div className="request-detail-item">
+                    <span className="detail-label">Company Name:</span>
+                    <span className="detail-value">{request.companyName}</span>
+                  </div>
+                )}
               </div>
 
               <div className="request-actions">
@@ -239,20 +287,32 @@ const RegistrationRequestsPage = () => {
             setSelectedRequest(null);
             setAssignedRole('');
           }}
-          title="Approve Registration Request"
+          title={selectedRequest.isVendor ? 'Approve Vendor Application' : 'Approve Registration Request'}
         >
-          <p>Approve registration for <strong>{selectedRequest.firstName} {selectedRequest.lastName}</strong> ({selectedRequest.email})?</p>
+          {selectedRequest.isVendor ? (
+            <p>Approve vendor application for <strong>{selectedRequest.companyName}</strong> ({selectedRequest.email})?</p>
+          ) : (
+            <p>Approve registration for <strong>{selectedRequest.firstName} {selectedRequest.lastName}</strong> ({selectedRequest.email})?</p>
+          )}
           
-          <div className="modal-form-group">
-            <label>Assign Role:</label>
-            <Select
-              value={assignedRole}
-              onChange={(e) => setAssignedRole(e.target.value)}
-              options={getRoleOptionsForRequest(selectedRequest)}
-              required
-            />
-            <p className="form-hint">The user will receive a verification email after approval.</p>
-          </div>
+          {!selectedRequest.isVendor && (
+            <div className="modal-form-group">
+              <label>Assign Role:</label>
+              <Select
+                value={assignedRole}
+                onChange={(e) => setAssignedRole(e.target.value)}
+                options={getRoleOptionsForRequest(selectedRequest)}
+                required
+              />
+              <p className="form-hint">The user will receive a verification email after approval.</p>
+            </div>
+          )}
+          
+          {selectedRequest.isVendor && (
+            <div className="modal-form-group">
+              <p className="form-hint">The vendor will be able to log in immediately after approval.</p>
+            </div>
+          )}
 
           <Modal.Footer>
             <Button
@@ -270,9 +330,9 @@ const RegistrationRequestsPage = () => {
               variant="primary"
               onClick={confirmApprove}
               loading={processing}
-              disabled={processing || !assignedRole}
+              disabled={processing || (!selectedRequest.isVendor && !assignedRole)}
             >
-              Approve & Send Email
+              {selectedRequest.isVendor ? 'Approve Vendor' : 'Approve & Send Email'}
             </Button>
           </Modal.Footer>
         </Modal>

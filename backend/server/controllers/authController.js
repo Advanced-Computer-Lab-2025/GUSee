@@ -238,7 +238,7 @@ const signup = async (req, res) => {
         companyName: req.body.companyName.trim(),
         taxCard: req.body.taxCard, // Base64 encoded tax card image
         logo: req.body.logo, // Base64 encoded logo image
-        status: 'active' // Vendors are active immediately upon signup
+        status: 'pending' // Vendors are pending until admin approval
       });
 
       await newVendor.save();
@@ -246,7 +246,7 @@ const signup = async (req, res) => {
       console.log(`✅ Vendor account created: ${req.body.email} - ${req.body.companyName}`);
 
       return res.status(201).json({ 
-        message: 'Vendor account created successfully! You can now log in.',
+        message: 'Vendor account created successfully! Waiting for admin approval. You will be able to log in once approved.',
         vendor: {
           id: newVendor._id,
           email: newVendor.email,
@@ -465,6 +465,7 @@ const createAdminAccount = async (req, res) => {
 // Get pending registration requests (for staff/ta/professor)
 const getPendingRegistrationRequests = async (req, res) => {
   try {
+    // Get pending registration requests (students, staff, ta, professor)
     const requests = await RegistrationRequest.find({
       status: 'pending',
       requestedRole: { $in: ['student', 'staff', 'ta', 'professor'] }
@@ -472,9 +473,32 @@ const getPendingRegistrationRequests = async (req, res) => {
       .sort({ createdAt: -1 })
       .select('-password'); // Don't send password
 
+    // Get pending vendors
+    const pendingVendors = await Vendor.find({
+      status: 'pending'
+    })
+      .sort({ createdAt: -1 })
+      .select('-password'); // Don't send password
+
+    // Transform vendors to match registration request structure for frontend compatibility
+    const vendorRequests = pendingVendors.map(vendor => ({
+      _id: vendor._id,
+      email: vendor.email,
+      companyName: vendor.companyName,
+      taxCard: vendor.taxCard,
+      logo: vendor.logo,
+      requestedRole: 'vendor',
+      createdAt: vendor.createdAt,
+      status: vendor.status,
+      isVendor: true // Flag to indicate this is a vendor record
+    }));
+
+    // Combine both requests
+    const allRequests = [...requests, ...vendorRequests].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
     res.status(200).json({
       success: true,
-      requests: requests
+      requests: allRequests
     });
   } catch (err) {
     console.error('Error fetching registration requests:', err);
@@ -637,6 +661,99 @@ const rejectRegistrationRequest = async (req, res) => {
   } catch (err) {
     console.error('Error rejecting registration request:', err);
     res.status(500).json({ message: 'Server error during rejection' });
+  }
+};
+
+// Approve vendor application
+const approveVendor = async (req, res) => {
+  try {
+    const { vendorId } = req.params;
+
+    // Validate vendorId format (MongoDB ObjectId)
+    if (!require('mongoose').Types.ObjectId.isValid(vendorId)) {
+      return res.status(400).json({ 
+        message: 'Invalid vendor ID format' 
+      });
+    }
+
+    // Find the vendor
+    const vendor = await Vendor.findById(vendorId);
+    if (!vendor) {
+      return res.status(404).json({ message: 'Vendor not found' });
+    }
+
+    if (vendor.status !== 'pending') {
+      return res.status(400).json({ 
+        message: `Vendor account is already ${vendor.status}` 
+      });
+    }
+
+    // Update vendor status to active
+    vendor.status = 'active';
+    await vendor.save();
+
+    console.log(`✅ Vendor approved: ${vendor.email} - ${vendor.companyName}`);
+
+    res.status(200).json({
+      message: 'Vendor account approved successfully',
+      vendor: {
+        id: vendor._id,
+        email: vendor.email,
+        companyName: vendor.companyName,
+        status: vendor.status
+      }
+    });
+
+  } catch (err) {
+    console.error('Error approving vendor:', err);
+    res.status(500).json({ message: 'Server error during vendor approval' });
+  }
+};
+
+// Reject vendor application
+const rejectVendor = async (req, res) => {
+  try {
+    const { vendorId } = req.params;
+    const { rejectionReason } = req.body;
+
+    // Validate vendorId format (MongoDB ObjectId)
+    if (!require('mongoose').Types.ObjectId.isValid(vendorId)) {
+      return res.status(400).json({ 
+        message: 'Invalid vendor ID format' 
+      });
+    }
+
+    // Find the vendor
+    const vendor = await Vendor.findById(vendorId);
+    if (!vendor) {
+      return res.status(404).json({ message: 'Vendor not found' });
+    }
+
+    if (vendor.status !== 'pending') {
+      return res.status(400).json({ 
+        message: `Vendor account is already ${vendor.status}` 
+      });
+    }
+
+    // Update vendor status to blocked and delete the vendor account
+    // (or you could change status to 'blocked' if you want to keep the record)
+    // For now, we'll delete it to avoid confusion
+    await Vendor.findByIdAndDelete(vendorId);
+
+    console.log(`✅ Vendor rejected: ${vendor.email} - ${vendor.companyName}`);
+
+    res.status(200).json({
+      message: 'Vendor application rejected successfully',
+      vendor: {
+        id: vendor._id,
+        email: vendor.email,
+        companyName: vendor.companyName
+      }
+    });
+
+  } catch (err) {
+    console.error('Error rejecting vendor:', err);
+    res.status(500).json({ message: 'Server error during vendor rejection' });
   }
 };
 
@@ -929,5 +1046,7 @@ module.exports = {
   getPendingRegistrationRequests,
   approveRegistrationRequest,
   rejectRegistrationRequest,
+  approveVendor,
+  rejectVendor,
   getAllUsers
 };
