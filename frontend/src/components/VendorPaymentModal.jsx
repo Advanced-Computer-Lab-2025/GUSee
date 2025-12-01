@@ -10,28 +10,29 @@ import './PaymentModal.css';
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_51QJ...');
 
 // Payment form component
-const PaymentForm = ({ applicationId, amount, onSuccess, onError, onCancel }) => {
+const PaymentForm = ({ applicationId, applicationType, amount, onSuccess, onError, onCancel, walletBalance = 0 }) => {
   const stripe = useStripe();
   const elements = useElements();
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('stripe'); // 'stripe' or 'wallet'
   const [paymentId, setPaymentId] = useState(null);
   const [clientSecret, setClientSecret] = useState(null);
   const [loadingIntent, setLoadingIntent] = useState(false);
 
   useEffect(() => {
-    // Create payment intent when component mounts
-    if (!clientSecret && !loadingIntent) {
+    // Create payment intent when component mounts and payment method is stripe
+    if (paymentMethod === 'stripe' && !clientSecret && !loadingIntent) {
       createPaymentIntent();
     }
-  }, [clientSecret, loadingIntent]);
+  }, [paymentMethod, clientSecret, loadingIntent]);
 
   const createPaymentIntent = async () => {
     try {
       setError('');
       setLoadingIntent(true);
-      console.log('🔄 Creating payment intent for application:', applicationId);
-      const response = await vendorPaymentAPI.createStripePaymentIntent(applicationId);
+      console.log('🔄 Creating payment intent for application:', applicationId, 'type:', applicationType);
+      const response = await vendorPaymentAPI.createStripePaymentIntent(applicationId, applicationType);
       console.log('📥 Payment intent response:', response);
       
       if (response && response.success) {
@@ -56,7 +57,7 @@ const PaymentForm = ({ applicationId, amount, onSuccess, onError, onCancel }) =>
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleStripeSubmit = async (e) => {
     e.preventDefault();
 
     if (!stripe || !elements) {
@@ -111,6 +112,32 @@ const PaymentForm = ({ applicationId, amount, onSuccess, onError, onCancel }) =>
     }
   };
 
+  const handleWalletSubmit = async (e) => {
+    e.preventDefault();
+
+    if (walletBalance < amount) {
+      setError(`Insufficient wallet balance. You have $${walletBalance.toFixed(2)}, but need $${amount.toFixed(2)}.`);
+      return;
+    }
+
+    setProcessing(true);
+    setError('');
+
+    try {
+      const response = await vendorPaymentAPI.payWithWallet(applicationId, applicationType);
+      if (response.success) {
+        onSuccess(response.payment, response.walletBalance);
+      } else {
+        setError(response.message || 'Payment failed');
+      }
+    } catch (err) {
+      console.error('Error processing wallet payment:', err);
+      setError(err.message || 'Payment processing failed');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
   const cardElementOptions = {
     style: {
       base: {
@@ -127,22 +154,64 @@ const PaymentForm = ({ applicationId, amount, onSuccess, onError, onCancel }) =>
   };
 
   return (
-    <form onSubmit={handleSubmit} className="payment-form">
+    <form onSubmit={paymentMethod === 'stripe' ? handleStripeSubmit : handleWalletSubmit} className="payment-form">
       <div className="payment-details-summary">
         <p><strong>Participation Fee:</strong> ${amount.toFixed(2)}</p>
       </div>
 
-      {loadingIntent ? (
-        <div className="payment-loading">
-          <p>Initializing payment...</p>
+      <div className="payment-method-selector">
+        <label className="payment-method-option">
+          <input
+            type="radio"
+            name="paymentMethod"
+            value="stripe"
+            checked={paymentMethod === 'stripe'}
+            onChange={(e) => {
+              setPaymentMethod(e.target.value);
+              setError('');
+            }}
+          />
+          <span>Credit/Debit Card (Stripe)</span>
+        </label>
+        <label className="payment-method-option">
+          <input
+            type="radio"
+            name="paymentMethod"
+            value="wallet"
+            checked={paymentMethod === 'wallet'}
+            onChange={(e) => {
+              setPaymentMethod(e.target.value);
+              setError('');
+            }}
+          />
+          <span>Wallet (Balance: ${walletBalance.toFixed(2)})</span>
+        </label>
+      </div>
+
+      {paymentMethod === 'stripe' && (
+        <div className="stripe-payment-section">
+          {loadingIntent ? (
+            <div className="payment-loading">
+              <p>Initializing payment...</p>
+            </div>
+          ) : clientSecret ? (
+            <div className="stripe-card-element-container">
+              <CardElement options={cardElementOptions} />
+            </div>
+          ) : (
+            <div className="payment-error">
+              Failed to initialize payment. Please try again.
+            </div>
+          )}
         </div>
-      ) : clientSecret ? (
-        <div className="stripe-card-element-container">
-          <CardElement options={cardElementOptions} />
-        </div>
-      ) : (
-        <div className="payment-error">
-          Failed to initialize payment. Please try again.
+      )}
+
+      {paymentMethod === 'wallet' && (
+        <div className="wallet-payment-section">
+          <div className="wallet-payment-info">
+            <p>You will pay ${amount.toFixed(2)} from your wallet.</p>
+            <p>Remaining balance: ${(walletBalance - amount).toFixed(2)}</p>
+          </div>
         </div>
       )}
 
@@ -165,10 +234,10 @@ const PaymentForm = ({ applicationId, amount, onSuccess, onError, onCancel }) =>
         <Button
           type="submit"
           variant="primary"
-          loading={processing || loadingIntent}
-          disabled={processing || loadingIntent || !clientSecret}
+          loading={processing || (paymentMethod === 'stripe' && loadingIntent)}
+          disabled={processing || (paymentMethod === 'stripe' && (loadingIntent || !clientSecret))}
         >
-          {loadingIntent ? 'Initializing...' : `Pay $${amount.toFixed(2)}`}
+          {paymentMethod === 'stripe' && loadingIntent ? 'Initializing...' : `Pay $${amount.toFixed(2)}`}
         </Button>
       </Modal.Footer>
     </form>
@@ -176,7 +245,7 @@ const PaymentForm = ({ applicationId, amount, onSuccess, onError, onCancel }) =>
 };
 
 // Main Payment Modal Component
-const VendorPaymentModal = ({ isOpen, onClose, applicationId, bazaarName, amount, onPaymentSuccess }) => {
+const VendorPaymentModal = ({ isOpen, onClose, applicationId, applicationType = 'bazaar', bazaarName, amount, walletBalance = 0, onPaymentSuccess }) => {
   if (amount <= 0) {
     return (
       <Modal
@@ -208,7 +277,9 @@ const VendorPaymentModal = ({ isOpen, onClose, applicationId, bazaarName, amount
       <Elements stripe={stripePromise}>
         <PaymentForm
           applicationId={applicationId}
+          applicationType={applicationType}
           amount={amount}
+          walletBalance={walletBalance}
           onSuccess={onPaymentSuccess}
           onError={(error) => console.error('Payment error:', error)}
           onCancel={onClose}

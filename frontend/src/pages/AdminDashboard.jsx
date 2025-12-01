@@ -6,6 +6,7 @@ import CreateAdminAccountPage from './CreateAdminAccountPage';
 import RegistrationRequestsPage from './RegistrationRequestsPage';
 import AllUsersPage from './AllUsersPage';
 import AllEventsPage from './AllEventsPage';
+import VendorApplicationsPage from './VendorApplicationsPage';
 import { Icons } from '../utils/icons';
 
 const AdminDashboard = () => {
@@ -39,6 +40,12 @@ const AdminDashboard = () => {
       label: 'Create Admin Account',
       icon: Icons.plus,
       path: '/admin/create-account'
+    },
+    {
+      id: 'vendor-applications',
+      label: 'Vendor Applications',
+      icon: Icons.list,
+      path: '/admin/vendor-applications'
     }
   ];
 
@@ -54,6 +61,7 @@ const AdminDashboard = () => {
         <Route path="users" element={<AllUsersPage />} />
         <Route path="registration-requests" element={<RegistrationRequestsPage />} />
         <Route path="create-account" element={<CreateAdminAccountPage />} />
+        <Route path="vendor-applications" element={<VendorApplicationsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </DashboardLayout>

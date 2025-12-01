@@ -100,12 +100,17 @@ const getEmailErrorMessage = (role) => {
 const generateSession = async (entity) => {
   const sessionId = uuidv4();
   console.log(`🔑 [generateSession] Creating session: ${sessionId} for ${entity.email}`);
-  entity.sessionId = sessionId;
+  
   try {
-    await entity.save();
+    // Use updateOne to avoid triggering full document validation
+    // This is safer for existing documents that might be missing optional fields
+    const EntityModel = entity.constructor;
+    await EntityModel.updateOne(
+      { _id: entity._id },
+      { sessionId: sessionId }
+    );
     console.log(`✅ [generateSession] Session saved to DB for ${entity.email}`);
     // Verify it was saved
-    const EntityModel = entity.constructor;
     const verified = await EntityModel.findById(entity._id).select('sessionId email').lean();
     console.log(`✅ [generateSession] Verification - DB sessionId: ${verified?.sessionId}`);
   } catch (saveErr) {
@@ -203,6 +208,18 @@ const signup = async (req, res) => {
         });
       }
 
+      if (!req.body.taxCard) {
+        return res.status(400).json({ 
+          message: 'Tax card is required for vendor registration' 
+        });
+      }
+
+      if (!req.body.logo) {
+        return res.status(400).json({ 
+          message: 'Company logo is required for vendor registration' 
+        });
+      }
+
       // Check if pending request already exists
       const existingRequest = await RegistrationRequest.findOne({ 
         email: req.body.email, 
@@ -219,6 +236,8 @@ const signup = async (req, res) => {
         email: req.body.email.toLowerCase().trim(),
         password: req.body.password,
         companyName: req.body.companyName.trim(),
+        taxCard: req.body.taxCard, // Base64 encoded tax card image
+        logo: req.body.logo, // Base64 encoded logo image
         status: 'active' // Vendors are active immediately upon signup
       });
 

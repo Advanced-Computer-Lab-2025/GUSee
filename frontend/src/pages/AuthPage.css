@@ -730,6 +730,123 @@
   gap: var(--space-4);
 }
 
+/* File Upload Styles for Vendor Signup */
+.auth-file-upload-group {
+  margin-bottom: var(--space-4);
+}
+
+.auth-file-upload-label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.required-asterisk {
+  color: #ef4444;
+  margin-left: 2px;
+}
+
+.auth-file-upload-wrapper {
+  position: relative;
+}
+
+.auth-file-upload-wrapper .auth-file-input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+  top: 0;
+  left: 0;
+}
+
+.auth-file-upload-display {
+  border: 2px dashed var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  padding: var(--space-4);
+  background-color: var(--bg-secondary, #f9fafb);
+  transition: all 0.3s ease;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-file-upload-wrapper:hover .auth-file-upload-display {
+  border-color: var(--primary, #3b82f6);
+  background-color: var(--primary-light, #eff6ff);
+}
+
+.auth-file-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary, #6b7280);
+  text-align: center;
+}
+
+.auth-file-placeholder svg {
+  color: var(--text-muted, #9ca3af);
+}
+
+.auth-file-placeholder span {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.auth-file-placeholder small {
+  font-size: var(--text-xs);
+  color: var(--text-muted, #9ca3af);
+}
+
+.auth-file-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.auth-file-preview-img {
+  max-width: 100%;
+  max-height: 200px;
+  border-radius: var(--radius-md, 0.5rem);
+  object-fit: contain;
+  border: 1px solid var(--border-light, #e5e7eb);
+}
+
+.auth-file-preview-text {
+  font-size: var(--text-sm);
+  color: var(--success, #10b981);
+  font-weight: 500;
+}
+
+.auth-file-preview-pdf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background-color: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  min-width: 120px;
+}
+
+.auth-file-preview-pdf svg {
+  color: var(--text-muted, #9ca3af);
+}
+
+.auth-file-preview-pdf span {
+  font-size: var(--text-sm);
+  color: var(--text-secondary, #6b7280);
+  font-weight: 500;
+}
+
 /* File Uploads */
 .auth-file-uploads {
   display: grid;

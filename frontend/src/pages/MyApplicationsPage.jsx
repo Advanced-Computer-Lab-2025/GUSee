@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { bazaarApplicationAPI, vendorPaymentAPI } from '../services/api';
+import { vendorParticipationAPI, vendorPaymentAPI } from '../services/api';
 import { Button, Card } from '../components/ui';
 import { Icons } from '../utils/icons';
 import VendorPaymentModal from '../components/VendorPaymentModal';
@@ -11,6 +11,7 @@ const MyApplicationsPage = () => {
   const [error, setError] = useState('');
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState(null);
+  const [walletBalance, setWalletBalance] = useState(0);
 
   useEffect(() => {
     fetchApplications();
@@ -20,7 +21,7 @@ const MyApplicationsPage = () => {
     try {
       setLoading(true);
       setError('');
-      const response = await bazaarApplicationAPI.getMyApplications();
+      const response = await vendorParticipationAPI.getAllMyApplications();
       if (response.success) {
         setApplications(response.applications || []);
       } else {
@@ -37,8 +38,10 @@ const MyApplicationsPage = () => {
   const handleOpenPaymentModal = async (application) => {
     // Fetch latest payment status
     try {
-      const statusResponse = await vendorPaymentAPI.getPaymentStatus(application.id);
+      const applicationType = application.type || 'bazaar'; // 'bazaar' or 'booth'
+      const statusResponse = await vendorPaymentAPI.getPaymentStatus(application.id, applicationType);
       if (statusResponse.success) {
+        setWalletBalance(statusResponse.walletBalance || 0);
         setSelectedApplication({
           ...application,
           paymentStatus: statusResponse.paymentStatus,
@@ -124,44 +127,81 @@ const MyApplicationsPage = () => {
     <div className="my-applications-page">
       <div className="page-header">
         <h1>My Applications</h1>
-        <p>View and manage your bazaar applications</p>
+        <p>View and manage your bazaar and booth applications</p>
       </div>
 
       {applications.length === 0 ? (
         <div className="empty-state">
           <Icons.bazaar size={64} />
-          <p>You haven't applied to any bazaars yet.</p>
+          <p>You haven't applied to any bazaars or booths yet.</p>
         </div>
       ) : (
         <div className="applications-grid">
           {applications.map((app) => (
             <Card key={app.id} className="application-card">
               <div className="application-header">
-                <h3>{app.bazaar?.name || 'Unknown Bazaar'}</h3>
+                <div className="application-type-header">
+                  {app.type === 'bazaar' ? (
+                    <Icons.bazaar size={20} />
+                  ) : (
+                    <Icons.storefront size={20} />
+                  )}
+                  <h3>
+                    {app.type === 'bazaar' 
+                      ? (app.bazaar?.name || 'Unknown Bazaar')
+                      : `Booth Setup - ${app.location}`}
+                  </h3>
+                </div>
                 <span className={`status-badge status-${app.status}`}>
                   {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
                 </span>
               </div>
 
               <div className="application-details">
-                <div className="detail-row">
-                  <Icons.calendar size={16} />
-                  <span>
-                    {formatDate(app.bazaar?.startDate)} - {formatDate(app.bazaar?.endDate)}
-                  </span>
-                </div>
-                <div className="detail-row">
-                  <Icons.location size={16} />
-                  <span>{app.bazaar?.location || 'N/A'}</span>
-                </div>
-                <div className="detail-row">
-                  <Icons.box size={16} />
-                  <span>Booth Size: {app.boothSize}</span>
-                </div>
-                <div className="detail-row">
-                  <Icons.users size={16} />
-                  <span>{app.attendees?.length || 0} Attendee(s)</span>
-                </div>
+                {app.type === 'bazaar' ? (
+                  <>
+                    <div className="detail-row">
+                      <Icons.calendar size={16} />
+                      <span>
+                        {formatDate(app.bazaar?.startDate)} - {formatDate(app.bazaar?.endDate)}
+                      </span>
+                    </div>
+                    <div className="detail-row">
+                      <Icons.location size={16} />
+                      <span>{app.bazaar?.location || 'N/A'}</span>
+                    </div>
+                    <div className="detail-row">
+                      <span>Booth Size: {app.boothSize}</span>
+                    </div>
+                    <div className="detail-row">
+                      <Icons.people size={16} />
+                      <span>{app.attendees?.length || 0} Attendee(s)</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="detail-row">
+                      <Icons.location size={16} />
+                      <span>Section: {app.location}</span>
+                    </div>
+                    <div className="detail-row">
+                      <Icons.calendar size={16} />
+                      <span>
+                        {formatDate(app.startDate)} - {formatDate(app.endDate)}
+                      </span>
+                    </div>
+                    <div className="detail-row">
+                      <span>Duration: {app.duration} week(s)</span>
+                    </div>
+                    <div className="detail-row">
+                      <span>Booth Size: {app.boothSize}</span>
+                    </div>
+                    <div className="detail-row">
+                      <Icons.people size={16} />
+                      <span>{app.attendees?.length || 0} Attendee(s)</span>
+                    </div>
+                  </>
+                )}
               </div>
 
               {app.status === 'approved' && (
@@ -211,8 +251,12 @@ const MyApplicationsPage = () => {
             setSelectedApplication(null);
           }}
           applicationId={selectedApplication.id}
-          bazaarName={selectedApplication.bazaar?.name || 'Bazaar'}
+          applicationType={selectedApplication.type || 'bazaar'}
+          bazaarName={selectedApplication.type === 'bazaar' 
+            ? (selectedApplication.bazaar?.name || 'Bazaar')
+            : `Booth Setup - ${selectedApplication.location}`}
           amount={selectedApplication.participationFee || 0}
+          walletBalance={walletBalance}
           onPaymentSuccess={handlePaymentSuccess}
         />
       )}

@@ -10,6 +10,10 @@ import {
   FaCalendarAlt,
   FaSearch,
   FaCreditCard,
+  FaEye,
+  FaInbox,
+  FaExclamationCircle,
+  FaMapMarkerAlt,
 } from 'react-icons/fa';
 import {
   HiHome,
@@ -55,6 +59,7 @@ import {
   IoDownload,
   IoList,
   IoCube,
+  IoDocument,
 } from 'react-icons/io5';
 import {
   FaBasketballBall,
@@ -117,6 +122,7 @@ export const Icons = {
   workshop: IoHammer,
   book: IoHammer, // Alias for workshop
   conference: IoMegaphone,
+  storefront: IoStorefront, // For booth/vendor applications
   
   // Roles
   student: IoSchool,
@@ -138,6 +144,7 @@ export const Icons = {
   cancel: IoClose,
   save: IoCheckmark,
   download: IoDownload,
+  document: IoDocument,
   
   // Navigation arrows
   chevronLeft: IoChevronBack,
@@ -151,10 +158,13 @@ export const Icons = {
   warning: IoWarning,
   info: IoInformationCircle,
   information: IoInformationCircle,
+  alertCircle: FaExclamationCircle,
   
   // Event details
   location: IoLocation,
+  mapPin: FaMapMarkerAlt,
   time: IoTime,
+  clock: IoTime,
   date: BsCalendarEvent,
   price: IoCash,
   capacity: IoPeople,
@@ -175,6 +185,9 @@ export const Icons = {
   list: IoList,
   box: IoCube,
   users: IoPeople,
+  inbox: FaInbox,
+  eye: FaEye,
+  view: FaEye,
 };
 
 // Helper component to render icons with consistent styling

@@ -171,10 +171,21 @@ const AuthPage = () => {
 
   const handleFileUpload = async (field, file) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setMessage({ type: 'error', text: 'Please upload a valid image file.' });
+    
+    // Check file extension
+    const fileName = file.name.toLowerCase();
+    const validExtensions = ['.png', '.jpg', '.jpeg'];
+    const hasValidExtension = validExtensions.some(ext => fileName.endsWith(ext));
+    
+    // Check MIME type
+    const validMimeTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+    const hasValidMimeType = validMimeTypes.includes(file.type);
+    
+    if (!hasValidExtension || !hasValidMimeType) {
+      setMessage({ type: 'error', text: 'Please upload a PNG, JPG, or JPEG file only.' });
       return;
     }
+    
     if (file.size > 10 * 1024 * 1024) {
       setMessage({ type: 'error', text: 'Image size must be less than 10MB.' });
       return;
@@ -240,9 +251,21 @@ const AuthPage = () => {
             setLoading(false);
             return;
           }
+          if (!formData.taxCard) {
+            setMessage({ type: 'error', text: 'Tax card is required.' });
+            setLoading(false);
+            return;
+          }
+          if (!formData.logo) {
+            setMessage({ type: 'error', text: 'Company logo is required.' });
+            setLoading(false);
+            return;
+          }
           payload = {
             ...payload,
-            companyName: formData.companyName
+            companyName: formData.companyName,
+            taxCard: formData.taxCard,
+            logo: formData.logo
           };
         } else {
           payload = {
@@ -430,14 +453,82 @@ const AuthPage = () => {
               {!isLogin && (
                 <>
                   {selectedRole.id === 'vendor' ? (
-                    <Input
-                      label="Company Name"
-                      name="companyName"
-                      value={formData.companyName}
-                      onChange={handleChange}
-                      placeholder="Enter your company name"
-                      required
-                    />
+                    <>
+                      <Input
+                        label="Company Name"
+                        name="companyName"
+                        value={formData.companyName}
+                        onChange={handleChange}
+                        placeholder="Enter your company name"
+                        required
+                      />
+                      <div className="auth-file-upload-group">
+                        <label className="auth-file-upload-label">
+                          Tax Card <span className="required-asterisk">*</span>
+                        </label>
+                        <div className="auth-file-upload-wrapper">
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,image/png,image/jpeg,image/jpg"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                handleFileUpload('taxCard', file);
+                              }
+                            }}
+                            className="auth-file-input"
+                            required
+                          />
+                          <div className="auth-file-upload-display">
+                            {formData.taxCard ? (
+                              <div className="auth-file-preview">
+                                <img src={formData.taxCard} alt="Tax card preview" className="auth-file-preview-img" />
+                                <span className="auth-file-preview-text">Tax card uploaded</span>
+                              </div>
+                            ) : (
+                              <div className="auth-file-placeholder">
+                                <Icons.download size={24} />
+                                <span>Click to upload tax card</span>
+                                <small>PNG, JPG, or JPEG (max 10MB)</small>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="auth-file-upload-group">
+                        <label className="auth-file-upload-label">
+                          Company Logo <span className="required-asterisk">*</span>
+                        </label>
+                        <div className="auth-file-upload-wrapper">
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,image/png,image/jpeg,image/jpg"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                handleFileUpload('logo', file);
+                              }
+                            }}
+                            className="auth-file-input"
+                            required
+                          />
+                          <div className="auth-file-upload-display">
+                            {formData.logo ? (
+                              <div className="auth-file-preview">
+                                <img src={formData.logo} alt="Logo preview" className="auth-file-preview-img" />
+                                <span className="auth-file-preview-text">Logo uploaded</span>
+                              </div>
+                            ) : (
+                              <div className="auth-file-placeholder">
+                                <Icons.download size={24} />
+                                <span>Click to upload company logo</span>
+                                <small>PNG, JPG, or JPEG (max 10MB)</small>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </>
                   ) : (
                     <>
                       <div className="auth-form-row">

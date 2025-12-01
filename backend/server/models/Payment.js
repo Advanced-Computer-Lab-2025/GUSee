@@ -31,12 +31,12 @@ const paymentSchema = new mongoose.Schema({
   },
   eventTypeModel: {
     type: String,
-    enum: ['Workshop', 'Trip', 'Bazaar', 'VendorBazaarApplication'],
+    enum: ['Workshop', 'Trip', 'Bazaar', 'VendorBazaarApplication', 'VendorBoothApplication'],
     required: false
   },
   applicationId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'VendorBazaarApplication',
+    refPath: 'eventTypeModel', // Dynamic reference based on eventTypeModel
     default: null
   },
   amount: {

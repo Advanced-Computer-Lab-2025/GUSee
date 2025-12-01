@@ -111,26 +111,50 @@ Events Team`;
 };
 
 // Send payment receipt email
-const sendPaymentReceiptEmail = async (email, username, amount, transactionId, eventName, paymentDate) => {
-  const subject = 'Payment Receipt - Event Registration';
+const sendPaymentReceiptEmail = async (email, username, amount, transactionId, eventName, paymentDate, paymentMethod = 'stripe') => {
+  const paymentMethodLabel = paymentMethod === 'wallet' ? 'Wallet' : 'Credit/Debit Card';
+  const paymentDateFormatted = paymentDate.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  const subject = `💰 Payment Receipt - ${eventName}`;
   
   const text = `Dear ${username},
 
-Thank you for your payment! Here is your payment receipt:
+Thank you for your payment! This email serves as your official payment receipt.
 
-Payment Details:
-- Amount: $${amount.toFixed(2)}
-- Transaction ID: ${transactionId}
-- Event: ${eventName}
-- Payment Date: ${paymentDate.toLocaleDateString()}
-- Payment Status: Completed
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PAYMENT RECEIPT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Transaction ID: ${transactionId}
+Event: ${eventName}
+Amount Paid: $${amount.toFixed(2)}
+Payment Method: ${paymentMethodLabel}
+Payment Date: ${paymentDateFormatted}
+Payment Status: ✅ Completed
 
-This receipt confirms your successful payment for the event registration.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+IMPORTANT INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Please keep this receipt for your records
+- Your registration is now confirmed
+- You will receive event details and updates via email
+- If you have any questions, please contact the Events Office
 
-If you have any questions, please contact the events office.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Thank you for your registration. We look forward to seeing you at the event!
 
 Best regards,
-Events Team`;
+Events Office
+German University in Cairo
+
+---
+This is an automated receipt. Please do not reply to this email.`;
 
   const mailOptions = {
     from: process.env.EMAIL_FROM,
@@ -155,27 +179,39 @@ const sendVendorApplicationAcceptedEmail = async (email, companyName, applicatio
   const deadlineDate = new Date(paymentDeadline).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
-    day: 'numeric'
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
   });
 
-  const subject = `Your ${applicationType} Application Has Been Approved`;
+  const subject = `✅ Application Approved - ${applicationType === 'bazaar' ? eventName : 'Booth Setup'}`;
   
   const text = `Dear ${companyName},
 
-Congratulations! Your application to participate in ${applicationType === 'bazaar' ? `"${eventName}"` : 'a booth'} has been approved.
+We are pleased to inform you that your application to participate in ${applicationType === 'bazaar' ? `the "${eventName}" bazaar` : `a booth setup at ${eventName}`} has been APPROVED.
 
-Application Details:
-- Type: ${applicationType}
-${applicationType === 'bazaar' ? `- Event: ${eventName}` : ''}
-- Participation Fee: $${participationFee.toFixed(2)}
-- Payment Deadline: ${deadlineDate}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+APPLICATION DETAILS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Application Type: ${applicationType === 'bazaar' ? 'Bazaar Participation' : 'Booth Setup'}
+${applicationType === 'bazaar' ? `Event Name: ${eventName}` : `Location: ${eventName}`}
+Participation Fee: $${participationFee.toFixed(2)}
+Payment Deadline: ${deadlineDate}
 
-Please complete your payment within 3 days to secure your participation.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NEXT STEPS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1. Please complete your payment within 3 days (by ${deadlineDate}) to secure your participation.
+2. You can make the payment by logging into your vendor dashboard.
+3. If payment is not received by the deadline, your application may be cancelled.
 
-You can make the payment by logging into your vendor dashboard.
+If you have any questions or need assistance, please don't hesitate to contact us.
+
+We look forward to your participation!
 
 Best regards,
-Events Office`;
+Events Office
+German University in Cairo`;
 
   const mailOptions = {
     from: process.env.EMAIL_FROM,
@@ -197,20 +233,41 @@ Events Office`;
 
 // Send vendor application rejection email
 const sendVendorApplicationRejectedEmail = async (email, companyName, applicationType, eventName, rejectionReason) => {
-  const subject = `Your ${applicationType} Application Status`;
+  const subject = `❌ Application Status Update - ${applicationType === 'bazaar' ? eventName : 'Booth Setup'}`;
   
   const text = `Dear ${companyName},
 
-Thank you for your application to participate in ${applicationType === 'bazaar' ? `"${eventName}"` : 'a booth'}.
+Thank you for your interest and application to participate in ${applicationType === 'bazaar' ? `the "${eventName}" bazaar` : `a booth setup at ${eventName}`}.
 
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+APPLICATION STATUS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 After careful review, we regret to inform you that your application has not been approved at this time.
 
-Reason: ${rejectionReason}
+Application Type: ${applicationType === 'bazaar' ? 'Bazaar Participation' : 'Booth Setup'}
+${applicationType === 'bazaar' ? `Event Name: ${eventName}` : `Location: ${eventName}`}
+Status: Rejected
 
-We appreciate your interest and encourage you to apply for future opportunities.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+REJECTION REASON
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${rejectionReason}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NEXT STEPS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+We appreciate your interest and encourage you to:
+- Review the rejection reason provided above
+- Apply for future opportunities
+- Contact us if you have any questions
+
+If you believe this decision was made in error or would like to discuss your application further, please contact the Events Office.
+
+Thank you for your understanding.
 
 Best regards,
-Events Office`;
+Events Office
+German University in Cairo`;
 
   const mailOptions = {
     from: process.env.EMAIL_FROM,
@@ -334,6 +391,86 @@ GUC Events Office`;
   }
 };
 
+// Send cancellation confirmation email
+const sendCancellationConfirmationEmail = async (email, username, eventName, refundAmount, eventStartDate) => {
+  const formattedEventDate = new Date(eventStartDate).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  const subject = `Registration Cancelled - ${eventName}`;
+  
+  let refundText = '';
+  if (refundAmount > 0) {
+    refundText = `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+REFUND INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Refund Amount: $${refundAmount.toFixed(2)}
+Refund Method: Wallet
+Refund Status: ✅ Completed
+
+The refunded amount has been added to your wallet balance and is available for future use.
+`;
+  }
+
+  const text = `Dear ${username},
+
+Your registration for the following event has been successfully cancelled:
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CANCELLATION DETAILS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Event: ${eventName}
+Event Date: ${formattedEventDate}
+Cancellation Date: ${new Date().toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })}
+${refundText}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+IMPORTANT INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Your registration has been cancelled
+${refundAmount > 0 ? '- The refund has been processed and added to your wallet' : '- No refund was applicable for this registration'}
+- You can view your updated wallet balance in your account dashboard
+- If you have any questions, please contact the Events Office
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Thank you for using our event registration system.
+
+Best regards,
+Events Office
+German University in Cairo
+
+---
+This is an automated confirmation. Please do not reply to this email.`;
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: subject,
+    text: text
+  };
+
+  try {
+    console.log('🔧 Sending cancellation confirmation email to:', email);
+    const result = await transporter.sendMail(mailOptions);
+    console.log('✅ Cancellation confirmation email sent successfully to:', email);
+    return true;
+  } catch (error) {
+    console.error('❌ Error sending cancellation confirmation email:', error);
+    return false;
+  }
+};
+
 module.exports = {
   sendVerificationEmail,
   sendPaymentReceiptEmail,
@@ -341,5 +478,6 @@ module.exports = {
   sendVendorApplicationAcceptedEmail,
   sendVendorApplicationRejectedEmail,
   sendCertificateEmail,
-  sendGymSessionUpdateEmail
+  sendGymSessionUpdateEmail,
+  sendCancellationConfirmationEmail
 };

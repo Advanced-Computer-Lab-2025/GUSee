@@ -77,7 +77,7 @@ const UpcomingBazaarsPage = () => {
     setSelectedBazaar(bazaar);
     setFormData({
       boothSize: '',
-      attendees: [{ name: '', email: '' }]
+      attendees: [{ name: '', email: '', idDocument: '' }]
     });
     setFormErrors({});
     setApplicationMessage({ type: '', text: '' });
@@ -89,7 +89,7 @@ const UpcomingBazaarsPage = () => {
     setSelectedBazaar(null);
     setFormData({
       boothSize: '',
-      attendees: [{ name: '', email: '' }]
+      attendees: [{ name: '', email: '', idDocument: '' }]
     });
     setFormErrors({});
     setApplicationMessage({ type: '', text: '' });
@@ -132,7 +132,7 @@ const UpcomingBazaarsPage = () => {
     }
     setFormData(prev => ({
       ...prev,
-      attendees: [...prev.attendees, { name: '', email: '' }]
+      attendees: [...prev.attendees, { name: '', email: '', idDocument: '' }]
     }));
   };
 
@@ -167,6 +167,9 @@ const UpcomingBazaarsPage = () => {
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email)) {
         newErrors[`attendee_${index}_email`] = 'Invalid email format';
       }
+      if (!attendee.idDocument) {
+        newErrors[`attendee_${index}_idDocument`] = 'ID document is required';
+      }
     });
 
     setFormErrors(newErrors);
@@ -189,7 +192,8 @@ const UpcomingBazaarsPage = () => {
         boothSize: formData.boothSize,
         attendees: formData.attendees.map(att => ({
           name: att.name.trim(),
-          email: att.email.trim()
+          email: att.email.trim(),
+          idDocument: att.idDocument
         }))
       });
 
@@ -340,6 +344,20 @@ const UpcomingBazaarsPage = () => {
       >
         {selectedBazaar && (
           <form onSubmit={handleSubmitApplication} className="application-form-modal">
+            {/* Requirements Section */}
+            <div className="requirements-section">
+              <h4 className="requirements-title">
+                <Icons.info size={20} style={{ marginRight: '0.5rem' }} />
+                Application Requirements
+              </h4>
+              <ul className="requirements-list">
+                <li>You must provide booth size information (2x2 or 4x4 meters)</li>
+                <li>You can add up to 5 attendees who will be present at the bazaar</li>
+                <li><strong>Each attendee must have an ID document uploaded</strong> (PNG, JPG, or JPEG format, max 10MB)</li>
+                <li>All attendees must provide their full name and email address</li>
+              </ul>
+            </div>
+
             <div className="bazaar-summary-modal">
               <div className="bazaar-summary-item">
                 <strong>Location:</strong>
@@ -436,6 +454,42 @@ const UpcomingBazaarsPage = () => {
                         error={formErrors[`attendee_${index}_email`]}
                         required
                       />
+                      <div className="attendee-id-upload">
+                        <label className="attendee-id-label">
+                          ID Document <span className="required-asterisk">*</span>
+                        </label>
+                        <div className="attendee-id-upload-wrapper">
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,image/png,image/jpeg,image/jpg"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                handleAttendeeIdUpload(index, file);
+                              }
+                            }}
+                            className="attendee-id-input"
+                            required
+                          />
+                          <div className="attendee-id-display">
+                            {attendee.idDocument ? (
+                              <div className="attendee-id-preview">
+                                <img src={attendee.idDocument} alt="ID preview" className="attendee-id-preview-img" />
+                                <span className="attendee-id-preview-text">ID uploaded</span>
+                              </div>
+                            ) : (
+                              <div className="attendee-id-placeholder">
+                                <Icons.download size={20} />
+                                <span>Click to upload ID</span>
+                                <small>PNG, JPG, or JPEG (max 10MB)</small>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {formErrors[`attendee_${index}_idDocument`] && (
+                          <span className="form-error">{formErrors[`attendee_${index}_idDocument`]}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}

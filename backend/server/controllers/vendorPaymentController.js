@@ -1,6 +1,7 @@
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const Payment = require('../models/Payment');
 const VendorBazaarApplication = require('../models/VendorBazaarApplication');
+const VendorBoothApplication = require('../models/VendorBoothApplication');
 const Vendor = require('../models/Vendor');
 const Bazaar = require('../models/Bazaar');
 const { sendPaymentReceiptEmail } = require('../utils/emailService');
@@ -14,13 +15,22 @@ const generateTransactionId = () => {
 // Create Stripe payment intent for vendor application
 const createStripePaymentIntent = async (req, res) => {
   try {
-    const { applicationId } = req.body;
+    const { applicationId, applicationType = 'bazaar' } = req.body; // Default to 'bazaar' for backward compatibility
     const vendorId = req.user._id;
 
-    // Find application
-    const application = await VendorBazaarApplication.findById(applicationId)
-      .populate('vendorId')
-      .populate('bazaarId');
+    // Find application (bazaar or booth)
+    let application = null;
+    let isBooth = false;
+    
+    if (applicationType === 'booth') {
+      application = await VendorBoothApplication.findById(applicationId)
+        .populate('vendorId');
+      isBooth = true;
+    } else {
+      application = await VendorBazaarApplication.findById(applicationId)
+        .populate('vendorId')
+        .populate('bazaarId');
+    }
 
     if (!application) {
       return res.status(404).json({ success: false, message: 'Application not found' });
@@ -67,15 +77,21 @@ const createStripePaymentIntent = async (req, res) => {
     // Create payment intent
     let paymentIntent;
     try {
+      const metadata = {
+        vendorId: vendorId.toString(),
+        applicationId: applicationId.toString(),
+        applicationType: applicationType,
+        eventType: isBooth ? 'booth' : 'bazaar'
+      };
+      
+      if (!isBooth && application.bazaarId) {
+        metadata.bazaarId = application.bazaarId._id.toString();
+      }
+      
       paymentIntent = await stripe.paymentIntents.create({
         amount: Math.round(amount * 100), // Convert to cents
         currency: 'usd',
-        metadata: {
-          vendorId: vendorId.toString(),
-          applicationId: applicationId.toString(),
-          eventType: 'bazaar',
-          bazaarId: application.bazaarId._id.toString()
-        }
+        metadata: metadata
       });
 
       console.log('✅ Stripe payment intent created:', paymentIntent.id);
@@ -102,9 +118,9 @@ const createStripePaymentIntent = async (req, res) => {
       userId: vendorId,
       userTypeModel: 'Vendor',
       applicationId: applicationId,
-      eventType: 'bazaar',
-      eventId: application.bazaarId._id,
-      eventTypeModel: 'VendorBazaarApplication',
+      eventType: isBooth ? 'booth' : 'bazaar',
+      eventId: isBooth ? null : application.bazaarId._id,
+      eventTypeModel: isBooth ? 'VendorBoothApplication' : 'VendorBazaarApplication',
       amount: amount,
       currency: 'USD',
       paymentMethod: 'stripe',
@@ -133,22 +149,36 @@ const createStripePaymentIntent = async (req, res) => {
 // Confirm Stripe payment for vendor application
 const confirmStripePayment = async (req, res) => {
   try {
-    const { paymentId, paymentIntentId } = req.body;
+    const { paymentId } = req.params; // Get from URL parameter
+    const { paymentIntentId } = req.body; // Get from request body
     const vendorId = req.user._id;
+
+    console.log('🔄 [CONFIRM PAYMENT] Starting payment confirmation:', { paymentId, paymentIntentId, vendorId });
 
     // Find payment
     const payment = await Payment.findById(paymentId);
     if (!payment) {
+      console.error('❌ [CONFIRM PAYMENT] Payment not found:', paymentId);
       return res.status(404).json({ success: false, message: 'Payment not found' });
     }
 
+    console.log('✅ [CONFIRM PAYMENT] Payment found:', {
+      paymentId: payment._id,
+      eventTypeModel: payment.eventTypeModel,
+      applicationId: payment.applicationId,
+      amount: payment.amount
+    });
+
     // Verify vendor owns this payment
     if (payment.userId.toString() !== vendorId.toString()) {
+      console.error('❌ [CONFIRM PAYMENT] Unauthorized - vendor mismatch');
       return res.status(403).json({ success: false, message: 'Unauthorized' });
     }
 
     // Retrieve payment intent from Stripe
+    console.log('🔄 [CONFIRM PAYMENT] Retrieving payment intent from Stripe...');
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    console.log('✅ [CONFIRM PAYMENT] Payment intent status:', paymentIntent.status);
 
     if (paymentIntent.status === 'succeeded') {
       // Update payment record
@@ -156,32 +186,68 @@ const confirmStripePayment = async (req, res) => {
       payment.stripeChargeId = paymentIntent.latest_charge;
       payment.paidAt = new Date();
       await payment.save();
+      console.log('✅ [CONFIRM PAYMENT] Payment record updated');
 
-      // Update application
-      const application = await VendorBazaarApplication.findById(payment.applicationId);
-      if (application) {
-        application.paymentStatus = 'paid';
-        application.paymentId = payment._id;
-        await application.save();
+      // Update application (bazaar or booth)
+      let application = null;
+      let eventName = '';
+      
+      try {
+        if (payment.eventTypeModel === 'VendorBoothApplication') {
+          console.log('🔄 [CONFIRM PAYMENT] Finding booth application:', payment.applicationId);
+          application = await VendorBoothApplication.findById(payment.applicationId)
+            .populate('vendorId');
+          if (application) {
+            application.paymentStatus = 'paid';
+            application.paymentId = payment._id;
+            await application.save();
+            eventName = `Booth at ${application.location}`;
+            console.log('✅ [CONFIRM PAYMENT] Booth application updated:', eventName);
+          } else {
+            console.error('❌ [CONFIRM PAYMENT] Booth application not found:', payment.applicationId);
+          }
+        } else {
+          console.log('🔄 [CONFIRM PAYMENT] Finding bazaar application:', payment.applicationId);
+          application = await VendorBazaarApplication.findById(payment.applicationId)
+            .populate('bazaarId')
+            .populate('vendorId');
+          if (application) {
+            application.paymentStatus = 'paid';
+            application.paymentId = payment._id;
+            await application.save();
+            eventName = application.bazaarId ? application.bazaarId.name : 'Bazaar';
+            console.log('✅ [CONFIRM PAYMENT] Bazaar application updated:', eventName);
+          } else {
+            console.error('❌ [CONFIRM PAYMENT] Bazaar application not found:', payment.applicationId);
+          }
+        }
+      } catch (appError) {
+        console.error('❌ [CONFIRM PAYMENT] Error updating application:', appError);
+        // Continue even if application update fails - payment is already processed
       }
-
-      // Get event details for email
-      const applicationWithBazaar = await VendorBazaarApplication.findById(payment.applicationId)
-        .populate('bazaarId')
-        .populate('vendorId');
 
       // Send receipt email
-      if (applicationWithBazaar && applicationWithBazaar.vendorId && applicationWithBazaar.bazaarId) {
-        await sendPaymentReceiptEmail(
-          applicationWithBazaar.vendorId.email,
-          applicationWithBazaar.vendorId.companyName,
-          payment.amount,
-          payment.transactionId,
-          applicationWithBazaar.bazaarId.name,
-          payment.paidAt
-        );
+      if (application && application.vendorId) {
+        try {
+          await sendPaymentReceiptEmail(
+            application.vendorId.email,
+            application.vendorId.companyName,
+            payment.amount,
+            payment.transactionId,
+            eventName,
+            payment.paidAt,
+            'stripe'
+          );
+          console.log('✅ [CONFIRM PAYMENT] Receipt email sent');
+        } catch (emailError) {
+          console.error('❌ [CONFIRM PAYMENT] Error sending email:', emailError);
+          // Continue even if email fails - payment is already processed
+        }
+      } else {
+        console.warn('⚠️ [CONFIRM PAYMENT] Cannot send email - application or vendor not found');
       }
 
+      console.log('✅ [CONFIRM PAYMENT] Payment confirmation successful');
       res.status(200).json({
         success: true,
         message: 'Payment completed successfully',
@@ -195,6 +261,7 @@ const confirmStripePayment = async (req, res) => {
       });
     } else {
       // Payment failed
+      console.error('❌ [CONFIRM PAYMENT] Payment intent status is not succeeded:', paymentIntent.status);
       payment.status = 'failed';
       await payment.save();
 
@@ -205,21 +272,35 @@ const confirmStripePayment = async (req, res) => {
     }
 
   } catch (err) {
-    console.error('Error confirming Stripe payment:', err);
-    res.status(500).json({ success: false, message: 'Server error confirming payment' });
+    console.error('❌ [CONFIRM PAYMENT] Error confirming Stripe payment:', err);
+    console.error('❌ [CONFIRM PAYMENT] Error stack:', err.stack);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error confirming payment',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
   }
 };
 
 // Pay with wallet for vendor application
 const payWithWallet = async (req, res) => {
   try {
-    const { applicationId } = req.body;
+    const { applicationId, applicationType = 'bazaar' } = req.body; // Default to 'bazaar' for backward compatibility
     const vendorId = req.user._id;
 
-    // Find application
-    const application = await VendorBazaarApplication.findById(applicationId)
-      .populate('vendorId')
-      .populate('bazaarId');
+    // Find application (bazaar or booth)
+    let application = null;
+    let isBooth = false;
+    
+    if (applicationType === 'booth') {
+      application = await VendorBoothApplication.findById(applicationId)
+        .populate('vendorId');
+      isBooth = true;
+    } else {
+      application = await VendorBazaarApplication.findById(applicationId)
+        .populate('vendorId')
+        .populate('bazaarId');
+    }
 
     if (!application) {
       return res.status(404).json({ success: false, message: 'Application not found' });
@@ -254,11 +335,86 @@ const payWithWallet = async (req, res) => {
       });
     }
 
-    // Get vendor (vendors don't have wallets, so this would need to be implemented)
-    // For now, we'll return an error
-    return res.status(400).json({ 
-      success: false,
-      message: 'Wallet payment is not available for vendors at this time. Please use card payment.' 
+    // Get vendor with wallet
+    const vendor = await Vendor.findById(vendorId);
+    if (!vendor) {
+      return res.status(404).json({ success: false, message: 'Vendor not found' });
+    }
+
+    // Check wallet balance
+    const walletBalance = vendor.wallet?.balance || 0;
+    if (walletBalance < amount) {
+      return res.status(400).json({ 
+        success: false,
+        message: `Insufficient wallet balance. You have $${walletBalance.toFixed(2)}, but need $${amount.toFixed(2)}.` 
+      });
+    }
+
+    // Create payment record
+    const transactionId = generateTransactionId();
+    const payment = new Payment({
+      userId: vendorId,
+      userTypeModel: 'Vendor',
+      applicationId: applicationId,
+      eventType: isBooth ? 'booth' : 'bazaar',
+      eventId: isBooth ? null : application.bazaarId._id,
+      eventTypeModel: isBooth ? 'VendorBoothApplication' : 'VendorBazaarApplication',
+      amount: amount,
+      currency: 'USD',
+      paymentMethod: 'wallet',
+      status: 'completed',
+      transactionId: transactionId,
+      walletTransactionId: transactionId,
+      paidAt: new Date()
+    });
+
+    await payment.save();
+
+    // Deduct from wallet
+    vendor.wallet = vendor.wallet || { balance: 0, currency: 'USD', lastUpdated: new Date() };
+    vendor.wallet.balance -= amount;
+    vendor.wallet.lastUpdated = new Date();
+    await vendor.save();
+
+    // Update application
+    application.paymentStatus = 'paid';
+    application.paymentId = payment._id;
+    await application.save();
+
+    // Get event details for email
+    let eventName = '';
+    if (isBooth) {
+      eventName = `Booth at ${application.location}`;
+    } else {
+      eventName = application.bazaarId ? application.bazaarId.name : 'Bazaar';
+    }
+
+    // Send receipt email
+    if (vendor.email) {
+      await sendPaymentReceiptEmail(
+        vendor.email,
+        vendor.companyName,
+        amount,
+        transactionId,
+        eventName,
+        payment.paidAt,
+        'wallet'
+      );
+    }
+
+    console.log(`✅ Wallet payment completed: $${amount} for ${isBooth ? 'booth' : 'bazaar'} application ${applicationId}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Payment completed successfully using wallet',
+      payment: {
+        id: payment._id,
+        transactionId: payment.transactionId,
+        amount: payment.amount,
+        status: payment.status,
+        paidAt: payment.paidAt
+      },
+      walletBalance: vendor.wallet.balance
     });
 
   } catch (err) {
@@ -271,9 +427,17 @@ const payWithWallet = async (req, res) => {
 const getPaymentStatus = async (req, res) => {
   try {
     const { applicationId } = req.params;
+    const { applicationType = 'bazaar' } = req.query; // Default to 'bazaar' for backward compatibility
     const vendorId = req.user._id;
 
-    const application = await VendorBazaarApplication.findById(applicationId);
+    // Find application (bazaar or booth)
+    let application = null;
+    if (applicationType === 'booth') {
+      application = await VendorBoothApplication.findById(applicationId);
+    } else {
+      application = await VendorBazaarApplication.findById(applicationId);
+    }
+    
     if (!application) {
       return res.status(404).json({ success: false, message: 'Application not found' });
     }
@@ -300,11 +464,16 @@ const getPaymentStatus = async (req, res) => {
       }
     }
 
+    // Get vendor wallet balance
+    const vendor = await Vendor.findById(vendorId);
+    const walletBalance = vendor?.wallet?.balance || 0;
+
     res.status(200).json({
       success: true,
       paymentStatus: paymentStatus,
       participationFee: application.participationFee || 0,
       paymentDeadline: application.paymentDeadline,
+      walletBalance: walletBalance,
       payment: payment ? {
         id: payment._id,
         transactionId: payment.transactionId,

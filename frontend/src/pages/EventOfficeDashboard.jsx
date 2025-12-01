@@ -9,6 +9,7 @@ import CreateGymSessionPage from './CreateGymSessionPage';
 import AllEventsPage from './AllEventsPage';
 import PendingWorkshopsPage from './PendingWorkshopsPage';
 import GymSchedulePage from './GymSchedulePage';
+import VendorApplicationsPage from './VendorApplicationsPage';
 import { Icons } from '../utils/icons';
 
 const EventOfficeDashboard = () => {
@@ -60,6 +61,12 @@ const EventOfficeDashboard = () => {
       label: 'Gym Schedule',
       icon: Icons.gym,
       path: '/event-office/gym-schedule'
+    },
+    {
+      id: 'vendor-applications',
+      label: 'Vendor Applications',
+      icon: Icons.list,
+      path: '/event-office/vendor-applications'
     }
   ];
 
@@ -78,6 +85,7 @@ const EventOfficeDashboard = () => {
         <Route path="create-conference" element={<CreateConferencePage />} />
         <Route path="create-gym-session" element={<CreateGymSessionPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
+        <Route path="vendor-applications" element={<VendorApplicationsPage />} />
         <Route path="*" element={<Navigate to="/event-office" replace />} />
       </Routes>
     </DashboardLayout>

@@ -596,6 +596,143 @@ export const bazaarApplicationAPI = {
     
     return handleResponse(response);
   },
+  getAllApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/applications/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const boothApplicationAPI = {
+  applyForBooth: async (applicationData) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/booth-applications/apply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(applicationData),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getMyBoothApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/booth-applications/my-applications`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+  getAllApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/booth-applications/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+  approveApplication: async (applicationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/booth-applications/${applicationId}/approve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+  rejectApplication: async (applicationId, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/booth-applications/${applicationId}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ rejectionReason }),
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const vendorParticipationAPI = {
+  getMyUpcomingParticipations: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-participations/upcoming`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  getMyRequests: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-participations/requests`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  getAllMyApplications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/vendor-participations/all-applications`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const workshopAPI = {
@@ -807,6 +944,21 @@ export const registrationAPI = {
     
     return handleResponse(response);
   },
+
+  cancelRegistration: async (registrationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/registrations/cancel/${registrationId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const ratingAPI = {
@@ -938,7 +1090,7 @@ export const paymentAPI = {
 };
 
 export const vendorPaymentAPI = {
-  createStripePaymentIntent: async (applicationId) => {
+  createStripePaymentIntent: async (applicationId, applicationType = 'bazaar') => {
     const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/vendor-payments/stripe/create-payment-intent`, {
       method: 'POST',
@@ -948,7 +1100,7 @@ export const vendorPaymentAPI = {
         'x-session-id': sessionId || ''
       },
       credentials: 'include',
-      body: JSON.stringify({ applicationId }),
+      body: JSON.stringify({ applicationId, applicationType }),
     });
     
     return handleResponse(response);
@@ -970,7 +1122,7 @@ export const vendorPaymentAPI = {
     return handleResponse(response);
   },
 
-  payWithWallet: async (applicationId) => {
+  payWithWallet: async (applicationId, applicationType = 'bazaar') => {
     const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/vendor-payments/wallet/pay`, {
       method: 'POST',
@@ -980,15 +1132,15 @@ export const vendorPaymentAPI = {
         'x-session-id': sessionId || ''
       },
       credentials: 'include',
-      body: JSON.stringify({ applicationId }),
+      body: JSON.stringify({ applicationId, applicationType }),
     });
     
     return handleResponse(response);
   },
 
-  getPaymentStatus: async (applicationId) => {
+  getPaymentStatus: async (applicationId, applicationType = 'bazaar') => {
     const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/vendor-payments/status/${applicationId}`, {
+    const response = await fetch(`${API_BASE}/vendor-payments/status/${applicationId}?applicationType=${applicationType}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

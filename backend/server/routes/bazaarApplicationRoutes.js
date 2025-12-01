@@ -5,7 +5,8 @@ const {
   getMyApplications, 
   approveApplication, 
   rejectApplication, 
-  getPendingApplications 
+  getPendingApplications,
+  getAllBazaarApplications
 } = require('../controllers/bazaarApplicationController');
 const requireVendor = require('../middleware/requireVendor');
 const requireEventOffice = require('../middleware/requireEventOffice');
@@ -16,6 +17,7 @@ router.get('/my-applications', requireVendor, getMyApplications);
 
 // Event Office routes for managing applications
 router.get('/pending', requireEventOffice, getPendingApplications);
+router.get('/all', requireEventOffice, getAllBazaarApplications); // Get all applications (all statuses)
 router.post('/:applicationId/approve', requireEventOffice, approveApplication);
 router.post('/:applicationId/reject', requireEventOffice, rejectApplication);
 

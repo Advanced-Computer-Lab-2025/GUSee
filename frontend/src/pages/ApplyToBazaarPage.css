@@ -145,6 +145,123 @@
   gap: var(--space-4, 1rem);
 }
 
+/* Attendee ID Upload Styles */
+.attendee-id-upload {
+  margin-top: var(--space-2, 0.5rem);
+}
+
+.attendee-id-label {
+  display: block;
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin-bottom: var(--space-2, 0.5rem);
+}
+
+.required-asterisk {
+  color: #ef4444;
+  margin-left: 2px;
+}
+
+.attendee-id-upload-wrapper {
+  position: relative;
+}
+
+.attendee-id-input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+  top: 0;
+  left: 0;
+}
+
+.attendee-id-display {
+  border: 2px dashed var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  padding: var(--space-3, 0.75rem);
+  background-color: var(--bg-secondary, #f9fafb);
+  transition: all 0.3s ease;
+  min-height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.attendee-id-upload-wrapper:hover .attendee-id-display {
+  border-color: var(--primary, #3b82f6);
+  background-color: var(--primary-light, #eff6ff);
+}
+
+.attendee-id-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  color: var(--text-secondary, #6b7280);
+  text-align: center;
+}
+
+.attendee-id-placeholder svg {
+  color: var(--text-muted, #9ca3af);
+}
+
+.attendee-id-placeholder span {
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 500;
+}
+
+.attendee-id-placeholder small {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-muted, #9ca3af);
+}
+
+.attendee-id-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  width: 100%;
+}
+
+.attendee-id-preview-img {
+  max-width: 100%;
+  max-height: 150px;
+  border-radius: var(--radius-md, 0.5rem);
+  object-fit: contain;
+  border: 1px solid var(--border-light, #e5e7eb);
+}
+
+.attendee-id-preview-pdf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-3, 0.75rem);
+  background-color: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-light, #e5e7eb);
+  border-radius: var(--radius-md, 0.5rem);
+  min-width: 100px;
+}
+
+.attendee-id-preview-pdf svg {
+  color: var(--text-muted, #9ca3af);
+}
+
+.attendee-id-preview-pdf span {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-secondary, #6b7280);
+  font-weight: 500;
+}
+
+.attendee-id-preview-text {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--success, #10b981);
+  font-weight: 500;
+}
+
 .form-message {
   padding: var(--space-4, 1rem);
   border-radius: var(--radius-md, 0.5rem);

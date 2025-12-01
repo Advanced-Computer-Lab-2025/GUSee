@@ -4,7 +4,10 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import VendorHomePage from './VendorHomePage';
 import UpcomingBazaarsPage from './UpcomingBazaarsPage';
 import ApplyToBazaarPage from './ApplyToBazaarPage';
+import ApplyToBoothPage from './ApplyToBoothPage';
 import MyApplicationsPage from './MyApplicationsPage';
+import MyParticipationsPage from './MyParticipationsPage';
+import MyRequestsPage from './MyRequestsPage';
 import { Icons } from '../utils/icons';
 
 const VendorDashboard = () => {
@@ -22,10 +25,28 @@ const VendorDashboard = () => {
       path: '/vendor/upcoming-bazaars'
     },
     {
+      id: 'apply-booth',
+      label: 'Apply for Booth',
+      icon: Icons.storefront,
+      path: '/vendor/apply-booth'
+    },
+    {
       id: 'my-applications',
       label: 'My Applications',
       icon: Icons.list,
       path: '/vendor/my-applications'
+    },
+    {
+      id: 'my-participations',
+      label: 'My Participations',
+      icon: Icons.calendar,
+      path: '/vendor/my-participations'
+    },
+    {
+      id: 'my-requests',
+      label: 'My Requests',
+      icon: Icons.list,
+      path: '/vendor/my-requests'
     }
   ];
 
@@ -38,7 +59,10 @@ const VendorDashboard = () => {
       <Routes>
         <Route index element={<VendorHomePage />} />
         <Route path="upcoming-bazaars" element={<UpcomingBazaarsPage />} />
+        <Route path="apply-booth" element={<ApplyToBoothPage />} />
         <Route path="my-applications" element={<MyApplicationsPage />} />
+        <Route path="my-participations" element={<MyParticipationsPage />} />
+        <Route path="my-requests" element={<MyRequestsPage />} />
         <Route path="bazaars/:bazaarId/apply" element={<ApplyToBazaarPage />} />
         <Route path="*" element={<Navigate to="/vendor" replace />} />
       </Routes>

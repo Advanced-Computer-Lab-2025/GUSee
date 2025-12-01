@@ -182,13 +182,15 @@ const confirmStripePayment = async (req, res) => {
       // Send receipt email
       const user = await User.findById(userId);
       if (user && event) {
+        const eventName = event.name || event.type || 'Event';
         await sendPaymentReceiptEmail(
           user.email,
           `${user.firstName} ${user.lastName}`,
           payment.amount,
           payment.transactionId,
-          event.name,
-          payment.paidAt
+          eventName,
+          payment.paidAt,
+          payment.paymentMethod
         );
       }
 
@@ -301,13 +303,15 @@ const payWithWallet = async (req, res) => {
 
     // Send receipt email
     if (event) {
+      const eventName = event.name || event.type || 'Event';
       await sendPaymentReceiptEmail(
         user.email,
         `${user.firstName} ${user.lastName}`,
         amount,
         transactionId,
-        event.name,
-        payment.paidAt
+        eventName,
+        payment.paidAt,
+        'wallet'
       );
     }
 

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { registerForWorkshop, registerForTrip, registerForGymSession, getMyRegistrations } = require('../controllers/registrationController');
+const { registerForWorkshop, registerForTrip, registerForGymSession, getMyRegistrations, cancelRegistration } = require('../controllers/registrationController');
 const { getSession } = require('../middleware/sessionStore');
 const User = require('../models/User');
 
@@ -62,6 +62,7 @@ router.post('/workshops/:workshopId/register', requireRegistrationAuth, register
 router.post('/trips/:tripId/register', requireRegistrationAuth, registerForTrip);
 router.post('/gym-sessions/:gymSessionId/register', requireRegistrationAuth, registerForGymSession);
 router.get('/my-registrations', requireRegistrationAuth, getMyRegistrations);
+router.post('/cancel/:registrationId', requireRegistrationAuth, cancelRegistration);
 
 module.exports = router;
 

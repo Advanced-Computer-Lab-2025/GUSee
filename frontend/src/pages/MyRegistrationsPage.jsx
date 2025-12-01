@@ -15,6 +15,7 @@ const MyRegistrationsPage = () => {
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentStatuses, setPaymentStatuses] = useState({}); // { registrationId: { paymentStatus, amount, walletBalance } }
+  const [cancellingId, setCancellingId] = useState(null);
 
   useEffect(() => {
     fetchRegistrations();
@@ -86,6 +87,55 @@ const MyRegistrationsPage = () => {
     setTimeout(() => {
       fetchAllPaymentStatuses();
     }, 1000);
+  };
+
+  const handleCancelRegistration = async (registration) => {
+    if (!window.confirm(`Are you sure you want to cancel your registration for "${registration.name}"? ${registration.paymentStatus === 'paid' ? 'The payment will be refunded to your wallet.' : ''}`)) {
+      return;
+    }
+
+    try {
+      setCancellingId(registration.registrationId);
+      const response = await registrationAPI.cancelRegistration(registration.registrationId);
+      
+      if (response.success) {
+        alert(`Registration cancelled successfully.${response.refundedToWallet ? ` $${response.refundAmount.toFixed(2)} has been refunded to your wallet.` : ''}`);
+        // Refresh registrations
+        fetchRegistrations();
+        setTimeout(() => {
+          fetchAllPaymentStatuses();
+        }, 1000);
+      } else {
+        alert(response.message || 'Failed to cancel registration');
+      }
+    } catch (err) {
+      console.error('Error cancelling registration:', err);
+      alert(err.message || 'Server error cancelling registration');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const canCancelRegistration = (registration) => {
+    // Can only cancel if:
+    // 1. Registration is not already cancelled
+    // 2. Event is upcoming (not past)
+    // 3. Event is at least 2 weeks away
+    if (registration.registrationStatus === 'cancelled') {
+      return false;
+    }
+
+    if (registration.eventStatus === 'past') {
+      return false;
+    }
+
+    // Check if event is at least 2 weeks away
+    const eventStartDate = new Date(registration.startDate);
+    const now = new Date();
+    const twoWeeksFromNow = new Date(now);
+    twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
+
+    return eventStartDate >= twoWeeksFromNow;
   };
 
   const formatDate = (dateString) => {
@@ -218,6 +268,45 @@ const MyRegistrationsPage = () => {
                   <Icons.creditCard size={16} style={{ marginRight: '0.5rem' }} />
                   Pay ${registration.price.toFixed(2)}
                 </Button>
+              )}
+            </div>
+          )}
+
+          {/* Cancel Button */}
+          {canCancelRegistration(registration) && (
+            <div className="cancel-section" style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e0e0e0' }}>
+              <Button
+                variant="danger"
+                onClick={() => handleCancelRegistration(registration)}
+                disabled={cancellingId === registration.registrationId}
+                fullWidth
+              >
+                {cancellingId === registration.registrationId ? (
+                  <>
+                    <Icons.warning size={16} style={{ marginRight: '0.5rem' }} />
+                    Cancelling...
+                  </>
+                ) : (
+                  <>
+                    <Icons.close size={16} style={{ marginRight: '0.5rem' }} />
+                    Cancel Registration
+                  </>
+                )}
+              </Button>
+              <p style={{ fontSize: '0.875rem', color: '#666', marginTop: '0.5rem', textAlign: 'center' }}>
+                {registration.paymentStatus === 'paid' ? 'Refund will be added to your wallet' : 'Free event - no refund applicable'}
+              </p>
+            </div>
+          )}
+
+          {/* Cancelled Status */}
+          {registration.registrationStatus === 'cancelled' && (
+            <div className="cancelled-badge" style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#fff3cd', borderRadius: '4px', textAlign: 'center' }}>
+              <strong style={{ color: '#856404' }}>Registration Cancelled</strong>
+              {registration.paymentStatus === 'refunded' && (
+                <p style={{ fontSize: '0.875rem', color: '#856404', marginTop: '0.25rem' }}>
+                  Payment refunded to wallet
+                </p>
               )}
             </div>
           )}

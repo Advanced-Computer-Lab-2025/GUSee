@@ -27,6 +27,10 @@ const vendorBazaarApplicationSchema = new mongoose.Schema({
       required: true,
       lowercase: true,
       trim: true
+    },
+    idDocument: {
+      type: String,
+      required: true // ID document is required for each attendee
     }
   }],
   status: {

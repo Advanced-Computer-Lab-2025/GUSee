@@ -18,10 +18,33 @@ const vendorSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  taxCard: {
+    type: String,
+    required: false // Optional to allow existing vendors without this field to log in
+  },
+  logo: {
+    type: String,
+    required: false // Optional to allow existing vendors without this field to log in
+  },
   status: {
     type: String,
     enum: ['pending', 'active', 'blocked'],
-    default: 'active' // Vendors can sign up directly and are active by default
+    default: 'active' // Vendors are active immediately upon signup
+  },
+  wallet: {
+    balance: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    currency: {
+      type: String,
+      default: 'USD'
+    },
+    lastUpdated: {
+      type: Date,
+      default: Date.now
+    }
   },
   sessionId: {
     type: String,

@@ -3,6 +3,8 @@ const Workshop = require('../models/Workshop');
 const Trip = require('../models/Trip');
 const GymSession = require('../models/GymSession');
 const User = require('../models/User');
+const Payment = require('../models/Payment');
+const { sendCancellationConfirmationEmail } = require('../utils/emailService');
 const mongoose = require('mongoose');
 
 // Register for a workshop
@@ -665,10 +667,186 @@ const getMyRegistrations = async (req, res) => {
   }
 };
 
+// Cancel registration and refund to wallet
+const cancelRegistration = async (req, res) => {
+  try {
+    const { registrationId } = req.params;
+    const userId = req.user._id;
+
+    // Find registration
+    const registration = await EventRegistration.findById(registrationId)
+      .populate('registeredBy');
+
+    if (!registration) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Registration not found' 
+      });
+    }
+
+    // Verify user owns this registration
+    if (registration.registeredBy._id.toString() !== userId.toString()) {
+      return res.status(403).json({ 
+        success: false,
+        message: 'You can only cancel your own registrations' 
+      });
+    }
+
+    // Check if already cancelled
+    if (registration.status === 'cancelled') {
+      return res.status(400).json({ 
+        success: false,
+        message: 'This registration has already been cancelled' 
+      });
+    }
+
+    // Get event details to check start date
+    let event = null;
+    let eventStartDate = null;
+    let eventName = '';
+    
+    if (registration.eventType === 'workshop') {
+      event = await Workshop.findById(registration.eventId);
+      if (event) {
+        eventStartDate = event.startDate;
+        eventName = event.name;
+      }
+    } else if (registration.eventType === 'trip') {
+      event = await Trip.findById(registration.eventId);
+      if (event) {
+        eventStartDate = event.startDate;
+        eventName = event.name;
+      }
+    } else if (registration.eventType === 'gymSession') {
+      event = await GymSession.findById(registration.eventId);
+      if (event) {
+        // For gym sessions, combine date and time
+        const sessionDate = new Date(event.date);
+        if (event.time) {
+          const timeParts = event.time.split(':');
+          const hours = parseInt(timeParts[0], 10) || 0;
+          const minutes = parseInt(timeParts[1], 10) || 0;
+          sessionDate.setHours(hours, minutes, 0, 0);
+        }
+        eventStartDate = sessionDate;
+        eventName = `${event.type} Session`;
+      }
+    }
+
+    if (!event || !eventStartDate) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Event not found' 
+      });
+    }
+
+    // Check if event is at least 2 weeks away
+    const now = new Date();
+    const twoWeeksFromNow = new Date(now);
+    twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14); // Add 14 days
+
+    if (eventStartDate < twoWeeksFromNow) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Cancellation is only allowed if there are at least 2 weeks remaining until the event starts' 
+      });
+    }
+
+    // Get payment if exists
+    let payment = null;
+    let refundAmount = 0;
+    
+    if (registration.paymentId) {
+      payment = await Payment.findById(registration.paymentId);
+      if (payment && payment.status === 'completed') {
+        refundAmount = payment.amount;
+      }
+    }
+
+    // Refund to wallet if payment was made
+    if (refundAmount > 0) {
+      const user = await User.findById(userId);
+      if (!user) {
+        return res.status(404).json({ 
+          success: false,
+          message: 'User not found' 
+        });
+      }
+
+      // Add refund to wallet
+      user.wallet.balance = (user.wallet.balance || 0) + refundAmount;
+      user.wallet.lastUpdated = new Date();
+      await user.save();
+
+      // Update payment status
+      payment.status = 'refunded';
+      payment.refundedAt = new Date();
+      payment.refundReason = 'Registration cancelled by user';
+      await payment.save();
+
+      console.log(`✅ Refunded $${refundAmount} to wallet for user ${userId}`);
+    }
+
+    // Update registration status
+    registration.status = 'cancelled';
+    if (refundAmount > 0) {
+      registration.paymentStatus = 'refunded';
+    }
+    await registration.save();
+
+    // Decrement registeredCount on event
+    if (registration.eventType === 'workshop') {
+      await Workshop.updateOne(
+        { _id: registration.eventId },
+        { $inc: { registeredCount: -1 } }
+      );
+    } else if (registration.eventType === 'trip') {
+      await Trip.updateOne(
+        { _id: registration.eventId },
+        { $inc: { registeredCount: -1 } }
+      );
+    } else if (registration.eventType === 'gymSession') {
+      await GymSession.updateOne(
+        { _id: registration.eventId },
+        { $inc: { registeredCount: -1 } }
+      );
+    }
+
+    // Send cancellation confirmation email
+    const user = await User.findById(userId);
+    if (user && user.email) {
+      await sendCancellationConfirmationEmail(
+        user.email,
+        user.firstName || 'User',
+        eventName,
+        refundAmount,
+        eventStartDate
+      );
+    }
+
+    console.log(`✅ Registration ${registrationId} cancelled successfully`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Registration cancelled successfully',
+      refundAmount: refundAmount,
+      refundedToWallet: refundAmount > 0
+    });
+
+  } catch (err) {
+    console.error('Error cancelling registration:', err);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error cancelling registration' 
+    });
+  }
+};
+
 module.exports = {
   registerForWorkshop,
   registerForTrip,
   registerForGymSession,
-  getMyRegistrations
+  getMyRegistrations,
+  cancelRegistration
 };
 

@@ -46,6 +46,12 @@ const applyToBazaar = async (req, res) => {
         });
       }
 
+      if (!attendee.idDocument) {
+        return res.status(400).json({ 
+          message: 'ID document is required for each attendee' 
+        });
+      }
+
       // Basic email validation
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(attendee.email)) {
@@ -101,7 +107,8 @@ const applyToBazaar = async (req, res) => {
       boothSize: boothSize,
       attendees: attendees.map(att => ({
         name: att.name.trim(),
-        email: att.email.toLowerCase().trim()
+        email: att.email.toLowerCase().trim(),
+        idDocument: att.idDocument // Base64 encoded ID document
       })),
       status: 'pending'
     });
@@ -358,11 +365,76 @@ const getPendingApplications = async (req, res) => {
   }
 };
 
+// Get all vendor applications for bazaars (Event Office/Admin) - all statuses
+const getAllBazaarApplications = async (req, res) => {
+  try {
+    const applications = await VendorBazaarApplication.find({})
+      .populate('bazaarId', 'name startDate endDate location status description')
+      .populate('vendorId', 'companyName email taxCard logo')
+      .populate('approvedBy', 'firstName lastName email')
+      .populate('rejectedBy', 'firstName lastName email')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const formattedApplications = applications.map(app => ({
+      id: app._id,
+      bazaar: app.bazaarId ? {
+        id: app.bazaarId._id,
+        name: app.bazaarId.name,
+        startDate: app.bazaarId.startDate,
+        endDate: app.bazaarId.endDate,
+        location: app.bazaarId.location,
+        status: app.bazaarId.status,
+        description: app.bazaarId.description
+      } : null,
+      vendor: app.vendorId ? {
+        id: app.vendorId._id,
+        companyName: app.vendorId.companyName,
+        email: app.vendorId.email,
+        taxCard: app.vendorId.taxCard || null,
+        logo: app.vendorId.logo || null
+      } : null,
+      boothSize: app.boothSize,
+      attendees: app.attendees, // Includes name, email, and idDocument
+      status: app.status,
+      participationFee: app.participationFee || 0,
+      paymentStatus: app.paymentStatus || 'pending',
+      paymentDeadline: app.paymentDeadline,
+      approvedBy: app.approvedBy ? {
+        id: app.approvedBy._id,
+        name: `${app.approvedBy.firstName || ''} ${app.approvedBy.lastName || ''}`.trim(),
+        email: app.approvedBy.email
+      } : null,
+      rejectedBy: app.rejectedBy ? {
+        id: app.rejectedBy._id,
+        name: `${app.rejectedBy.firstName || ''} ${app.rejectedBy.lastName || ''}`.trim(),
+        email: app.rejectedBy.email
+      } : null,
+      approvedAt: app.approvedAt,
+      rejectedAt: app.rejectedAt,
+      rejectionReason: app.rejectionReason,
+      createdAt: app.createdAt,
+      updatedAt: app.updatedAt
+    }));
+
+    res.status(200).json({
+      success: true,
+      applications: formattedApplications,
+      total: formattedApplications.length
+    });
+
+  } catch (err) {
+    console.error('Error fetching all bazaar applications:', err);
+    res.status(500).json({ message: 'Server error fetching applications' });
+  }
+};
+
 module.exports = {
   applyToBazaar,
   getMyApplications,
   approveApplication,
   rejectApplication,
-  getPendingApplications
+  getPendingApplications,
+  getAllBazaarApplications
 };
 
