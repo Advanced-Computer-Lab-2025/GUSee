@@ -530,7 +530,42 @@ export const gymSessionAPI = {
     
     return handleResponse(response);
   },
+   
+  getGymSchedule: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/gym-sessions/schedule`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+
+    return handleResponse(response);
+  },
+
+  // ✅ register using the same fetch pattern
+  registerForSession: async (gymSessionId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/gym-sessions/${gymSessionId}/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+
+    return handleResponse(response);
+  }
 };
+
+
+
+
 
 export const courtAPI = {
   getAllCourts: async () => {

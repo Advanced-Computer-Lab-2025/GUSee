@@ -604,6 +604,125 @@ const cancelGymSession = async (req, res) => {
     });
   }
 };
+/// Register current user for a gym session (Student/Staff/TA/Professor)
+const registerForGymSession = async (req, res) => {
+  try {
+    const { gymSessionId } = req.params;
+
+    if (!gymSessionId || !mongoose.Types.ObjectId.isValid(gymSessionId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid gym session ID format'
+      });
+    }
+
+    const user = req.user;
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Not authenticated'
+      });
+    }
+
+    // Only Student, Staff, TA, Professor can register
+    const allowedRoles = ['student', 'staff', 'ta', 'professor'];
+    if (!allowedRoles.includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only students, staff, TAs, and professors can register for gym sessions.'
+      });
+    }
+
+    const gymSession = await GymSession.findById(gymSessionId);
+    if (!gymSession) {
+      return res.status(404).json({
+        success: false,
+        message: 'Gym session not found'
+      });
+    }
+
+    // Cannot register cancelled or completed sessions
+    if (gymSession.status === 'cancelled' || gymSession.status === 'completed') {
+      return res.status(400).json({
+        success: false,
+        message: `You cannot register for a ${gymSession.status} session.`
+      });
+    }
+
+    // Capacity check
+    const currentCount = gymSession.registeredCount || 0;
+    if (currentCount >= gymSession.maxParticipants) {
+      return res.status(400).json({
+        success: false,
+        message: 'This session is already full.'
+      });
+    }
+
+    // Check if user is already registered (EventRegistration is already used elsewhere)
+    const existing = await EventRegistration.findOne({
+      eventType: 'gymSession',
+      eventId: gymSessionId,
+      registeredBy: user._id,
+      status: 'registered'
+    });
+
+    if (existing) {
+      return res.status(200).json({
+        success: false,
+        message: 'You are already registered for this session.'
+      });
+    }
+
+    // Create registration document
+    const registrantName = user.firstName
+      ? `${user.firstName} ${user.lastName || ''}`.trim()
+      : (user.email || 'User');
+
+ const registration = new EventRegistration({
+  eventType: 'gymSession',
+  eventId: gymSessionId,
+  eventTypeModel: 'GymSession',   // REQUIRED
+
+  registrantName,                 // REQUIRED
+  registrantEmail: user.email,    // REQUIRED
+  registrantId: user._id.toString(), // REQUIRED
+  registrantRole: user.role,      // REQUIRED
+
+  registeredBy: user._id,
+  status: 'registered',
+  paymentStatus: 'not_required'
+});
+
+
+    await registration.save();
+
+    // Increment registeredCount on the session
+    gymSession.registeredCount = currentCount + 1;
+    await gymSession.save();
+
+    return res.status(201).json({
+      success: true,
+      message: 'You are registered for this gym session.',
+      session: {
+        id: gymSession._id,
+        date: gymSession.date,
+        time: gymSession.time,
+        duration: gymSession.duration,
+        type: gymSession.type,
+        maxParticipants: gymSession.maxParticipants,
+        registeredCount: gymSession.registeredCount,
+        status: gymSession.status
+      }
+    });
+  } catch (err) {
+    console.error('Error registering for gym session:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error during gym session registration'
+    });
+  }
+};
+
 
 module.exports = {
   createGymSession,
@@ -611,6 +730,7 @@ module.exports = {
   getGymSchedule,
   deleteGymSession,
   updateGymSession,
-  cancelGymSession
+  cancelGymSession,
+  registerForGymSession 
 };
 
