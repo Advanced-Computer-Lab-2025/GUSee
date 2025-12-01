@@ -391,6 +391,76 @@ GUC Events Office`;
   }
 };
 
+// Send QR codes to vendor for registered visitors
+const sendVendorQRCodesEmail = async (vendorEmail, vendorName, bazaarName, attendees) => {
+  const subject = `📱 QR Codes for Registered Visitors - ${bazaarName}`;
+  
+  let attendeesList = '';
+  attendees.forEach((attendee, index) => {
+    attendeesList += `
+${index + 1}. ${attendee.name} (${attendee.email})
+   QR Code: ${attendee.qrCode ? 'Attached below' : 'Not available'}
+`;
+  });
+
+  const text = `Dear ${vendorName},
+
+This email contains QR codes for all registered visitors who will be attending the bazaar "${bazaarName}".
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+REGISTERED VISITORS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${attendeesList}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+QR CODES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Please find the QR codes for each registered visitor attached to this email. These QR codes can be used to verify visitor access at the bazaar.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+IMPORTANT INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Each QR code is unique to the registered visitor
+- QR codes should be scanned at the bazaar entrance
+- Please keep this information confidential
+- If you have any questions, please contact the Events Office
+
+Best regards,
+GUC Events Office`;
+
+  // Prepare attachments
+  const attachments = [];
+  attendees.forEach((attendee) => {
+    if (attendee.qrCode && attendee.qrCode.includes('base64,')) {
+      const base64Data = attendee.qrCode.split('base64,')[1];
+      attachments.push({
+        filename: `QR_${attendee.name.replace(/[^a-z0-9]/gi, '_')}_${bazaarName.replace(/[^a-z0-9]/gi, '_')}.png`,
+        content: base64Data,
+        encoding: 'base64',
+        contentType: 'image/png'
+      });
+    }
+  });
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM,
+    to: vendorEmail,
+    subject: subject,
+    text: text,
+    attachments: attachments
+  };
+
+  try {
+    console.log(`🔧 Sending QR codes email to vendor: ${vendorEmail}`);
+    const result = await transporter.sendMail(mailOptions);
+    console.log(`✅ QR codes email sent successfully to: ${vendorEmail}`);
+    return true;
+  } catch (error) {
+    console.error('❌ Error sending QR codes email:', error);
+    return false;
+  }
+};
+
 // Send cancellation confirmation email
 const sendCancellationConfirmationEmail = async (email, username, eventName, refundAmount, eventStartDate) => {
   const formattedEventDate = new Date(eventStartDate).toLocaleDateString('en-US', {
@@ -479,5 +549,6 @@ module.exports = {
   sendVendorApplicationRejectedEmail,
   sendCertificateEmail,
   sendGymSessionUpdateEmail,
-  sendCancellationConfirmationEmail
+  sendCancellationConfirmationEmail,
+  sendVendorQRCodesEmail
 };

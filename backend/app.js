@@ -21,6 +21,9 @@ const exportRoutes = require('./server/routes/exportRoutes');
 const reportRoutes = require('./server/routes/reportRoutes');
 const archiveRoutes = require('./server/routes/archiveRoutes');
 const qrCodeRoutes = require('./server/routes/qrCodeRoutes');
+const vendorApplicationRoutes = require('./server/routes/vendorApplicationRoutes');
+const loyaltyProgramRoutes = require('./server/routes/loyaltyProgramRoutes');
+const pollRoutes = require('./server/routes/pollRoutes');
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -69,6 +72,9 @@ app.use('/api/export', exportRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/archive', archiveRoutes);
 app.use('/api/qrcode', qrCodeRoutes);
+app.use('/api/vendor-applications', vendorApplicationRoutes);
+app.use('/api/loyalty-program', loyaltyProgramRoutes);
+app.use('/api/polls', pollRoutes);
 
 app.get('/', (req, res) => {
   res.send('Backend is running!');

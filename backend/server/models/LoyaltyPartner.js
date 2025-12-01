@@ -1,6 +1,11 @@
 const mongoose = require('mongoose');
 
 const loyaltyPartnerSchema = new mongoose.Schema({
+  vendorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Vendor',
+    required: false // Can be created by Event Office or by vendor application
+  },
   name: {
     type: String,
     required: true,
@@ -22,6 +27,25 @@ const loyaltyPartnerSchema = new mongoose.Schema({
     type: String, // e.g., "10% off", "Buy 1 Get 1"
     trim: true
   },
+  discountRate: {
+    type: Number, // Percentage discount (e.g., 10 for 10%)
+    min: 0,
+    max: 100
+  },
+  promoCode: {
+    type: String,
+    trim: true,
+    uppercase: true
+  },
+  termsAndConditions: {
+    type: String,
+    trim: true
+  },
+  status: {
+    type: String,
+    enum: ['active', 'inactive', 'cancelled'],
+    default: 'active'
+  },
   category: {
     type: String,
     enum: ['restaurant', 'retail', 'services', 'entertainment', 'other'],
@@ -30,7 +54,7 @@ const loyaltyPartnerSchema = new mongoose.Schema({
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: false // Can be created by vendor or Event Office
   },
   createdAt: {
     type: Date,
@@ -39,6 +63,9 @@ const loyaltyPartnerSchema = new mongoose.Schema({
   updatedAt: {
     type: Date,
     default: Date.now
+  },
+  cancelledAt: {
+    type: Date
   }
 });
 
