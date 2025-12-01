@@ -2,7 +2,8 @@ const VendorBazaarApplication = require('../models/VendorBazaarApplication');
 const Bazaar = require('../models/Bazaar');
 const Vendor = require('../models/Vendor');
 const { calculateBazaarFee } = require('../utils/feeCalculator');
-const { sendVendorApplicationAcceptedEmail, sendVendorApplicationRejectedEmail } = require('../utils/emailService');
+const { sendVendorApplicationAcceptedEmail, sendVendorApplicationRejectedEmail, sendVendorQRCodesEmail } = require('../utils/emailService');
+const QRCode = require('qrcode');
 const { sendNotificationsToUsers } = require('../utils/notificationHelper');
 
 // Apply to join a bazaar
@@ -258,6 +259,59 @@ const approveApplication = async (req, res) => {
         participationFee,
         paymentDeadline
       );
+    }
+
+    // Generate QR codes for each attendee and email to vendor
+    try {
+      if (application.attendees && application.attendees.length > 0 && vendor && vendor.email) {
+        const attendeesWithQR = await Promise.all(application.attendees.map(async (attendee) => {
+          const qrData = {
+            type: 'visitor',
+            applicationType: 'bazaar',
+            applicationId: application._id.toString(),
+            attendeeName: attendee.name,
+            attendeeEmail: attendee.email,
+            eventName: bazaar.name,
+            generatedAt: new Date().toISOString()
+          };
+
+          try {
+            const qrCodeDataURL = await QRCode.toDataURL(JSON.stringify(qrData), {
+              errorCorrectionLevel: 'M',
+              type: 'image/png',
+              quality: 0.92,
+              margin: 1,
+              color: { dark: '#000000', light: '#FFFFFF' },
+              width: 300
+            });
+
+            return {
+              name: attendee.name,
+              email: attendee.email,
+              qrCode: qrCodeDataURL
+            };
+          } catch (qrErr) {
+            console.error(`Error generating QR for attendee ${attendee.name}:`, qrErr);
+            return { name: attendee.name, email: attendee.email, qrCode: null };
+          }
+        }));
+
+        const qrEmailSent = await sendVendorQRCodesEmail(
+          vendor.email,
+          vendor.companyName,
+          bazaar.name,
+          attendeesWithQR
+        );
+
+        if (!qrEmailSent) {
+          console.warn(`⚠️ Failed to send QR codes email to vendor ${vendor.email} for bazaar ${bazaar.name}`);
+        } else {
+          console.log(`✅ QR codes emailed to vendor ${vendor.companyName} (${vendor.email}) for bazaar ${bazaar.name}`);
+        }
+      }
+    } catch (qrSendErr) {
+      console.error('Error generating/sending QR codes to vendor:', qrSendErr);
+      // Do not fail approval if QR sending fails
     }
 
     console.log(`✅ Vendor application approved: ${vendor?.companyName} for ${bazaar.name}, fee: $${participationFee}`);
