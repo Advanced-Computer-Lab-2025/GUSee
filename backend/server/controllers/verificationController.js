@@ -1,15 +1,20 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const { sendVerificationEmail } = require('../utils/emailService'); 
 
 // Verify email 
 const verifyEmail = async (req, res) => {
   try {
-    const { userId } = req.query;
+    const userId = req.query.userId || req.params.userId || req.body.userId;
 
     console.log('🔍 Verification attempt for user ID:', userId);
 
     if (!userId) {
       return res.status(400).json({ message: 'User ID is required' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: 'Invalid user ID format' });
     }
 
     const user = await User.findById(userId);

@@ -102,11 +102,24 @@ const RegistrationRequestsPage = () => {
 
   const getRoleLabel = (role) => {
     const roleMap = {
+      'student': 'Student',
       'staff': 'Staff',
       'ta': 'TA',
       'professor': 'Professor'
     };
     return roleMap[role] || role;
+  };
+
+  const getRoleOptionsForRequest = (request) => {
+    if (!request) return [];
+    if (request.requestedRole === 'student') {
+      return [{ value: 'student', label: 'Student' }];
+    }
+    return [
+      { value: 'staff', label: 'Staff' },
+      { value: 'ta', label: 'TA' },
+      { value: 'professor', label: 'Professor' }
+    ];
   };
 
   const formatDate = (dateString) => {
@@ -235,11 +248,7 @@ const RegistrationRequestsPage = () => {
             <Select
               value={assignedRole}
               onChange={(e) => setAssignedRole(e.target.value)}
-              options={[
-                { value: 'staff', label: 'Staff' },
-                { value: 'ta', label: 'TA' },
-                { value: 'professor', label: 'Professor' }
-              ]}
+              options={getRoleOptionsForRequest(selectedRequest)}
               required
             />
             <p className="form-hint">The user will receive a verification email after approval.</p>

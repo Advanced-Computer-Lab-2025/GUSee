@@ -467,7 +467,7 @@ const getPendingRegistrationRequests = async (req, res) => {
   try {
     const requests = await RegistrationRequest.find({
       status: 'pending',
-      requestedRole: { $in: ['staff', 'ta', 'professor'] }
+      requestedRole: { $in: ['student', 'staff', 'ta', 'professor'] }
     })
       .sort({ createdAt: -1 })
       .select('-password'); // Don't send password
@@ -489,16 +489,22 @@ const approveRegistrationRequest = async (req, res) => {
     const { assignedRole } = req.body;
 
     // Validate assignedRole
-    if (!assignedRole || !['staff', 'ta', 'professor'].includes(assignedRole)) {
+    const allowedRoles = ['student', 'staff', 'ta', 'professor'];
+    if (!assignedRole || !allowedRoles.includes(assignedRole)) {
       return res.status(400).json({ 
-        message: 'assignedRole is required and must be one of: staff, ta, professor' 
+        message: `assignedRole is required and must be one of: ${allowedRoles.join(', ')}` 
       });
     }
-
     // Find the registration request
     const registrationRequest = await RegistrationRequest.findById(requestId);
     if (!registrationRequest) {
       return res.status(404).json({ message: 'Registration request not found' });
+    }
+
+    if (assignedRole === 'student' && registrationRequest.requestedRole !== 'student') {
+      return res.status(400).json({ 
+        message: 'Only student requests can be approved with a student role' 
+      });
     }
 
     if (registrationRequest.status !== 'pending') {
