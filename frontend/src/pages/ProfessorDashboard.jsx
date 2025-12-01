@@ -6,6 +6,7 @@ import CreateWorkshopPage from './CreateWorkshopPage';
 import AllEventsPage from './AllEventsPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import MyWorkshopsPage from './MyWorkshopsPage';
+import WorkshopParticipantsPage from './WorkshopParticipantsPage';
 import GymSchedulePage from './GymSchedulePage';
 import WalletPage from './WalletPage';
 import FavoritesPage from './FavoritesPage';
@@ -75,6 +76,7 @@ const ProfessorDashboard = () => {
         <Route path="registrations" element={<MyRegistrationsPage />} />
         <Route path="create-workshop" element={<CreateWorkshopPage />} />
         <Route path="my-workshops" element={<MyWorkshopsPage />} />
+        <Route path="workshops/:workshopId/participants" element={<WorkshopParticipantsPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="wallet" element={<WalletPage />} />
         <Route path="favorites" element={<FavoritesPage />} />

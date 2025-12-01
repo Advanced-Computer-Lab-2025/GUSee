@@ -1,5 +1,8 @@
 const GymSession = require('../models/GymSession');
 const User = require('../models/User');
+const EventRegistration = require('../models/EventRegistration');
+const { sendNotificationsToUsers } = require('../utils/notificationHelper');
+const { sendGymSessionUpdateEmail } = require('../utils/emailService');
 // Note: Gym sessions don't have registrations yet, but we'll check for future registrations
 
 // Create a new gym session
@@ -111,6 +114,22 @@ const createGymSession = async (req, res) => {
     });
 
     await gymSession.save();
+
+    // Send notifications to eligible users about the new event
+    try {
+      const sessionName = `${type.charAt(0).toUpperCase() + type.slice(1)} Session`;
+      await sendNotificationsToUsers(
+        ['student', 'staff', 'ta', 'professor', 'event_office'],
+        'new_event',
+        'New Event: Gym Session',
+        `A new gym session "${sessionName}" has been added. Check it out!`,
+        'gymSession',
+        gymSession._id
+      );
+    } catch (notifErr) {
+      console.error('Error sending new event notifications:', notifErr);
+      // Don't fail the creation if notification fails
+    }
 
     console.log(`✅ Gym session created: ${type} on ${date} at ${time} by ${req.user.email}`);
 
@@ -286,18 +305,54 @@ const deleteGymSession = async (req, res) => {
       return res.status(404).json({ message: 'Gym session not found' });
     }
 
-    // Gym sessions don't have registrations yet, so we can delete them directly
-    // But we'll check registeredCount field if it exists
-    if (gymSession.registeredCount > 0) {
-      return res.status(400).json({ 
-        message: `Cannot delete gym session. There are ${gymSession.registeredCount} registration(s) for this session.` 
-      });
+    // Get all registrations for this gym session
+    const registrations = await EventRegistration.find({
+      eventType: 'gymSession',
+      eventId: gymSessionId,
+      status: { $in: ['registered'] } // Only active registrations
+    }).populate('registeredBy', 'firstName lastName email');
+
+    // Send cancellation emails to all registered users
+    if (registrations.length > 0) {
+      const sessionName = `${gymSession.type.charAt(0).toUpperCase() + gymSession.type.slice(1)} Session`;
+      const oldDate = gymSession.date;
+      const oldTime = gymSession.time;
+
+      for (const registration of registrations) {
+        if (registration.registeredBy && registration.registeredBy.email) {
+          const userName = registration.registeredBy.firstName 
+            ? `${registration.registeredBy.firstName} ${registration.registeredBy.lastName || ''}`.trim()
+            : registration.registrantName || 'User';
+          
+          try {
+            await sendGymSessionUpdateEmail(
+              registration.registeredBy.email,
+              userName,
+              sessionName,
+              'cancelled',
+              oldDate,
+              null,
+              oldTime,
+              null
+            );
+          } catch (emailErr) {
+            console.error(`Error sending cancellation email to ${registration.registeredBy.email}:`, emailErr);
+            // Continue with other emails even if one fails
+          }
+        }
+      }
+
+      // Update all registrations to cancelled status
+      await EventRegistration.updateMany(
+        { eventType: 'gymSession', eventId: gymSessionId, status: 'registered' },
+        { status: 'cancelled' }
+      );
     }
 
     // Delete the gym session
     await GymSession.findByIdAndDelete(gymSessionId);
 
-    console.log(`🗑️ Gym session deleted: ${gymSession.type} on ${gymSession.date} by ${req.user.email}`);
+    console.log(`🗑️ Gym session deleted: ${gymSession.type} on ${gymSession.date} by ${req.user.email}. ${registrations.length} users notified.`);
 
     res.status(200).json({
       success: true,
@@ -409,12 +464,53 @@ const updateGymSession = async (req, res) => {
     }
     gymSession.status = status;
 
+    // Store old values for email notification
+    const oldDate = gymSession.date;
+    const oldTime = gymSession.time;
+
     // Update updatedAt timestamp
     gymSession.updatedAt = Date.now();
 
     await gymSession.save();
 
-    console.log(`✅ Gym session updated: ${gymSession.type} on ${date} at ${time} by ${req.user.email}`);
+    // Get all registrations for this gym session and send update emails
+    const registrations = await EventRegistration.find({
+      eventType: 'gymSession',
+      eventId: gymSessionId,
+      status: { $in: ['registered'] } // Only active registrations
+    }).populate('registeredBy', 'firstName lastName email');
+
+    if (registrations.length > 0) {
+      const sessionName = `${gymSession.type.charAt(0).toUpperCase() + gymSession.type.slice(1)} Session`;
+      const newDate = gymSession.date;
+      const newTime = gymSession.time;
+
+      for (const registration of registrations) {
+        if (registration.registeredBy && registration.registeredBy.email) {
+          const userName = registration.registeredBy.firstName 
+            ? `${registration.registeredBy.firstName} ${registration.registeredBy.lastName || ''}`.trim()
+            : registration.registrantName || 'User';
+          
+          try {
+            await sendGymSessionUpdateEmail(
+              registration.registeredBy.email,
+              userName,
+              sessionName,
+              'edited',
+              oldDate,
+              newDate,
+              oldTime,
+              newTime
+            );
+          } catch (emailErr) {
+            console.error(`Error sending update email to ${registration.registeredBy.email}:`, emailErr);
+            // Continue with other emails even if one fails
+          }
+        }
+      }
+    }
+
+    console.log(`✅ Gym session updated: ${gymSession.type} on ${date} at ${time} by ${req.user.email}. ${registrations.length} users notified.`);
 
     res.status(200).json({
       success: true,

@@ -895,6 +895,21 @@ export const workshopAPI = {
     
     return handleResponse(response);
   },
+
+  getWorkshopParticipants: async (workshopId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/workshops/${workshopId}/participants`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const eventAPI = {
@@ -1053,6 +1068,233 @@ export const ratingAPI = {
       },
       credentials: 'include',
       body: JSON.stringify(ratingData),
+    });
+    
+    return handleResponse(response);
+  },
+
+  getAllRatings: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/ratings/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  deleteRating: async (ratingId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/ratings/${ratingId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const notificationAPI = {
+  getMyNotifications: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/notifications/my-notifications`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+  getUnreadCount: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/notifications/unread-count`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+  markAsRead: async (notificationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/notifications/${notificationId}/read`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+  markAllAsRead: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/notifications/mark-all-read`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+  deleteNotification: async (notificationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+};
+
+export const exportAPI = {
+  exportEventRegistrations: async (eventType, eventId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/export/events/${eventType}/${eventId}/registrations`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ message: 'Export failed' }));
+      throw new Error(errorData.message || 'Export failed');
+    }
+
+    // Get the blob for file download
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = response.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g, '') || `registrations_${eventType}_${eventId}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+
+    return { success: true, message: 'Export successful' };
+  },
+};
+
+export const archiveAPI = {
+  archiveEvent: async (eventType, eventId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/archive/${eventType}/${eventId}/archive`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+  
+  unarchiveEvent: async (eventType, eventId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/archive/${eventType}/${eventId}/unarchive`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const qrCodeAPI = {
+  generateQRCode: async (bazaarId, visitorInfo) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/qrcode/bazaar/${bazaarId}/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(visitorInfo),
+    });
+    
+    return handleResponse(response);
+  },
+};
+
+export const reportAPI = {
+  getAttendeesReport: async (filters = {}) => {
+    const sessionId = getSessionId();
+    const queryParams = new URLSearchParams();
+    
+    if (filters.eventType) queryParams.append('eventType', filters.eventType);
+    if (filters.eventName) queryParams.append('eventName', filters.eventName);
+    if (filters.startDate) queryParams.append('startDate', filters.startDate);
+    if (filters.endDate) queryParams.append('endDate', filters.endDate);
+
+    const response = await fetch(`${API_BASE}/reports/attendees?${queryParams.toString()}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+  
+  getSalesReport: async (filters = {}) => {
+    const sessionId = getSessionId();
+    const queryParams = new URLSearchParams();
+    
+    if (filters.eventType) queryParams.append('eventType', filters.eventType);
+    if (filters.startDate) queryParams.append('startDate', filters.startDate);
+    if (filters.endDate) queryParams.append('endDate', filters.endDate);
+    if (filters.sortBy) queryParams.append('sortBy', filters.sortBy);
+
+    const response = await fetch(`${API_BASE}/reports/sales?${queryParams.toString()}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
     });
     
     return handleResponse(response);

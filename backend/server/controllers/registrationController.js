@@ -26,6 +26,13 @@ const registerForWorkshop = async (req, res) => {
       return res.status(404).json({ message: 'Workshop not found' });
     }
 
+    // Check if workshop is archived
+    if (workshop.archived) {
+      return res.status(400).json({ 
+        message: 'This workshop has been archived and is no longer available for registration' 
+      });
+    }
+
     // Check if workshop is approved/published
     if (workshop.status === 'pending' || workshop.status === 'rejected') {
       return res.status(400).json({ 
@@ -70,6 +77,15 @@ const registerForWorkshop = async (req, res) => {
       return res.status(403).json({ 
         message: 'Only students, staff, TA, and professors can register for workshops' 
       });
+    }
+
+    // Check if user's role is allowed for this workshop
+    if (workshop.allowedRoles && workshop.allowedRoles.length > 0) {
+      if (!workshop.allowedRoles.includes(userRole)) {
+        return res.status(403).json({ 
+          message: `This workshop is restricted to: ${workshop.allowedRoles.join(', ')}. Your role (${userRole}) is not allowed.` 
+        });
+      }
     }
 
     // Check for duplicate registration
@@ -169,8 +185,15 @@ const registerForTrip = async (req, res) => {
       return res.status(404).json({ message: 'Trip not found' });
     }
 
-    // Check if trip is available (not archived)
-    if (trip.status === 'archived' || trip.status === 'cancelled') {
+    // Check if trip is archived
+    if (trip.archived) {
+      return res.status(400).json({ 
+        message: 'This trip has been archived and is no longer available for registration' 
+      });
+    }
+
+    // Check if trip is available (not cancelled)
+    if (trip.status === 'cancelled') {
       return res.status(400).json({ 
         message: 'This trip is not available for registration' 
       });
@@ -213,6 +236,15 @@ const registerForTrip = async (req, res) => {
       return res.status(403).json({ 
         message: 'Only students, staff, TA, and professors can register for trips' 
       });
+    }
+
+    // Check if user's role is allowed for this trip
+    if (trip.allowedRoles && trip.allowedRoles.length > 0) {
+      if (!trip.allowedRoles.includes(userRole)) {
+        return res.status(403).json({ 
+          message: `This trip is restricted to: ${trip.allowedRoles.join(', ')}. Your role (${userRole}) is not allowed.` 
+        });
+      }
     }
 
     // Check for duplicate registration
@@ -344,6 +376,13 @@ const registerForGymSession = async (req, res) => {
       registeredCount: gymSession.registeredCount
     });
 
+    // Check if gym session is archived
+    if (gymSession.archived) {
+      return res.status(400).json({ 
+        message: 'This gym session has been archived and is no longer available for registration' 
+      });
+    }
+
     // Check if gym session is available (not cancelled)
     if (gymSession.status === 'cancelled' || gymSession.status === 'completed') {
       return res.status(400).json({ 
@@ -462,6 +501,15 @@ const registerForGymSession = async (req, res) => {
       return res.status(403).json({ 
         message: 'Only students, staff, TA, and professors can register for gym sessions' 
       });
+    }
+
+    // Check if user's role is allowed for this gym session
+    if (gymSession.allowedRoles && gymSession.allowedRoles.length > 0) {
+      if (!gymSession.allowedRoles.includes(userRole)) {
+        return res.status(403).json({ 
+          message: `This gym session is restricted to: ${gymSession.allowedRoles.join(', ')}. Your role (${userRole}) is not allowed.` 
+        });
+      }
     }
 
     // Check for duplicate registration

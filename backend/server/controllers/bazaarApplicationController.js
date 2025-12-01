@@ -3,6 +3,7 @@ const Bazaar = require('../models/Bazaar');
 const Vendor = require('../models/Vendor');
 const { calculateBazaarFee } = require('../utils/feeCalculator');
 const { sendVendorApplicationAcceptedEmail, sendVendorApplicationRejectedEmail } = require('../utils/emailService');
+const { sendNotificationsToUsers } = require('../utils/notificationHelper');
 
 // Apply to join a bazaar
 const applyToBazaar = async (req, res) => {
@@ -114,6 +115,21 @@ const applyToBazaar = async (req, res) => {
     });
 
     await application.save();
+
+    // Send notification to event office and admin about pending vendor request
+    try {
+      await sendNotificationsToUsers(
+        ['event_office', 'admin'],
+        'vendor_application_pending',
+        'New Vendor Application - Bazaar',
+        `A new vendor application has been submitted by ${vendor.companyName} for the bazaar "${bazaar.name}". Please review.`,
+        'bazaar_application',
+        application._id
+      );
+    } catch (notifErr) {
+      console.error('Error sending vendor application notification:', notifErr);
+      // Don't fail the application if notification fails
+    }
 
     console.log(`✅ Bazaar application submitted: ${vendor.companyName} for ${bazaar.name}`);
 

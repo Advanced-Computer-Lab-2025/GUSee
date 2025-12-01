@@ -2,6 +2,7 @@ const VendorBoothApplication = require('../models/VendorBoothApplication');
 const Vendor = require('../models/Vendor');
 const { calculateBoothFee } = require('../utils/feeCalculator');
 const { sendVendorApplicationAcceptedEmail, sendVendorApplicationRejectedEmail } = require('../utils/emailService');
+const { sendNotificationsToUsers } = require('../utils/notificationHelper');
 
 // Apply for a booth in platform
 const applyForBooth = async (req, res) => {
@@ -144,6 +145,21 @@ const applyForBooth = async (req, res) => {
     });
 
     await application.save();
+
+    // Send notification to event office and admin about pending vendor request
+    try {
+      await sendNotificationsToUsers(
+        ['event_office', 'admin'],
+        'vendor_application_pending',
+        'New Vendor Application - Booth',
+        `A new vendor application has been submitted by ${vendor.companyName} for a booth setup at ${location}. Please review.`,
+        'bazaar_application', // Reusing this type for booth applications too
+        application._id
+      );
+    } catch (notifErr) {
+      console.error('Error sending vendor application notification:', notifErr);
+      // Don't fail the application if notification fails
+    }
 
     console.log(`✅ Booth application submitted: ${vendor.companyName} for ${durationWeeks} week(s) at ${location}`);
 

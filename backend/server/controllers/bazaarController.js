@@ -4,6 +4,7 @@ const Conference = require('../models/Conference');
 const User = require('../models/User');
 const VendorBazaarApplication = require('../models/VendorBazaarApplication');
 const EventRegistration = require('../models/EventRegistration');
+const { sendNotificationsToUsers } = require('../utils/notificationHelper');
 const mongoose = require('mongoose');
 
 // Create a new bazaar
@@ -88,6 +89,21 @@ const createBazaar = async (req, res) => {
     });
 
     await bazaar.save();
+
+    // Send notifications to eligible users about the new event
+    try {
+      await sendNotificationsToUsers(
+        ['student', 'staff', 'ta', 'professor', 'event_office'],
+        'new_event',
+        'New Event: Bazaar',
+        `A new bazaar "${bazaar.name}" has been added. Check it out!`,
+        'bazaar',
+        bazaar._id
+      );
+    } catch (notifErr) {
+      console.error('Error sending new event notifications:', notifErr);
+      // Don't fail the creation if notification fails
+    }
 
     console.log(`✅ Bazaar created: ${bazaar.name} by ${req.user.email}`);
 
@@ -211,6 +227,21 @@ const createTrip = async (req, res) => {
 
     await trip.save();
 
+    // Send notifications to eligible users about the new event
+    try {
+      await sendNotificationsToUsers(
+        ['student', 'staff', 'ta', 'professor', 'event_office'],
+        'new_event',
+        'New Event: Trip',
+        `A new trip "${trip.name}" has been added. Check it out!`,
+        'trip',
+        trip._id
+      );
+    } catch (notifErr) {
+      console.error('Error sending new event notifications:', notifErr);
+      // Don't fail the creation if notification fails
+    }
+
     console.log(`✅ Trip created: ${trip.name} by ${req.user.email}`);
 
     res.status(201).json({
@@ -331,6 +362,21 @@ const createConference = async (req, res) => {
     });
 
     await conference.save();
+
+    // Send notifications to eligible users about the new event
+    try {
+      await sendNotificationsToUsers(
+        ['student', 'staff', 'ta', 'professor', 'event_office'],
+        'new_event',
+        'New Event: Conference',
+        `A new conference "${conference.name}" has been added. Check it out!`,
+        'conference',
+        conference._id
+      );
+    } catch (notifErr) {
+      console.error('Error sending new event notifications:', notifErr);
+      // Don't fail the creation if notification fails
+    }
 
     console.log(`✅ Conference created: ${conference.name} by ${req.user.email}`);
 

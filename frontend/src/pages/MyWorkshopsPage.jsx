@@ -444,8 +444,18 @@ const MyWorkshopsPage = () => {
 
                 {workshop.editRequestReason && (
                   <div className="workshop-field edit-request-reason">
-                    <strong>Edit Request Reason:</strong>
-                    <p>{workshop.editRequestReason}</p>
+                    <strong>Edit Request Details:</strong>
+                    <p><strong>Reason:</strong> {workshop.editRequestReason}</p>
+                    {workshop.editRequestedAt && (
+                      <p><strong>Requested At:</strong> {formatDate(workshop.editRequestedAt)}</p>
+                    )}
+                    {workshop.editRequestedBy && (
+                      <p><strong>Requested By:</strong> {
+                        typeof workshop.editRequestedBy === 'object' && workshop.editRequestedBy
+                          ? `${workshop.editRequestedBy.firstName || ''} ${workshop.editRequestedBy.lastName || ''}`.trim() || workshop.editRequestedBy.email || 'Events Office'
+                          : 'Events Office'
+                      }</p>
+                    )}
                   </div>
                 )}
 
@@ -477,6 +487,15 @@ const MyWorkshopsPage = () => {
                 >
                   <Icons.edit size={16} style={{ marginRight: '0.5rem' }} />
                   Edit Workshop
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => window.location.href = `/professor/workshops/${workshop._id || workshop.id}/participants`}
+                  fullWidth
+                  style={{ marginTop: '0.5rem' }}
+                >
+                  <Icons.people size={16} style={{ marginRight: '0.5rem' }} />
+                  View Participants ({workshop.registeredCount || 0}/{workshop.capacity})
                 </Button>
               </div>
             </Card>

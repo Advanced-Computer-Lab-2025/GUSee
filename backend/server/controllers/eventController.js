@@ -21,9 +21,9 @@ const getAllEvents = async (req, res) => {
     let gymSessions = [];
 
     try {
-      // Get all bazaars (past, ongoing, and upcoming) - exclude only 'archived' status
+      // Get all bazaars (past, ongoing, and upcoming) - exclude archived
       bazaars = await Bazaar.find({
-        status: { $ne: 'archived' } // Exclude archived, show all other statuses (past, ongoing, upcoming)
+        archived: { $ne: true } // Exclude archived events
       })
         .sort({ startDate: 1 })
         .lean();
@@ -52,9 +52,9 @@ const getAllEvents = async (req, res) => {
     }
 
     try {
-      // Get all trips (past, ongoing, and upcoming) - exclude only 'archived' status
+      // Get all trips (past, ongoing, and upcoming) - exclude archived
       trips = await Trip.find({
-        status: { $ne: 'archived' } // Exclude archived, show all other statuses (past, ongoing, upcoming)
+        archived: { $ne: true } // Exclude archived events
       })
         .sort({ startDate: 1 })
         .lean();
@@ -82,9 +82,9 @@ const getAllEvents = async (req, res) => {
     }
 
     try {
-      // Get all conferences (past, ongoing, and upcoming) - exclude only 'archived' status
+      // Get all conferences (past, ongoing, and upcoming) - exclude archived
       conferences = await Conference.find({
-        status: { $ne: 'archived' } // Exclude archived, show all other statuses (past, ongoing, upcoming)
+        archived: { $ne: true } // Exclude archived events
       })
         .sort({ startDate: 1 })
         .lean();
@@ -134,11 +134,17 @@ const getAllEvents = async (req, res) => {
       let workshopQuery = {};
       if (userRole === 'event_office' || userRole === 'admin') {
         // Event Office and Admin can see all workshops except archived and rejected
-        workshopQuery = { status: { $nin: ['archived', 'rejected'] } };
+        workshopQuery = { 
+          archived: { $ne: true },
+          status: { $ne: 'rejected' }
+        };
         console.log('📅 [GET ALL EVENTS] Event Office/Admin: showing all workshops except archived/rejected');
       } else {
         // Regular users can only see approved workshops and those with active statuses
-        workshopQuery = { status: { $in: ['approved', 'upcoming', 'ongoing', 'completed'] } };
+        workshopQuery = { 
+          archived: { $ne: true },
+          status: { $in: ['approved', 'upcoming', 'ongoing', 'completed'] }
+        };
         console.log('📅 [GET ALL EVENTS] Regular user: showing only approved/upcoming/ongoing/completed workshops');
       }
       
@@ -194,6 +200,7 @@ const getAllEvents = async (req, res) => {
     try {
       // Get all gym sessions (past, ongoing, and upcoming) - exclude only 'cancelled' status
       gymSessions = await GymSession.find({
+        archived: { $ne: true }, // Exclude archived events
         status: { $ne: 'cancelled' } // Exclude cancelled, show all other statuses
       })
         .sort({ date: 1, time: 1 })

@@ -15,6 +15,12 @@ const courtRoutes = require('./server/routes/courtRoutes');
 const boothApplicationRoutes = require('./server/routes/boothApplicationRoutes');
 const vendorParticipationRoutes = require('./server/routes/vendorParticipationRoutes');
 const favoriteRoutes = require('./server/routes/favoriteRoutes');
+const notificationRoutes = require('./server/routes/notificationRoutes');
+const loyaltyPartnerRoutes = require('./server/routes/loyaltyPartnerRoutes');
+const exportRoutes = require('./server/routes/exportRoutes');
+const reportRoutes = require('./server/routes/reportRoutes');
+const archiveRoutes = require('./server/routes/archiveRoutes');
+const qrCodeRoutes = require('./server/routes/qrCodeRoutes');
 const app = express();
 
 // Middleware - MUST COME BEFORE ROUTES
@@ -57,6 +63,12 @@ app.use('/api/courts', courtRoutes);
 app.use('/api/booth-applications', boothApplicationRoutes);
 app.use('/api/vendor-participations', vendorParticipationRoutes);
 app.use('/api/favorites', favoriteRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/loyalty-partners', loyaltyPartnerRoutes);
+app.use('/api/export', exportRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/archive', archiveRoutes);
+app.use('/api/qrcode', qrCodeRoutes);
 
 app.get('/', (req, res) => {
   res.send('Backend is running!');

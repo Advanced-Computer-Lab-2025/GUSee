@@ -7,6 +7,9 @@ import RegistrationRequestsPage from './RegistrationRequestsPage';
 import AllUsersPage from './AllUsersPage';
 import AllEventsPage from './AllEventsPage';
 import VendorApplicationsPage from './VendorApplicationsPage';
+import ManageCommentsPage from './ManageCommentsPage';
+import AttendeesReportPage from './AttendeesReportPage';
+import SalesReportPage from './SalesReportPage';
 import { Icons } from '../utils/icons';
 
 const AdminDashboard = () => {
@@ -46,6 +49,24 @@ const AdminDashboard = () => {
       label: 'Vendor Applications',
       icon: Icons.list,
       path: '/admin/vendor-applications'
+    },
+    {
+      id: 'manage-comments',
+      label: 'Manage Comments',
+      icon: Icons.comment,
+      path: '/admin/manage-comments'
+    },
+    {
+      id: 'attendees-report',
+      label: 'Attendees Report',
+      icon: Icons.document,
+      path: '/admin/attendees-report'
+    },
+    {
+      id: 'sales-report',
+      label: 'Sales Report',
+      icon: Icons.wallet,
+      path: '/admin/sales-report'
     }
   ];
 
@@ -62,6 +83,9 @@ const AdminDashboard = () => {
         <Route path="registration-requests" element={<RegistrationRequestsPage />} />
         <Route path="create-account" element={<CreateAdminAccountPage />} />
         <Route path="vendor-applications" element={<VendorApplicationsPage />} />
+        <Route path="manage-comments" element={<ManageCommentsPage />} />
+        <Route path="attendees-report" element={<AttendeesReportPage />} />
+        <Route path="sales-report" element={<SalesReportPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </DashboardLayout>

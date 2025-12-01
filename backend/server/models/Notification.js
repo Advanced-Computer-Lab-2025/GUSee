@@ -9,7 +9,20 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['workshop_approved', 'workshop_rejected', 'application_approved', 'application_rejected', 'payment_required', 'payment_received'],
+    enum: [
+      'workshop_approved', 
+      'workshop_rejected',
+      'workshop_submitted',
+      'application_approved', 
+      'application_rejected', 
+      'payment_required', 
+      'payment_received',
+      'new_event',
+      'event_reminder_1day',
+      'event_reminder_1hour',
+      'new_loyalty_partner',
+      'vendor_application_pending'
+    ],
     required: true
   },
   title: {
@@ -24,7 +37,7 @@ const notificationSchema = new mongoose.Schema({
   },
   relatedEntityType: {
     type: String,
-    enum: ['workshop', 'bazaar_application', 'payment'],
+    enum: ['workshop', 'bazaar_application', 'payment', 'bazaar', 'trip', 'conference', 'gymSession', 'loyalty_partner'],
     default: null
   },
   relatedEntityId: {

@@ -17,9 +17,10 @@ connectDB()
     process.exit(1);
   });
 
-// Event reminder job - uncomment when the function is implemented
-// setInterval(() => {
-//   runEventReminderJob().catch(err =>
-//     console.error('[ReminderJob] failed:', err.message)
-//   );
-// }, 60 * 1000); // run every minute
+// Event reminder job - runs every 15 minutes to check for upcoming events
+const { runEventReminderJob } = require('./server/jobs/eventReminderJob');
+setInterval(() => {
+  runEventReminderJob().catch(err =>
+    console.error('[ReminderJob] failed:', err.message)
+  );
+}, 15 * 60 * 1000); // run every 15 minutes

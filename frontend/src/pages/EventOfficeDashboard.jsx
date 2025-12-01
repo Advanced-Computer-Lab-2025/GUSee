@@ -10,6 +10,9 @@ import AllEventsPage from './AllEventsPage';
 import PendingWorkshopsPage from './PendingWorkshopsPage';
 import GymSchedulePage from './GymSchedulePage';
 import VendorApplicationsPage from './VendorApplicationsPage';
+import ExportRegistrationsPage from './ExportRegistrationsPage';
+import AttendeesReportPage from './AttendeesReportPage';
+import SalesReportPage from './SalesReportPage';
 import { Icons } from '../utils/icons';
 
 const EventOfficeDashboard = () => {
@@ -67,6 +70,24 @@ const EventOfficeDashboard = () => {
       label: 'Vendor Applications',
       icon: Icons.list,
       path: '/event-office/vendor-applications'
+    },
+    {
+      id: 'export-registrations',
+      label: 'Export Registrations',
+      icon: Icons.download,
+      path: '/event-office/export-registrations'
+    },
+    {
+      id: 'attendees-report',
+      label: 'Attendees Report',
+      icon: Icons.document,
+      path: '/event-office/attendees-report'
+    },
+    {
+      id: 'sales-report',
+      label: 'Sales Report',
+      icon: Icons.wallet,
+      path: '/event-office/sales-report'
     }
   ];
 
@@ -86,6 +107,9 @@ const EventOfficeDashboard = () => {
         <Route path="create-gym-session" element={<CreateGymSessionPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="vendor-applications" element={<VendorApplicationsPage />} />
+        <Route path="export-registrations" element={<ExportRegistrationsPage />} />
+        <Route path="attendees-report" element={<AttendeesReportPage />} />
+        <Route path="sales-report" element={<SalesReportPage />} />
         <Route path="*" element={<Navigate to="/event-office" replace />} />
       </Routes>
     </DashboardLayout>

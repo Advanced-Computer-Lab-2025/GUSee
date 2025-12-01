@@ -53,6 +53,17 @@ const tripSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  archived: {
+    type: Boolean,
+    default: false
+  },
+  archivedAt: {
+    type: Date
+  },
+  allowedRoles: [{
+    type: String,
+    enum: ['student', 'staff', 'ta', 'professor']
+  }],
   createdAt: { 
     type: Date, 
     default: Date.now 

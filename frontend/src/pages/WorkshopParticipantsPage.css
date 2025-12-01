@@ -1,0 +1,209 @@
+.workshop-participants-page {
+  padding: var(--space-6, 1.5rem);
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-header {
+  margin-bottom: var(--space-6, 1.5rem);
+}
+
+.page-header h1 {
+  font-size: var(--text-3xl, 2rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0 0 var(--space-2, 0.5rem) 0;
+}
+
+.page-header h2 {
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-secondary, #6b7280);
+  margin: 0;
+}
+
+.loading-state,
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12, 3rem);
+  text-align: center;
+  color: var(--text-secondary, #6b7280);
+}
+
+.error-state svg {
+  margin-bottom: var(--space-4, 1rem);
+  color: var(--error, #dc2626);
+}
+
+.workshop-summary-card {
+  margin-bottom: var(--space-6, 1.5rem);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4, 1rem);
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem);
+  background-color: var(--bg-secondary, #f9fafb);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.summary-item svg {
+  color: var(--color-primary, #667eea);
+  flex-shrink: 0;
+}
+
+.summary-item strong {
+  display: block;
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-1, 0.25rem);
+}
+
+.summary-item p {
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-primary, #1f2937);
+  margin: 0;
+}
+
+.summary-item p.no-spots {
+  color: var(--error, #dc2626);
+}
+
+.empty-state-card {
+  text-align: center;
+  padding: var(--space-8, 2rem);
+}
+
+.empty-state-card svg {
+  margin-bottom: var(--space-4, 1rem);
+  opacity: 0.5;
+  color: var(--text-secondary, #6b7280);
+}
+
+.participants-section {
+  margin-top: var(--space-6, 1.5rem);
+}
+
+.participants-section h3 {
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  margin-bottom: var(--space-4, 1rem);
+}
+
+.participants-table {
+  overflow-x: auto;
+  background-color: var(--bg-primary, #ffffff);
+  border-radius: var(--radius-md, 0.5rem);
+  box-shadow: var(--shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05));
+}
+
+.participants-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.participants-table thead {
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.participants-table th {
+  padding: var(--space-3, 0.75rem);
+  text-align: left;
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-primary, #1f2937);
+  border-bottom: 2px solid var(--border-light, #e5e7eb);
+}
+
+.participants-table td {
+  padding: var(--space-3, 0.75rem);
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-primary, #1f2937);
+  border-bottom: 1px solid var(--border-light, #e5e7eb);
+}
+
+.participants-table tbody tr:hover {
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.participant-status,
+.payment-status {
+  display: inline-block;
+  padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+  border-radius: var(--radius-sm, 0.25rem);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: var(--font-semibold, 600);
+}
+
+.status-registered {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.status-attended {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.status-cancelled {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.status-absent {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.payment-paid {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.payment-pending {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.payment-refunded {
+  background-color: #e0e7ff;
+  color: #3730a3;
+}
+
+.payment-not-required {
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .workshop-participants-page {
+    padding: var(--space-4, 1rem);
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .participants-table {
+    font-size: var(--text-xs, 0.75rem);
+  }
+
+  .participants-table th,
+  .participants-table td {
+    padding: var(--space-2, 0.5rem);
+  }
+}
+

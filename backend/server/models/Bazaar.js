@@ -38,6 +38,17 @@ const bazaarSchema = new mongoose.Schema({
     enum: ['upcoming', 'ongoing', 'completed', 'cancelled'],
     default: 'upcoming'
   },
+  archived: {
+    type: Boolean,
+    default: false
+  },
+  archivedAt: {
+    type: Date
+  },
+  allowedRoles: [{
+    type: String,
+    enum: ['student', 'staff', 'ta', 'professor']
+  }],
   createdAt: { 
     type: Date, 
     default: Date.now 

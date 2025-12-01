@@ -1,6 +1,8 @@
 const Workshop = require('../models/Workshop');
 const User = require('../models/User');
 const EventRegistration = require('../models/EventRegistration');
+const Notification = require('../models/Notification');
+const { sendCertificateEmail } = require('../utils/emailService');
 const mongoose = require('mongoose');
 
 // Create a new workshop
@@ -142,6 +144,31 @@ const createWorkshop = async (req, res) => {
 
     await workshop.save();
 
+    // Create notification for Event Office/Admin when professor submits workshop
+    try {
+      // Find all Event Office and Admin users
+      const eventOfficeUsers = await User.find({
+        role: { $in: ['event_office', 'admin'] }
+      }).select('_id');
+
+      // Create notification for each Event Office/Admin user
+      for (const user of eventOfficeUsers) {
+        const notification = new Notification({
+          userId: user._id,
+          type: 'workshop_submitted',
+          title: 'New Workshop Submission',
+          message: `Professor ${req.user.firstName || ''} ${req.user.lastName || ''} has submitted a new workshop request: "${workshop.name}"`,
+          relatedEntityType: 'workshop',
+          relatedEntityId: workshop._id
+        });
+        await notification.save();
+      }
+      console.log(`✅ Notifications created for workshop submission: ${workshop.name}`);
+    } catch (notifErr) {
+      console.error('Error creating workshop submission notifications:', notifErr);
+      // Don't fail the workshop creation if notification fails
+    }
+
     console.log(`✅ Workshop created: ${workshop.name} by ${req.user.email}`);
 
     res.status(201).json({
@@ -281,11 +308,61 @@ const approveWorkshop = async (req, res) => {
       finalStatus = 'completed';
     }
 
+    // Store old status to check if we need to send certificates
+    const oldStatus = workshop.status;
+    
     // Update workshop status
     workshop.status = finalStatus;
     workshop.approvedBy = approvedBy;
     workshop.approvedAt = new Date();
     await workshop.save();
+
+    // If workshop is now completed and wasn't before, send certificates
+    if (finalStatus === 'completed' && oldStatus !== 'completed') {
+      try {
+        // Get all registered participants who attended or are registered
+        const registrations = await EventRegistration.find({
+          eventType: 'workshop',
+          eventId: workshop._id,
+          status: { $in: ['registered', 'attended'] }
+        }).populate('registeredBy', 'firstName lastName email');
+
+        // Send certificate email to each participant
+        for (const registration of registrations) {
+          if (registration.registeredBy && registration.registeredBy.email) {
+            const userName = `${registration.registeredBy.firstName} ${registration.registeredBy.lastName || ''}`.trim();
+            await sendCertificateEmail(
+              registration.registeredBy.email,
+              userName,
+              workshop.name,
+              workshop.startDate,
+              workshop.endDate
+            );
+            console.log(`✅ Certificate email sent to ${registration.registeredBy.email} for workshop: ${workshop.name}`);
+          }
+        }
+      } catch (certErr) {
+        console.error('Error sending certificate emails:', certErr);
+        // Don't fail the approval if certificate sending fails
+      }
+    }
+
+    // Create notification for the professor
+    try {
+      const notification = new Notification({
+        userId: workshop.createdBy,
+        type: 'workshop_approved',
+        title: 'Workshop Approved',
+        message: `Your workshop "${workshop.name}" has been approved and published.`,
+        relatedEntityType: 'workshop',
+        relatedEntityId: workshop._id
+      });
+      await notification.save();
+      console.log(`✅ Notification created for workshop approval: ${workshop.name}`);
+    } catch (notifErr) {
+      console.error('Error creating approval notification:', notifErr);
+      // Don't fail the approval if notification fails
+    }
 
     console.log(`✅ Workshop approved: ${workshop.name} by ${req.user.email}, status: ${finalStatus}`);
 
@@ -458,6 +535,27 @@ const rejectWorkshop = async (req, res) => {
     workshop.rejectionReason = rejectionReason ? rejectionReason.trim() : '';
     await workshop.save();
 
+    // Create notification for the professor
+    try {
+      const rejectionMessage = rejectionReason 
+        ? `Your workshop "${workshop.name}" has been rejected. Reason: ${rejectionReason}`
+        : `Your workshop "${workshop.name}" has been rejected.`;
+      
+      const notification = new Notification({
+        userId: workshop.createdBy,
+        type: 'workshop_rejected',
+        title: 'Workshop Rejected',
+        message: rejectionMessage,
+        relatedEntityType: 'workshop',
+        relatedEntityId: workshop._id
+      });
+      await notification.save();
+      console.log(`✅ Notification created for workshop rejection: ${workshop.name}`);
+    } catch (notifErr) {
+      console.error('Error creating rejection notification:', notifErr);
+      // Don't fail the rejection if notification fails
+    }
+
     console.log(`❌ Workshop rejected: ${workshop.name} by ${req.user.email}`);
 
     res.status(200).json({
@@ -549,6 +647,9 @@ const getMyWorkshops = async (req, res) => {
     // Find all workshops created by this professor
     const workshops = await Workshop.find({ createdBy: currentUserId })
       .populate('createdBy', 'firstName lastName email')
+      .populate('editRequestedBy', 'firstName lastName email')
+      .populate('approvedBy', 'firstName lastName email')
+      .populate('rejectedBy', 'firstName lastName email')
       .sort({ createdAt: -1 }) // Newest first
       .lean();
 
@@ -751,16 +852,63 @@ const updateWorkshop = async (req, res) => {
       }
     }
 
+    // Store old status to check if we need to send certificates
+    const oldStatus = workshop.status;
+    
+    // Determine new status based on dates
+    // Reuse the 'now' variable declared earlier in the function
+    let newStatus = workshop.status;
+    if (workshop.status !== 'pending' && workshop.status !== 'rejected' && workshop.status !== 'edit_requested') {
+      if (workshop.startDate <= now && workshop.endDate >= now) {
+        newStatus = 'ongoing';
+      } else if (workshop.startDate > now) {
+        newStatus = 'upcoming';
+      } else if (workshop.endDate < now) {
+        newStatus = 'completed';
+      }
+    }
+
     // If workshop was in 'edit_requested' status, reset to 'pending' after editing
     if (workshop.status === 'edit_requested') {
-      workshop.status = 'pending';
+      newStatus = 'pending';
       // Clear edit request fields
       workshop.editRequestedBy = null;
       workshop.editRequestedAt = null;
       workshop.editRequestReason = null;
     }
 
+    workshop.status = newStatus;
     await workshop.save();
+
+    // If workshop is now completed and wasn't before, send certificates
+    if (newStatus === 'completed' && oldStatus !== 'completed') {
+      try {
+        // Get all registered participants who attended or are registered
+        const registrations = await EventRegistration.find({
+          eventType: 'workshop',
+          eventId: workshop._id,
+          status: { $in: ['registered', 'attended'] }
+        }).populate('registeredBy', 'firstName lastName email');
+
+        // Send certificate email to each participant
+        for (const registration of registrations) {
+          if (registration.registeredBy && registration.registeredBy.email) {
+            const userName = `${registration.registeredBy.firstName} ${registration.registeredBy.lastName || ''}`.trim();
+            await sendCertificateEmail(
+              registration.registeredBy.email,
+              userName,
+              workshop.name,
+              workshop.startDate,
+              workshop.endDate
+            );
+            console.log(`✅ Certificate email sent to ${registration.registeredBy.email} for workshop: ${workshop.name}`);
+          }
+        }
+      } catch (certErr) {
+        console.error('Error sending certificate emails:', certErr);
+        // Don't fail the update if certificate sending fails
+      }
+    }
 
     console.log(`✅ Workshop updated: ${workshop.name} by ${req.user.email}`);
 
@@ -793,6 +941,109 @@ const updateWorkshop = async (req, res) => {
   }
 };
 
+// Get workshop participants (Professor only, only for workshops they created)
+const getWorkshopParticipants = async (req, res) => {
+  try {
+    const { workshopId } = req.params;
+
+    if (!workshopId || !mongoose.Types.ObjectId.isValid(workshopId)) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Invalid workshop ID' 
+      });
+    }
+
+    // Get the current user ID
+    let currentUserId = null;
+    if (req.user && req.user._id) {
+      currentUserId = req.user._id;
+    } else if (req.user && req.user.email) {
+      const professorUser = await User.findOne({ 
+        email: req.user.email, 
+        role: { $in: ['professor', 'admin'] } 
+      });
+      if (professorUser) {
+        currentUserId = professorUser._id;
+      }
+    }
+
+    if (!currentUserId) {
+      return res.status(401).json({ 
+        success: false,
+        message: 'Unable to identify professor user' 
+      });
+    }
+
+    // Get the workshop and verify the professor created it
+    const workshop = await Workshop.findById(workshopId);
+
+    if (!workshop) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Workshop not found' 
+      });
+    }
+
+    // Verify the professor created this workshop
+    if (workshop.createdBy.toString() !== currentUserId.toString()) {
+      return res.status(403).json({ 
+        success: false,
+        message: 'You are not authorized to view participants for this workshop' 
+      });
+    }
+
+    // Get all registrations for this workshop
+    const registrations = await EventRegistration.find({
+      eventType: 'workshop',
+      eventId: workshopId,
+      status: { $in: ['registered', 'attended'] } // Active registrations
+    })
+      .populate('registeredBy', 'firstName lastName email')
+      .sort({ registeredAt: -1 }) // Newest first
+      .lean();
+
+    // Format participants data
+    const participants = registrations.map(reg => ({
+      id: reg._id,
+      name: reg.registeredBy && reg.registeredBy.firstName
+        ? `${reg.registeredBy.firstName} ${reg.registeredBy.lastName || ''}`.trim()
+        : reg.registrantName,
+      email: reg.registeredBy && reg.registeredBy.email 
+        ? reg.registeredBy.email 
+        : reg.registrantEmail,
+      studentId: reg.registrantId,
+      role: reg.registrantRole,
+      status: reg.status,
+      paymentStatus: reg.paymentStatus,
+      registeredAt: reg.registeredAt
+    }));
+
+    // Calculate remaining spots
+    const registeredCount = registrations.length;
+    const remainingSpots = Math.max(0, workshop.capacity - registeredCount);
+
+    res.status(200).json({
+      success: true,
+      workshop: {
+        id: workshop._id,
+        name: workshop.name,
+        capacity: workshop.capacity,
+        registeredCount: registeredCount,
+        remainingSpots: remainingSpots
+      },
+      participants: participants,
+      total: participants.length
+    });
+
+  } catch (err) {
+    console.error('Error fetching workshop participants:', err);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error fetching workshop participants' 
+    });
+  }
+};
+
 module.exports = {
   createWorkshop,
   getPendingWorkshops,
@@ -801,6 +1052,7 @@ module.exports = {
   requestEdits,
   deleteWorkshop,
   getMyWorkshops,
-  updateWorkshop
+  updateWorkshop,
+  getWorkshopParticipants
 };
 

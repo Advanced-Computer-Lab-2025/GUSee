@@ -6,6 +6,7 @@ const Conference = require('../models/Conference');
 const Workshop = require('../models/Workshop');
 const User = require('../models/User');
 const mongoose = require('mongoose');
+const { sendCommentWarningEmail } = require('../utils/emailService');
 
 // Check if user can rate an event
 const canUserRateEvent = async (userId, eventType, eventId) => {
@@ -277,10 +278,135 @@ const checkRatingEligibility = async (req, res) => {
   }
 };
 
+// Get all ratings/comments (Admin only)
+const getAllRatings = async (req, res) => {
+  try {
+    const ratings = await EventRating.find({})
+      .populate('userId', 'firstName lastName email')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      ratings: ratings.map(r => ({
+        id: r._id,
+        eventType: r.eventType,
+        eventId: r.eventId,
+        rating: r.rating,
+        comment: r.comment,
+        user: {
+          id: r.userId._id,
+          firstName: r.userId.firstName,
+          lastName: r.userId.lastName,
+          email: r.userId.email
+        },
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt
+      })),
+      total: ratings.length
+    });
+
+  } catch (err) {
+    console.error('Error fetching all ratings:', err);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error fetching ratings' 
+    });
+  }
+};
+
+// Delete a rating/comment (Admin only)
+const deleteRating = async (req, res) => {
+  try {
+    const { ratingId } = req.params;
+
+    if (!ratingId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rating ID is required'
+      });
+    }
+
+    // Find rating and populate user info
+    const rating = await EventRating.findById(ratingId)
+      .populate('userId', 'firstName lastName email role');
+    
+    if (!rating) {
+      return res.status(404).json({
+        success: false,
+        message: 'Rating not found'
+      });
+    }
+
+    // Only send warning email if there's a comment and user is student/staff/ta/professor/event_office
+    const allowedRoles = ['student', 'staff', 'ta', 'professor', 'event_office'];
+    const shouldSendEmail = rating.comment && 
+                           rating.userId && 
+                           allowedRoles.includes(rating.userId.role);
+
+    // Get event name for email
+    let eventName = 'Event';
+    try {
+      if (rating.eventType === 'bazaar') {
+        const event = await Bazaar.findById(rating.eventId).select('name');
+        if (event) eventName = event.name;
+      } else if (rating.eventType === 'trip') {
+        const event = await Trip.findById(rating.eventId).select('name');
+        if (event) eventName = event.name;
+      } else if (rating.eventType === 'workshop') {
+        const event = await Workshop.findById(rating.eventId).select('name');
+        if (event) eventName = event.name;
+      } else if (rating.eventType === 'conference') {
+        const event = await Conference.findById(rating.eventId).select('name');
+        if (event) eventName = event.name;
+      }
+    } catch (eventErr) {
+      console.error('Error fetching event name for email:', eventErr);
+      // Continue with default event name
+    }
+
+    // Store comment content before deletion (for email)
+    const commentContent = rating.comment || '';
+    const userEmail = rating.userId?.email;
+    const userName = rating.userId ? `${rating.userId.firstName} ${rating.userId.lastName}`.trim() : 'User';
+
+    // Delete the rating
+    await EventRating.findByIdAndDelete(ratingId);
+
+    console.log(`✅ Rating deleted by admin: ${ratingId}`);
+
+    // Send warning email if applicable
+    if (shouldSendEmail && userEmail && commentContent) {
+      try {
+        await sendCommentWarningEmail(userEmail, userName, commentContent, eventName);
+        console.log(`✅ Warning email sent to ${userEmail} for deleted comment`);
+      } catch (emailErr) {
+        console.error('❌ Error sending warning email:', emailErr);
+        // Don't fail the deletion if email fails
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Rating/comment deleted successfully',
+      emailSent: shouldSendEmail && userEmail && commentContent
+    });
+
+  } catch (err) {
+    console.error('Error deleting rating:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server error deleting rating'
+    });
+  }
+};
+
 module.exports = {
   submitRating,
   getEventRatings,
   getUserRating,
-  checkRatingEligibility
+  checkRatingEligibility,
+  getAllRatings,
+  deleteRating
 };
 
