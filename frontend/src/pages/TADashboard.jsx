@@ -10,6 +10,9 @@ import FavoritesPage from './FavoritesPage';
 import LoyaltyPartnersPage from './LoyaltyPartnersPage';
 import { Icons } from '../utils/icons';
 
+import VendorBoothPollPage from './VendorBoothPollPage';
+
+
 const TADashboard = () => {
   const menuItems = [
     {
@@ -53,7 +56,13 @@ const TADashboard = () => {
       label: 'GUC Loyalty Partners',
       icon: Icons.star,
       path: '/ta/loyalty-partners'
-    }
+    },{
+  id: 'vendor-booth-poll',
+  label: 'Vendor Booth Poll',
+  icon: Icons.poll,
+  path: '/ta/vendor-booth-poll'
+}
+
   ];
 
   return (
@@ -70,6 +79,8 @@ const TADashboard = () => {
         <Route path="wallet" element={<WalletPage />} />
         <Route path="favorites" element={<FavoritesPage />} />
         <Route path="loyalty-partners" element={<LoyaltyPartnersPage />} />
+        <Route path="vendor-booth-poll" element={<VendorBoothPollPage />} />
+
         <Route path="*" element={<Navigate to="/ta" replace />} />
       </Routes>
     </DashboardLayout>

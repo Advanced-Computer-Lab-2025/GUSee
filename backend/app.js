@@ -75,7 +75,7 @@ app.use('/api/qrcode', qrCodeRoutes);
 app.use('/api/vendor-applications', vendorApplicationRoutes);
 app.use('/api/loyalty-program', loyaltyProgramRoutes);
 app.use('/api/polls', pollRoutes);
-
+app.use('/api/vendor-booth-polls', require('./server/routes/vendorBoothPollRoutes'));
 app.get('/', (req, res) => {
   res.send('Backend is running!');
 });

@@ -17,6 +17,8 @@ import SalesReportPage from './SalesReportPage';
 import QRCodeGenerationPage from './QRCodeGenerationPage';
 import LoyaltyPartnersPage from './LoyaltyPartnersPage';
 import LoyaltyPartnerApplicationsPage from './LoyaltyPartnerApplicationsPage';
+import CreateVendorBoothPollPage from './CreateVendorBoothPollPage';
+import VendorBoothPollPage from './VendorBoothPollPage';
 import { Icons } from '../utils/icons';
 
 const EventOfficeDashboard = () => {
@@ -116,6 +118,12 @@ const EventOfficeDashboard = () => {
       label: 'Loyalty Partner Applications',
       icon: Icons.list,
       path: '/event-office/loyalty-partner-applications'
+    },
+    {
+      id: 'vendor-booth-polls',
+      label: 'Vendor Booth Polls',
+      icon: Icons.poll,
+      path: '/event-office/vendor-booth-polls/create'
     }
   ];
 
@@ -142,6 +150,8 @@ const EventOfficeDashboard = () => {
         <Route path="qr-code-generation" element={<QRCodeGenerationPage />} />
         <Route path="loyalty-partners" element={<LoyaltyPartnersPage />} />
         <Route path="loyalty-partner-applications" element={<LoyaltyPartnerApplicationsPage />} />
+        <Route path="vendor-booth-polls/create" element={<CreateVendorBoothPollPage />} />
+        <Route path="vendor-booth-polls/:pollId" element={<VendorBoothPollPage />} />
         <Route path="*" element={<Navigate to="/event-office" replace />} />
       </Routes>
     </DashboardLayout>

@@ -1,0 +1,112 @@
+.poll-page {
+  max-width: 980px;
+  margin: 20px auto;
+  padding: 18px;
+  background: var(--card-bg, #fff);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(17,24,39,0.06);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  color: var(--text-primary, #111827);
+}
+
+.poll-page h2 {
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.poll-page p {
+  margin: 6px 0;
+  color: var(--text-secondary, #6b7280);
+}
+
+.msg {
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin: 10px 0;
+  font-weight: 600;
+}
+
+.msg.success {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #bbf7d0;
+}
+
+.msg.error {
+  background: #fff1f2;
+  color: #9f1239;
+  border: 1px solid #fecaca;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.option-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-secondary, #fafafa);
+  border: 1px solid var(--border-color, #e5e7eb);
+}
+
+.option-card img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(0,0,0,0.06);
+}
+
+.option-info {
+  flex: 1;
+}
+
+.option-info h4 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.option-info .note {
+  margin: 4px 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary, #6b7280);
+}
+
+.votes {
+  font-weight: 700;
+  color: var(--text-primary, #111827);
+  margin-top: 6px;
+}
+
+.action button {
+  background: var(--primary-color, #2563eb);
+  color: white;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.action button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* small screens */
+@media (max-width: 640px) {
+  .option-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .option-card img { width: 100%; height: 160px; }
+  .action { width: 100%; display:flex; justify-content:flex-end; }
+}

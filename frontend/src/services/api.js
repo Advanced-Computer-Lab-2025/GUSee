@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:4000/api';
+export const API_BASE = 'http://localhost:4000/api';
 
 
 // Enhanced helper function to handle responses
@@ -85,7 +85,7 @@ const handleResponse = async (response) => {
 };
 
 // Get session ID - with fallback for testing
-const getSessionId = () => {
+export const getSessionId = () => {
   const sessionId = localStorage.getItem('sessionId');
   console.log('🔑 Session ID:', sessionId || 'No session ID found');
   return sessionId;
