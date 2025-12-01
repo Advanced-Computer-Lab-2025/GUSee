@@ -191,12 +191,25 @@ const getSalesReport = async (req, res) => {
     let reportData = Array.from(eventRevenue.values());
 
     // Sort by revenue
+    console.log('📊 [SALES REPORT] Sorting by:', sortBy);
+    console.log('📊 [SALES REPORT] Sample revenue values before sort:', reportData.slice(0, 3).map(e => ({ name: e.eventName, revenue: e.totalRevenue })));
+    
     if (sortBy === 'revenue_asc') {
-      reportData.sort((a, b) => a.totalRevenue - b.totalRevenue);
+      reportData.sort((a, b) => {
+        const revenueA = Number(a.totalRevenue) || 0;
+        const revenueB = Number(b.totalRevenue) || 0;
+        return revenueA - revenueB;
+      });
     } else if (sortBy === 'revenue_desc' || !sortBy) {
-      // Default to descending
-      reportData.sort((a, b) => b.totalRevenue - a.totalRevenue);
+      // Default to descending (highest to lowest)
+      reportData.sort((a, b) => {
+        const revenueA = Number(a.totalRevenue) || 0;
+        const revenueB = Number(b.totalRevenue) || 0;
+        return revenueB - revenueA; // b - a for descending
+      });
     }
+    
+    console.log('📊 [SALES REPORT] Sample revenue values after sort:', reportData.slice(0, 3).map(e => ({ name: e.eventName, revenue: e.totalRevenue })));
 
     // Calculate totals
     const totals = {

@@ -1,4 +1,5 @@
 const EventRegistration = require('../models/EventRegistration');
+const VendorBazaarApplication = require('../models/VendorBazaarApplication');
 const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
@@ -12,21 +13,29 @@ const mongoose = require('mongoose');
 const getAttendeesReport = async (req, res) => {
   try {
     const { eventType, eventName, startDate, endDate } = req.query;
+    
+    console.log('📊 [ATTENDEES REPORT] Request received:', { eventType, eventName, startDate, endDate });
 
-    // Build query for event registrations
+    // Build query for event registrations (excluding bazaars - they use VendorBazaarApplication)
     const registrationQuery = {
       status: { $in: ['registered', 'attended'] } // Only active registrations
     };
 
-    // Filter by event type if provided
-    if (eventType && eventType !== 'all') {
+    // Filter by event type if provided (but exclude bazaar from EventRegistration query)
+    if (eventType && eventType !== 'all' && eventType !== 'bazaar') {
       registrationQuery.eventType = eventType;
+    } else if (!eventType || eventType === 'all') {
+      // Exclude bazaar from EventRegistration query
+      registrationQuery.eventType = { $in: ['trip', 'workshop', 'gymSession'] };
     }
 
-    // Get all matching registrations
+    console.log('📊 [ATTENDEES REPORT] Registration query:', registrationQuery);
+
+    // Get all matching registrations (for trip, workshop, gymSession)
     let registrations = await EventRegistration.find(registrationQuery)
-      .populate('eventId')
       .lean();
+    
+    console.log(`📊 [ATTENDEES REPORT] Found ${registrations.length} registrations from EventRegistration`);
 
     // Get all events to match by name and date
     const eventQueries = [];
@@ -133,18 +142,74 @@ const getAttendeesReport = async (req, res) => {
       });
     }
 
+    // Handle bazaar attendees separately (from VendorBazaarApplication)
+    if (!eventType || eventType === 'all' || eventType === 'bazaar') {
+      console.log('📊 [ATTENDEES REPORT] Processing bazaar attendees...');
+      
+      // Build bazaar query
+      const bazaarQuery = { archived: { $ne: true } };
+      if (eventName) {
+        bazaarQuery.name = { $regex: eventName, $options: 'i' };
+      }
+      if (startDate || endDate) {
+        bazaarQuery.startDate = {};
+        if (startDate) bazaarQuery.startDate.$gte = new Date(startDate);
+        if (endDate) bazaarQuery.startDate.$lte = new Date(endDate);
+      }
+      
+      // Get all bazaars matching filters
+      const bazaars = await Bazaar.find(bazaarQuery).select('_id name startDate endDate').lean();
+      console.log(`📊 [ATTENDEES REPORT] Found ${bazaars.length} bazaars matching filters`);
+      
+      // Get approved vendor applications for these bazaars
+      const bazaarIds = bazaars.map(b => b._id);
+      if (bazaarIds.length > 0) {
+        const bazaarApplications = await VendorBazaarApplication.find({
+          bazaarId: { $in: bazaarIds },
+          status: 'approved' // Only approved applications
+        }).lean();
+        
+        console.log(`📊 [ATTENDEES REPORT] Found ${bazaarApplications.length} approved bazaar applications`);
+        
+        // Count attendees from bazaar applications
+        bazaarApplications.forEach(app => {
+          const bazaarIdStr = app.bazaarId.toString();
+          const bazaar = bazaars.find(b => b._id.toString() === bazaarIdStr);
+          
+          if (bazaar) {
+            if (!eventsMap.has(bazaarIdStr)) {
+              eventsMap.set(bazaarIdStr, {
+                id: bazaarIdStr,
+                type: 'bazaar',
+                name: bazaar.name,
+                startDate: bazaar.startDate,
+                endDate: bazaar.endDate
+              });
+            }
+          }
+        });
+      }
+    }
+
     // Filter registrations to only include events that match the filters
     const filteredRegistrations = registrations.filter(reg => {
-      const eventIdStr = reg.eventId.toString();
+      const eventIdStr = reg.eventId ? reg.eventId.toString() : null;
+      if (!eventIdStr) return false;
       return eventsMap.has(eventIdStr);
     });
+
+    console.log(`📊 [ATTENDEES REPORT] Filtered registrations: ${filteredRegistrations.length}`);
 
     // Group registrations by event
     const eventStats = new Map();
 
+    // Process EventRegistration registrations (trip, workshop, gymSession)
     filteredRegistrations.forEach(reg => {
-      const eventIdStr = reg.eventId.toString();
+      const eventIdStr = reg.eventId ? reg.eventId.toString() : null;
+      if (!eventIdStr) return;
+      
       const event = eventsMap.get(eventIdStr);
+      if (!event) return;
       
       if (!eventStats.has(eventIdStr)) {
         eventStats.set(eventIdStr, {
@@ -164,6 +229,50 @@ const getAttendeesReport = async (req, res) => {
       if (reg.status === 'registered') stats.registered++;
       if (reg.status === 'attended') stats.attended++;
     });
+
+    // Process bazaar attendees
+    if (!eventType || eventType === 'all' || eventType === 'bazaar') {
+      const bazaarIds = Array.from(eventsMap.entries())
+        .filter(([id, event]) => event.type === 'bazaar')
+        .map(([id]) => new mongoose.Types.ObjectId(id));
+      
+      if (bazaarIds.length > 0) {
+        const bazaarApplications = await VendorBazaarApplication.find({
+          bazaarId: { $in: bazaarIds },
+          status: 'approved'
+        }).lean();
+        
+        console.log(`📊 [ATTENDEES REPORT] Processing ${bazaarApplications.length} bazaar applications for attendee count`);
+        
+        bazaarApplications.forEach(app => {
+          const bazaarIdStr = app.bazaarId.toString();
+          const event = eventsMap.get(bazaarIdStr);
+          
+          if (!event) return;
+          
+          if (!eventStats.has(bazaarIdStr)) {
+            eventStats.set(bazaarIdStr, {
+              eventId: bazaarIdStr,
+              eventName: event.name,
+              eventType: 'bazaar',
+              startDate: event.startDate,
+              endDate: event.endDate,
+              totalAttendees: 0,
+              registered: 0,
+              attended: 0
+            });
+          }
+          
+          const stats = eventStats.get(bazaarIdStr);
+          // Count attendees from vendor applications
+          const attendeeCount = app.attendees ? app.attendees.length : 0;
+          stats.totalAttendees += attendeeCount;
+          stats.registered += attendeeCount; // Bazaar attendees are considered "registered"
+        });
+      }
+    }
+    
+    console.log(`📊 [ATTENDEES REPORT] Total events with stats: ${eventStats.size}`);
 
     // Convert to array and sort by start date
     const reportData = Array.from(eventStats.values()).sort((a, b) => {

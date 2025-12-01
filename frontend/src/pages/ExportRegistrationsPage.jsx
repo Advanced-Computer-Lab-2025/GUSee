@@ -52,15 +52,18 @@ const ExportRegistrationsPage = () => {
 
     // Filter by type
     if (eventTypeFilter !== 'all') {
-      filtered = filtered.filter(event => event.type === eventTypeFilter);
+      filtered = filtered.filter(event => event && event.type === eventTypeFilter);
     }
 
     // Filter by search term
     if (searchTerm) {
       const lowerSearch = searchTerm.toLowerCase();
-      filtered = filtered.filter(event =>
-        event.name.toLowerCase().includes(lowerSearch)
-      );
+      filtered = filtered.filter(event => {
+        // Safely check if event and event.name exist
+        if (!event) return false;
+        const eventName = event.name || '';
+        return eventName.toLowerCase().includes(lowerSearch);
+      });
     }
 
     setFilteredEvents(filtered);

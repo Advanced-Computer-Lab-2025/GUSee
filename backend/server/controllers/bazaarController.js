@@ -131,7 +131,7 @@ const createBazaar = async (req, res) => {
 // Create a new trip
 const createTrip = async (req, res) => {
   try {
-    const { name, location, price, startDate, endDate, description, capacity, registrationDeadline } = req.body;
+    const { name, location, price, startDate, endDate, description, capacity, registrationDeadline, allowedRoles } = req.body;
 
     // Validate required fields
     if (!name || !location || price === undefined || !startDate || !endDate || !description || !capacity || !registrationDeadline) {
@@ -211,6 +211,13 @@ const createTrip = async (req, res) => {
       status = 'completed';
     }
 
+    // Validate allowedRoles if provided
+    const validRoles = ['student', 'staff', 'ta', 'professor'];
+    let allowedRolesArray = [];
+    if (allowedRoles && Array.isArray(allowedRoles)) {
+      allowedRolesArray = allowedRoles.filter(role => validRoles.includes(role));
+    }
+
     // Create new trip
     const trip = new Trip({
       name: name.trim(),
@@ -222,7 +229,8 @@ const createTrip = async (req, res) => {
       capacity: parseInt(capacity),
       registrationDeadline: deadline,
       createdBy: createdBy,
-      status: status
+      status: status,
+      allowedRoles: allowedRolesArray.length > 0 ? allowedRolesArray : undefined
     });
 
     await trip.save();

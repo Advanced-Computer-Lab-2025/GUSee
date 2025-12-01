@@ -50,18 +50,25 @@ const archiveEvent = async (req, res) => {
     }
 
     // Find the event
+    console.log(`🔍 [ARCHIVE] Looking for ${eventType} with ID: ${eventId}`);
     const event = await EventModel.findById(eventId);
     if (!event) {
+      console.log(`❌ [ARCHIVE] Event not found: ${eventType} ${eventId}`);
       return res.status(404).json({
         success: false,
         message: 'Event not found'
       });
     }
 
+    console.log(`✅ [ARCHIVE] Event found: ${event.name || event.type || 'Event'}`);
+
     // Check if event has already passed
     const now = new Date();
     const endDateSource = event.endDate || event.date || event.startDate;
+    console.log(`📅 [ARCHIVE] End date source:`, endDateSource);
+    
     if (!endDateSource) {
+      console.log(`❌ [ARCHIVE] No end date found for event`);
       return res.status(400).json({
         success: false,
         message: 'Cannot determine event end date for archiving'
@@ -70,13 +77,16 @@ const archiveEvent = async (req, res) => {
 
     const eventEndDate = new Date(endDateSource);
     if (isNaN(eventEndDate.getTime())) {
+      console.log(`❌ [ARCHIVE] Invalid end date:`, endDateSource);
       return res.status(400).json({
         success: false,
         message: 'Invalid event end date. Cannot archive this event.'
       });
     }
 
+    console.log(`📅 [ARCHIVE] Event end date: ${eventEndDate}, Now: ${now}`);
     if (eventEndDate > now) {
+      console.log(`❌ [ARCHIVE] Event has not ended yet`);
       return res.status(400).json({
         success: false,
         message: 'Cannot archive an event that has not yet ended'
@@ -84,6 +94,7 @@ const archiveEvent = async (req, res) => {
     }
 
     if (event.archived) {
+      console.log(`❌ [ARCHIVE] Event is already archived`);
       return res.status(400).json({
         success: false,
         message: 'Event is already archived'
@@ -91,28 +102,64 @@ const archiveEvent = async (req, res) => {
     }
 
     // Archive the event
-    event.archived = true;
-    event.archivedAt = new Date();
-    await event.save();
+    console.log(`📦 [ARCHIVE] Archiving event...`);
+    
+    // Use findByIdAndUpdate to avoid validation errors with invalid createdBy values
+    // Some events have createdBy as "event-office-placeholder" which isn't a valid ObjectId
+    const updateResult = await EventModel.findByIdAndUpdate(
+      eventId,
+      {
+        $set: {
+          archived: true,
+          archivedAt: new Date(),
+          updatedAt: new Date()
+        }
+      },
+      {
+        new: true, // Return updated document
+        runValidators: false // Skip validation to avoid errors with invalid createdBy values
+      }
+    );
+    
+    if (!updateResult) {
+      console.log(`❌ [ARCHIVE] Failed to update event: ${eventType} ${eventId}`);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to archive event'
+      });
+    }
+    
+    console.log(`✅ [ARCHIVE] Event archived successfully:`, {
+      id: updateResult._id,
+      archived: updateResult.archived,
+      archivedAt: updateResult.archivedAt
+    });
 
-    console.log(`✅ Event archived: ${eventType} ${eventId} (${event.name || event.type || 'Event'})`);
+    console.log(`✅ Event archived: ${eventType} ${eventId} (${updateResult.name || updateResult.type || 'Event'})`);
 
     res.status(200).json({
       success: true,
       message: 'Event archived successfully',
       event: {
-        id: event._id,
-        name: event.name || event.type || 'Event',
-        archived: event.archived,
-        archivedAt: event.archivedAt
+        id: updateResult._id,
+        name: updateResult.name || updateResult.type || 'Event',
+        archived: updateResult.archived,
+        archivedAt: updateResult.archivedAt
       }
     });
 
   } catch (err) {
-    console.error('Error archiving event:', err);
+    console.error('❌ Error archiving event:', err);
+    console.error('❌ Error details:', {
+      message: err.message,
+      stack: err.stack,
+      eventType: req.params?.eventType,
+      eventId: req.params?.eventId
+    });
     res.status(500).json({
       success: false,
-      message: 'Server error during archiving'
+      message: 'Server error during archiving',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
   }
 };
@@ -161,16 +208,16 @@ const unarchiveEvent = async (req, res) => {
         break;
     }
 
-    // Find the event
-    const event = await EventModel.findById(eventId);
-    if (!event) {
+    // Find the event to check if it exists and is archived
+    const existingEvent = await EventModel.findById(eventId);
+    if (!existingEvent) {
       return res.status(404).json({
         success: false,
         message: 'Event not found'
       });
     }
 
-    if (!event.archived) {
+    if (!existingEvent.archived) {
       return res.status(400).json({
         success: false,
         message: 'Event is not archived'
@@ -178,19 +225,38 @@ const unarchiveEvent = async (req, res) => {
     }
 
     // Unarchive the event
-    event.archived = false;
-    event.archivedAt = null;
-    await event.save();
+    // Use findByIdAndUpdate to avoid validation errors with invalid createdBy values
+    const updateResult = await EventModel.findByIdAndUpdate(
+      eventId,
+      {
+        $set: {
+          archived: false,
+          archivedAt: null,
+          updatedAt: new Date()
+        }
+      },
+      {
+        new: true, // Return updated document
+        runValidators: false // Skip validation to avoid errors with invalid createdBy values
+      }
+    );
+    
+    if (!updateResult) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to unarchive event'
+      });
+    }
 
-    console.log(`✅ Event unarchived: ${eventType} ${eventId} (${event.name || event.type || 'Event'})`);
+    console.log(`✅ Event unarchived: ${eventType} ${eventId} (${updateResult.name || updateResult.type || 'Event'})`);
 
     res.status(200).json({
       success: true,
       message: 'Event unarchived successfully',
       event: {
-        id: event._id,
-        name: event.name || event.type || 'Event',
-        archived: event.archived
+        id: updateResult._id,
+        name: updateResult.name || updateResult.type || 'Event',
+        archived: updateResult.archived
       }
     });
 

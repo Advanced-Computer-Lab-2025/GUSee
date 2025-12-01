@@ -54,89 +54,64 @@ GUSee enables universities to:
 - **User Management**: Role-based access control with approval workflows
 
 ---
-Motivation
+## 💡 Motivation
 
 Universities run hundreds of events every semester, but most still rely on manual workflows such as Google Forms, Excel sheets, emails, and physical payment receipts. This causes:
 
-Miscommunication between students, professors, staff, and the event office
-
-Slow and unorganized registration processes
-
-Difficult tracking of approvals
-
-Complicated vendor management for bazaars
-
-No central platform for payment, registration, and event updates
-
-No automated reminders or notifications
-
-No reporting tools for the university
+- **Miscommunication** between students, professors, staff, and the event office
+- **Slow and unorganized** registration processes
+- **Difficult tracking** of approvals
+- **Complicated vendor management** for bazaars
+- **No central platform** for payment, registration, and event updates
+- **No automated reminders** or notifications
+- **No reporting tools** for the university
 
 GUSee was built to solve these problems by providing a modern, unified platform for all event-related processes across the university. The goal is to offer:
 
-Faster registration
-
-Accurate, automated approval flows
-
-Secure payments
-
-A central dashboard for every user role
-
-Better communication
-
-Reliable reporting and analytics
+- **Faster registration**
+- **Accurate, automated approval flows**
+- **Secure payments**
+- **A central dashboard** for every user role
+- **Better communication**
+- **Reliable reporting and analytics**
 
 GUSee improves the entire event experience by modernizing how a university handles events, vendors, payments, and student engagement.
 
-Build Status
+---
 
-GUSee is currently in active development.
-Below are known issues, limitations, and incomplete features:
+## 🚧 Build Status
 
-⚠ Known Issues
+GUSee is currently in **active development**. Below are known issues, limitations, and incomplete features:
 
-Some dashboards still need UI polishing
+### ⚠️ Known Issues
 
-Some pages are not fully responsive on small mobile screens
+- Some dashboards still need UI polishing
+- Some pages are not fully responsive on small mobile screens
+- No caching layer yet for improving backend performance
+- The rating system is implemented but not yet connected to the analytics page
+- Some email templates need design improvements
+- QR attendance scanning workflow is partially implemented
+- Vendor booth map UI still under construction
+- Logging system (Winston/Morgan) partially configured
+- Some error messages still need standardization
+- Some routes lack robust validation
 
-No caching layer yet for improving backend performance
+### 🚧 Incomplete Features (planned for next sprint)
 
-The rating system is implemented but not yet connected to the analytics page
+- Admin analytics dashboard
+- Social sharing for events
+- Event recommendations engine
+- Multi-language support
+- Push notifications
+- Real-time updates using WebSockets
+- FAQ and help center pages
 
-Some email templates need design improvements
+### 🟢 Current Build Status
 
-QR attendance scanning workflow is partially implemented
-
-Vendor booth map UI still under construction
-
-Logging system (Winston/Morgan) partially configured
-
-Some error messages still need standardization
-
-Some routes lack robust validation
-
-🚧 Incomplete Features (planned for next sprint)
-
-Admin analytics dashboard
-
-Social sharing for events
-
-Event recommendations engine
-
-Multi-language support
-
-Push notifications
-
-Real-time updates using WebSockets
-
-FAQ and help center pages
-
-🟢 Current Build Status
-
-Backend: Stable (All main functionality working)
-Frontend: Stable with minor UI improvements needed
-Payments: Fully functional (Wallet + Stripe)
-Email system: Functional (SendGrid/Resend/Nodemailer)
+- **Backend**: Stable (All main functionality working)
+- **Frontend**: Stable with minor UI improvements needed
+- **Payments**: Fully functional (Wallet + Stripe)
+- **Email system**: Functional (SendGrid/Resend/Nodemailer)
 
 
 
@@ -426,20 +401,6 @@ Email system: Functional (SendGrid/Resend/Nodemailer)
 - View availability and book slots
 
 ---
-export const getEvents = async (req, res) => {
-  const filters = {};
-
-  if (req.query.type) filters.type = req.query.type;
-  if (req.query.status) filters.status = req.query.status;
-  if (req.query.location) filters.location = req.query.location;
-
-  const events = await Event.find(filters);
-  res.json(events);
-};
-
-
-
-
 
 ## 🚀 Installation & Setup
 
@@ -1299,7 +1260,7 @@ npm start
 
 ## 🙏 Acknowledgments
 
-- GUC
+- **German University in Cairo (GUC)**
 - All contributors and testers
 
 ---

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, Button, Select, Input } from '../components/ui';
 import { reportAPI } from '../services/api';
 import { Icons } from '../utils/icons';
@@ -15,9 +15,21 @@ const SalesReportPage = () => {
   const [endDate, setEndDate] = useState('');
   const [sortBy, setSortBy] = useState('revenue_desc');
 
+  const isInitialMount = useRef(true);
+
   useEffect(() => {
-    fetchReport();
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      fetchReport();
+    }
   }, []);
+
+  // Auto-apply filters when sortBy changes (but not on initial mount)
+  useEffect(() => {
+    if (!isInitialMount.current && sortBy) {
+      fetchReport();
+    }
+  }, [sortBy]);
 
   const fetchReport = async () => {
     try {

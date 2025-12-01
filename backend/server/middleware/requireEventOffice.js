@@ -1,5 +1,5 @@
 // Middleware to require event_office authentication
-const { getSession, HARDCODED_ADMINS } = require('./sessionStore');
+const { getSession, storeSession, HARDCODED_ADMINS } = require('./sessionStore');
 const User = require('../models/User');
 
 const requireEventOffice = async (req, res, next) => {
@@ -56,6 +56,9 @@ const requireEventOffice = async (req, res, next) => {
           firstName: user.firstName,
           lastName: user.lastName
         };
+        // Restore session to memory so we don't have to query DB every time
+        storeSession(sessionId, sessionData);
+        console.log('✅ [requireEventOffice] Session restored to memory');
       } else {
         console.log('🔐 [requireEventOffice] No user found in database with sessionId');
       }
@@ -75,6 +78,8 @@ const requireEventOffice = async (req, res, next) => {
             firstName: user.firstName,
             lastName: user.lastName
           };
+          // Update session in memory with complete data
+          storeSession(sessionId, sessionData);
         } else {
           // Check hardcoded accounts
           const hardcoded = HARDCODED_ADMINS[memSession.email];
@@ -86,6 +91,8 @@ const requireEventOffice = async (req, res, next) => {
               firstName: hardcoded.firstName,
               lastName: hardcoded.lastName
             };
+            // Update session in memory with complete data
+            storeSession(sessionId, sessionData);
           }
         }
       }

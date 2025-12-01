@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const { getAllEvents } = require('../controllers/eventController');
+const { getAllEvents, getArchivedEvents } = require('../controllers/eventController');
 const { getSession } = require('../middleware/sessionStore');
 const User = require('../models/User');
+const requireEventOffice = require('../middleware/requireEventOffice');
 
 // Middleware to require authentication (any logged-in user)
 const requireAuth = async (req, res, next) => {
@@ -49,6 +50,9 @@ const requireAuth = async (req, res, next) => {
 
 // Get all upcoming events (accessible to all authenticated users)
 router.get('/events/all', requireAuth, getAllEvents);
+
+// Get all archived events (Event Office only)
+router.get('/events/archived', requireAuth, requireEventOffice, getArchivedEvents);
 
 module.exports = router;
 

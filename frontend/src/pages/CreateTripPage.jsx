@@ -16,7 +16,8 @@ const CreateTripPage = () => {
     endDate: '',
     endTime: '',
     registrationDeadlineDate: '',
-    registrationDeadlineTime: ''
+    registrationDeadlineTime: '',
+    allowedRoles: [] // Array of allowed roles: ['student', 'staff', 'ta', 'professor']
   });
 
   const [errors, setErrors] = useState({});
@@ -145,7 +146,8 @@ const CreateTripPage = () => {
         capacity: parseInt(formData.capacity),
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
-        registrationDeadline: registrationDeadline.toISOString()
+        registrationDeadline: registrationDeadline.toISOString(),
+        allowedRoles: formData.allowedRoles.length > 0 ? formData.allowedRoles : undefined
       });
 
       setMessage({
@@ -165,7 +167,8 @@ const CreateTripPage = () => {
         endDate: '',
         endTime: '',
         registrationDeadlineDate: '',
-        registrationDeadlineTime: ''
+        registrationDeadlineTime: '',
+        allowedRoles: []
       });
       setErrors({});
 
@@ -323,6 +326,36 @@ const CreateTripPage = () => {
                   hint="Maximum number of participants"
                   required
                 />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="input-label">Restrict to Specific Roles (Optional)</label>
+              <p className="input-hint">Leave empty to allow all roles. Select specific roles to restrict registration.</p>
+              <div className="checkbox-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
+                {['student', 'staff', 'ta', 'professor'].map(role => (
+                  <label key={role} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={formData.allowedRoles.includes(role)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setFormData(prev => ({
+                            ...prev,
+                            allowedRoles: [...prev.allowedRoles, role]
+                          }));
+                        } else {
+                          setFormData(prev => ({
+                            ...prev,
+                            allowedRoles: prev.allowedRoles.filter(r => r !== role)
+                          }));
+                        }
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    />
+                    <span style={{ textTransform: 'capitalize' }}>{role}</span>
+                  </label>
+                ))}
               </div>
             </div>
 

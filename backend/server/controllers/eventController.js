@@ -21,14 +21,12 @@ const getAllEvents = async (req, res) => {
     let gymSessions = [];
 
     const userRole = req.user?.role;
-    const canViewArchived = userRole === 'event_office';
 
     try {
-      // Get all bazaars (past, ongoing, and upcoming)
-      const bazaarQuery = {};
-      if (!canViewArchived) {
-        bazaarQuery.archived = { $ne: true }; // Exclude archived events for non-Event Office roles
-      }
+      // Get all bazaars (past, ongoing, and upcoming) - exclude archived for all users
+      const bazaarQuery = {
+        archived: { $ne: true } // Exclude archived events for all users
+      };
       bazaars = await Bazaar.find(bazaarQuery)
         .sort({ startDate: 1 })
         .lean();
@@ -57,10 +55,9 @@ const getAllEvents = async (req, res) => {
     }
 
     try {
-      const tripQuery = {};
-      if (!canViewArchived) {
-        tripQuery.archived = { $ne: true };
-      }
+      const tripQuery = {
+        archived: { $ne: true } // Exclude archived events for all users
+      };
       trips = await Trip.find(tripQuery)
         .sort({ startDate: 1 })
         .lean();
@@ -88,10 +85,9 @@ const getAllEvents = async (req, res) => {
     }
 
     try {
-      const conferenceQuery = {};
-      if (!canViewArchived) {
-        conferenceQuery.archived = { $ne: true };
-      }
+      const conferenceQuery = {
+        archived: { $ne: true } // Exclude archived events for all users
+      };
       conferences = await Conference.find(conferenceQuery)
         .sort({ startDate: 1 })
         .lean();
@@ -138,11 +134,12 @@ const getAllEvents = async (req, res) => {
       // For other users (student, staff, TA, professor): only show approved/upcoming/ongoing/completed workshops
       let workshopQuery = {};
       if (userRole === 'event_office') {
-        // Event Office can see all workshops except rejected (including archived)
+        // Event Office can see all workshops except rejected and archived
         workshopQuery = { 
+          archived: { $ne: true },
           status: { $ne: 'rejected' }
         };
-        console.log('📅 [GET ALL EVENTS] Event Office: showing all workshops (including archived) except rejected');
+        console.log('📅 [GET ALL EVENTS] Event Office: showing all non-archived workshops except rejected');
       } else if (userRole === 'admin') {
         workshopQuery = { 
           archived: { $ne: true },
@@ -209,11 +206,9 @@ const getAllEvents = async (req, res) => {
 
     try {
       const gymQuery = {
-        status: { $ne: 'cancelled' }
+        status: { $ne: 'cancelled' },
+        archived: { $ne: true } // Exclude archived events for all users
       };
-      if (!canViewArchived) {
-        gymQuery.archived = { $ne: true };
-      }
       // Get all gym sessions (past, ongoing, and upcoming)
       gymSessions = await GymSession.find(gymQuery)
         .sort({ date: 1, time: 1 })
@@ -433,7 +428,283 @@ const getAllEvents = async (req, res) => {
   }
 };
 
+// Get all archived events (Event Office only)
+const getArchivedEvents = async (req, res) => {
+  try {
+    console.log('📦 [GET ARCHIVED EVENTS] Request received');
+    
+    // Get all archived events
+    let bazaars = [];
+    let trips = [];
+    let conferences = [];
+    let workshops = [];
+    let gymSessions = [];
+
+    try {
+      bazaars = await Bazaar.find({ archived: true })
+        .sort({ archivedAt: -1 }) // Most recently archived first
+        .lean();
+      
+      try {
+        await Bazaar.populate(bazaars, { path: 'createdBy', select: 'firstName lastName email' });
+      } catch (populateErr) {
+        console.warn('Warning: Could not populate createdBy for bazaars:', populateErr.message);
+      }
+      
+      bazaars = bazaars.map(b => {
+        if (!b.createdBy || typeof b.createdBy === 'string') {
+          b.createdBy = { email: b.createdBy || 'Unknown', firstName: '', lastName: '' };
+        }
+        return b;
+      });
+      
+      console.log(`📦 [GET ARCHIVED EVENTS] Found ${bazaars.length} archived bazaars`);
+    } catch (err) {
+      console.error('Error fetching archived bazaars:', err);
+      bazaars = [];
+    }
+
+    try {
+      trips = await Trip.find({ archived: true })
+        .sort({ archivedAt: -1 })
+        .lean();
+      
+      try {
+        await Trip.populate(trips, { path: 'createdBy', select: 'firstName lastName email' });
+      } catch (populateErr) {
+        console.warn('Warning: Could not populate createdBy for trips:', populateErr.message);
+      }
+      
+      trips = trips.map(t => {
+        if (!t.createdBy || typeof t.createdBy === 'string') {
+          t.createdBy = { email: t.createdBy || 'Unknown', firstName: '', lastName: '' };
+        }
+        return t;
+      });
+      
+      console.log(`📦 [GET ARCHIVED EVENTS] Found ${trips.length} archived trips`);
+    } catch (err) {
+      console.error('Error fetching archived trips:', err);
+      trips = [];
+    }
+
+    try {
+      conferences = await Conference.find({ archived: true })
+        .sort({ archivedAt: -1 })
+        .lean();
+      
+      try {
+        await Conference.populate(conferences, { path: 'createdBy', select: 'firstName lastName email' });
+      } catch (populateErr) {
+        console.warn('Warning: Could not populate createdBy for conferences:', populateErr.message);
+      }
+      
+      conferences = conferences.map(c => {
+        if (!c.createdBy || typeof c.createdBy === 'string') {
+          c.createdBy = { email: c.createdBy || 'Unknown', firstName: '', lastName: '' };
+        }
+        return c;
+      });
+      
+      console.log(`📦 [GET ARCHIVED EVENTS] Found ${conferences.length} archived conferences`);
+    } catch (err) {
+      console.error('Error fetching archived conferences:', err);
+      conferences = [];
+    }
+
+    try {
+      workshops = await Workshop.find({ archived: true })
+        .sort({ archivedAt: -1 })
+        .lean();
+      
+      try {
+        await Workshop.populate(workshops, { path: 'createdBy', select: 'firstName lastName email' });
+      } catch (populateErr) {
+        console.warn('Warning: Could not populate createdBy for workshops:', populateErr.message);
+      }
+      
+      workshops = workshops.map(w => {
+        if (!w.createdBy || typeof w.createdBy === 'string') {
+          w.createdBy = { email: w.createdBy || 'Unknown', firstName: '', lastName: '' };
+        }
+        return w;
+      });
+      
+      console.log(`📦 [GET ARCHIVED EVENTS] Found ${workshops.length} archived workshops`);
+    } catch (err) {
+      console.error('Error fetching archived workshops:', err);
+      workshops = [];
+    }
+
+    try {
+      gymSessions = await GymSession.find({ archived: true })
+        .sort({ archivedAt: -1 })
+        .lean();
+      
+      if (!Array.isArray(gymSessions)) {
+        gymSessions = [];
+      }
+      
+      if (gymSessions.length > 0) {
+        try {
+          await GymSession.populate(gymSessions, { path: 'createdBy', select: 'firstName lastName email' });
+        } catch (populateErr) {
+          console.warn('Warning: Could not populate createdBy for gym sessions:', populateErr.message);
+        }
+        
+        gymSessions = gymSessions.map(gs => {
+          if (!gs) return null;
+          if (!gs.createdBy || typeof gs.createdBy === 'string') {
+            gs.createdBy = { email: gs.createdBy || 'Unknown', firstName: '', lastName: '' };
+          }
+          return gs;
+        }).filter(gs => gs !== null);
+      }
+      
+      console.log(`📦 [GET ARCHIVED EVENTS] Found ${gymSessions.length} archived gym sessions`);
+    } catch (err) {
+      console.error('Error fetching archived gym sessions:', err);
+      gymSessions = [];
+    }
+
+    // Format events with type information (similar to getAllEvents)
+    const formattedEvents = [];
+
+    bazaars.forEach(bazaar => {
+      formattedEvents.push({
+        id: bazaar._id.toString(),
+        type: 'bazaar',
+        name: bazaar.name,
+        startDate: bazaar.startDate,
+        endDate: bazaar.endDate,
+        location: bazaar.location,
+        description: bazaar.description,
+        registrationDeadline: bazaar.registrationDeadline,
+        status: bazaar.status,
+        archived: bazaar.archived,
+        archivedAt: bazaar.archivedAt,
+        createdBy: bazaar.createdBy,
+        createdAt: bazaar.createdAt
+      });
+    });
+
+    trips.forEach(trip => {
+      formattedEvents.push({
+        id: trip._id.toString(),
+        type: 'trip',
+        name: trip.name,
+        location: trip.location,
+        startDate: trip.startDate,
+        endDate: trip.endDate,
+        description: trip.description,
+        price: trip.price,
+        capacity: trip.capacity,
+        registeredCount: trip.registeredCount,
+        registrationDeadline: trip.registrationDeadline,
+        status: trip.status,
+        archived: trip.archived,
+        archivedAt: trip.archivedAt,
+        createdBy: trip.createdBy,
+        createdAt: trip.createdAt
+      });
+    });
+
+    conferences.forEach(conference => {
+      formattedEvents.push({
+        id: conference._id.toString(),
+        type: 'conference',
+        name: conference.name,
+        startDate: conference.startDate,
+        endDate: conference.endDate,
+        description: conference.description,
+        fullAgenda: conference.fullAgenda,
+        websiteLink: conference.websiteLink,
+        status: conference.status,
+        archived: conference.archived,
+        archivedAt: conference.archivedAt,
+        createdBy: conference.createdBy,
+        createdAt: conference.createdAt
+      });
+    });
+
+    workshops.forEach(workshop => {
+      formattedEvents.push({
+        id: workshop._id.toString(),
+        type: 'workshop',
+        name: workshop.name,
+        location: workshop.location,
+        startDate: workshop.startDate,
+        endDate: workshop.endDate,
+        description: workshop.description,
+        fullAgenda: workshop.fullAgenda,
+        facultyResponsible: workshop.facultyResponsible,
+        participatingProfessors: workshop.participatingProfessors,
+        price: workshop.price,
+        requiredBudget: workshop.requiredBudget,
+        fundingSource: workshop.fundingSource,
+        capacity: workshop.capacity,
+        registeredCount: workshop.registeredCount,
+        registrationDeadline: workshop.registrationDeadline,
+        status: workshop.status,
+        archived: workshop.archived,
+        archivedAt: workshop.archivedAt,
+        createdBy: workshop.createdBy,
+        createdAt: workshop.createdAt
+      });
+    });
+
+    gymSessions.forEach(session => {
+      formattedEvents.push({
+        id: session._id.toString(),
+        type: 'gymSession',
+        date: session.date,
+        time: session.time,
+        duration: session.duration,
+        type: session.type,
+        maxParticipants: session.maxParticipants,
+        registeredCount: session.registeredCount,
+        status: session.status,
+        archived: session.archived,
+        archivedAt: session.archivedAt,
+        createdBy: session.createdBy,
+        createdAt: session.createdAt
+      });
+    });
+
+    console.log('📦 [GET ARCHIVED EVENTS] Success:', {
+      total: formattedEvents.length,
+      bazaars: bazaars.length,
+      trips: trips.length,
+      conferences: conferences.length,
+      workshops: workshops.length,
+      gymSessions: gymSessions.length
+    });
+
+    res.status(200).json({
+      success: true,
+      events: formattedEvents,
+      total: formattedEvents.length,
+      counts: {
+        bazaars: bazaars.length,
+        trips: trips.length,
+        conferences: conferences.length,
+        workshops: workshops.length,
+        gymSessions: gymSessions.length
+      }
+    });
+
+  } catch (err) {
+    console.error('Error fetching archived events:', err);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error fetching archived events',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
+  }
+};
+
 module.exports = {
-  getAllEvents
+  getAllEvents,
+  getArchivedEvents
 };
 

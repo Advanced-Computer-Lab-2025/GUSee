@@ -927,6 +927,21 @@ export const eventAPI = {
     
     return handleResponse(response);
   },
+
+  getArchivedEvents: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/events/archived`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const registrationAPI = {

@@ -1,4 +1,4 @@
-const { getSession } = require('./sessionStore');
+const { getSession, storeSession } = require('./sessionStore');
 const User = require('../models/User');
 const Vendor = require('../models/Vendor');
 
@@ -28,6 +28,8 @@ const requireAuth = async (req, res, next) => {
           firstName: user.firstName,
           lastName: user.lastName
         };
+        // Restore session to memory so we don't have to query DB every time
+        storeSession(sessionId, sessionData);
       } else {
         const vendor = await Vendor.findOne({ sessionId });
         if (vendor) {
@@ -37,6 +39,8 @@ const requireAuth = async (req, res, next) => {
             role: 'vendor',
             companyName: vendor.companyName
           };
+          // Restore session to memory so we don't have to query DB every time
+          storeSession(sessionId, sessionData);
         }
       }
     }

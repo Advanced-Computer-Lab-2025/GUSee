@@ -277,15 +277,26 @@ const AllEventsPage = () => {
       console.log('Fetching events...');
       const response = await eventAPI.getAllEvents();
       console.log('Events response:', response);
+      
+      let eventsList = [];
       if (response && response.events) {
-        setEvents(response.events);
+        eventsList = response.events;
       } else if (response && Array.isArray(response)) {
         // Handle case where response is directly an array
-        setEvents(response);
+        eventsList = response;
       } else {
         setEvents([]);
         setError('Invalid response format from server');
+        return;
       }
+      
+      // Filter out archived events - they should only appear in Archived Events page
+      const nonArchivedEvents = eventsList.filter(event => {
+        return !event.archived && event.status !== 'archived';
+      });
+      
+      console.log(`Filtered out ${eventsList.length - nonArchivedEvents.length} archived events`);
+      setEvents(nonArchivedEvents);
     } catch (err) {
       console.error('Error fetching events:', err);
       setError(err.message || 'Failed to fetch events');
@@ -1044,7 +1055,11 @@ const AllEventsPage = () => {
       }
     }
 
-    return matchesSearch && matchesType && matchesStatus && matchesProfessor && matchesLocationFilter && matchesDate;
+    // Exclude archived events (safety filter - backend should already exclude them)
+    // Double-check: if event.archived is true or undefined but status is 'archived', exclude it
+    const isNotArchived = !event.archived && event.status !== 'archived';
+
+    return matchesSearch && matchesType && matchesStatus && matchesProfessor && matchesLocationFilter && matchesDate && isNotArchived;
   });
 
   // Sort filtered events
@@ -1080,7 +1095,9 @@ const AllEventsPage = () => {
     }
     
     const EventIcon = getEventTypeIcon(event.type);
-    const eventStatus = event.archived ? 'archived' : event.status;
+    // Don't show archived status in AllEventsPage - archived events should be filtered out
+    // But if one slips through, don't display it as "Archived"
+    const eventStatus = event.archived || event.status === 'archived' ? 'completed' : event.status;
     
     // Debug: Check if button should show for this event
     const isWorkshopOrTripOrGymSession = event.type === 'workshop' || event.type === 'trip' || event.type === 'gymSession';
@@ -1718,8 +1735,7 @@ const AllEventsPage = () => {
                 { value: 'ongoing', label: 'Ongoing' },
                 { value: 'approved', label: 'Approved' },
                 { value: 'published', label: 'Published' },
-                { value: 'pending', label: 'Pending' },
-                { value: 'archived', label: 'Archived' }
+                { value: 'pending', label: 'Pending' }
               ]}
             />
           </div>

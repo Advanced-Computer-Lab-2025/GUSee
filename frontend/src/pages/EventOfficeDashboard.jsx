@@ -7,12 +7,14 @@ import CreateTripPage from './CreateTripPage';
 import CreateConferencePage from './CreateConferencePage';
 import CreateGymSessionPage from './CreateGymSessionPage';
 import AllEventsPage from './AllEventsPage';
+import ArchivedEventsPage from './ArchivedEventsPage';
 import PendingWorkshopsPage from './PendingWorkshopsPage';
 import GymSchedulePage from './GymSchedulePage';
 import VendorApplicationsPage from './VendorApplicationsPage';
 import ExportRegistrationsPage from './ExportRegistrationsPage';
 import AttendeesReportPage from './AttendeesReportPage';
 import SalesReportPage from './SalesReportPage';
+import QRCodeGenerationPage from './QRCodeGenerationPage';
 import { Icons } from '../utils/icons';
 
 const EventOfficeDashboard = () => {
@@ -28,6 +30,12 @@ const EventOfficeDashboard = () => {
       label: 'All Events',
       icon: Icons.calendar,
       path: '/event-office/events'
+    },
+    {
+      id: 'archived-events',
+      label: 'Archived Events',
+      icon: Icons.archive,
+      path: '/event-office/archived-events'
     },
     {
       id: 'pending-workshops',
@@ -88,6 +96,12 @@ const EventOfficeDashboard = () => {
       label: 'Sales Report',
       icon: Icons.wallet,
       path: '/event-office/sales-report'
+    },
+    {
+      id: 'qr-code-generation',
+      label: 'Generate QR Codes',
+      icon: Icons.document,
+      path: '/event-office/qr-code-generation'
     }
   ];
 
@@ -100,6 +114,7 @@ const EventOfficeDashboard = () => {
       <Routes>
         <Route index element={<EventOfficeHomePage />} />
         <Route path="events" element={<AllEventsPage />} />
+        <Route path="archived-events" element={<ArchivedEventsPage />} />
         <Route path="pending-workshops" element={<PendingWorkshopsPage />} />
         <Route path="create-bazaar" element={<CreateBazaarPage />} />
         <Route path="create-trip" element={<CreateTripPage />} />
@@ -110,6 +125,7 @@ const EventOfficeDashboard = () => {
         <Route path="export-registrations" element={<ExportRegistrationsPage />} />
         <Route path="attendees-report" element={<AttendeesReportPage />} />
         <Route path="sales-report" element={<SalesReportPage />} />
+        <Route path="qr-code-generation" element={<QRCodeGenerationPage />} />
         <Route path="*" element={<Navigate to="/event-office" replace />} />
       </Routes>
     </DashboardLayout>
