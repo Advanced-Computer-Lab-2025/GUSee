@@ -81,9 +81,11 @@ const MyLoyaltyProgramPage = () => {
 
   const getStatusBadge = (status) => {
     const badges = {
+      pending: { text: 'Pending Approval', className: 'status-pending' },
       active: { text: 'Active', className: 'status-active' },
       inactive: { text: 'Inactive', className: 'status-inactive' },
-      cancelled: { text: 'Cancelled', className: 'status-cancelled' }
+      cancelled: { text: 'Cancelled', className: 'status-cancelled' },
+      rejected: { text: 'Rejected', className: 'status-rejected' }
     };
     const badge = badges[status] || badges.active;
     return <span className={`status-badge ${badge.className}`}>{badge.text}</span>;
@@ -176,7 +178,22 @@ const MyLoyaltyProgramPage = () => {
               </div>
             )}
 
-            {loyaltyProgram.status !== 'cancelled' && (
+            {loyaltyProgram.status === 'pending' && (
+              <div className="loyalty-program-message">
+                <Icons.info size={20} style={{ marginRight: '0.5rem' }} />
+                <p>Your application is pending approval from the Events Office. You will be notified once a decision is made.</p>
+              </div>
+            )}
+            {loyaltyProgram.status === 'rejected' && loyaltyProgram.rejectionReason && (
+              <div className="loyalty-program-message rejection-message">
+                <Icons.error size={20} style={{ marginRight: '0.5rem' }} />
+                <div>
+                  <p><strong>Rejection Reason:</strong></p>
+                  <p>{loyaltyProgram.rejectionReason}</p>
+                </div>
+              </div>
+            )}
+            {(loyaltyProgram.status === 'active' || loyaltyProgram.status === 'inactive') && (
               <div className="loyalty-program-actions">
                 <Button
                   variant="danger"
@@ -193,6 +210,28 @@ const MyLoyaltyProgramPage = () => {
                     <>
                       <Icons.cancel size={14} style={{ marginRight: '0.5rem' }} />
                       Cancel Participation
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+            {loyaltyProgram.status === 'pending' && (
+              <div className="loyalty-program-actions">
+                <Button
+                  variant="danger"
+                  onClick={handleCancel}
+                  disabled={cancelling}
+                  className="cancel-button"
+                >
+                  {cancelling ? (
+                    <>
+                      <Icons.loading size={14} style={{ marginRight: '0.5rem' }} />
+                      Cancelling...
+                    </>
+                  ) : (
+                    <>
+                      <Icons.cancel size={14} style={{ marginRight: '0.5rem' }} />
+                      Cancel Application
                     </>
                   )}
                 </Button>

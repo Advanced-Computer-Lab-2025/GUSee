@@ -7,6 +7,7 @@ import MyRegistrationsPage from './MyRegistrationsPage';
 import GymSchedulePage from './GymSchedulePage';
 import WalletPage from './WalletPage';
 import FavoritesPage from './FavoritesPage';
+import LoyaltyPartnersPage from './LoyaltyPartnersPage';
 import { Icons } from '../utils/icons';
 
 const StaffDashboard = () => {
@@ -46,6 +47,12 @@ const StaffDashboard = () => {
       label: 'My Favorites',
       icon: Icons.heart,
       path: '/staff/favorites'
+    },
+    {
+      id: 'loyalty-partners',
+      label: 'GUC Loyalty Partners',
+      icon: Icons.star,
+      path: '/staff/loyalty-partners'
     }
   ];
 
@@ -62,6 +69,7 @@ const StaffDashboard = () => {
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="wallet" element={<WalletPage />} />
         <Route path="favorites" element={<FavoritesPage />} />
+        <Route path="loyalty-partners" element={<LoyaltyPartnersPage />} />
         <Route path="*" element={<Navigate to="/staff" replace />} />
       </Routes>
     </DashboardLayout>

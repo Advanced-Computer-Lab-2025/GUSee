@@ -91,6 +91,10 @@ const NotificationsPanel = ({
         return <Icons.time size={20} color="orange" />;
       case 'new_loyalty_partner':
         return <Icons.star size={20} color="gold" />;
+      case 'new_loyalty_partner_available':
+        return <Icons.star size={20} color="gold" />;
+      case 'loyalty_partner_pending':
+        return <Icons.star size={20} color="#f59e0b" />;
       case 'vendor_application_pending':
         return <Icons.list size={20} color="#8b5cf6" />;
       default:

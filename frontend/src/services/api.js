@@ -1696,4 +1696,81 @@ export const loyaltyProgramAPI = {
     
     return handleResponse(response);
   },
+
+  getAllLoyaltyPartners: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/loyalty-program/partners`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  // Admin/Event Office endpoints
+  getAllLoyaltyPartnersForAdmin: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/loyalty-program/admin/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  getPendingLoyaltyPartners: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/loyalty-program/admin/pending`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  approveLoyaltyPartner: async (loyaltyPartnerId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/loyalty-program/admin/${loyaltyPartnerId}/approve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  rejectLoyaltyPartner: async (loyaltyPartnerId, rejectionReason) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/loyalty-program/admin/${loyaltyPartnerId}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ rejectionReason }),
+    });
+    
+    return handleResponse(response);
+  },
 };

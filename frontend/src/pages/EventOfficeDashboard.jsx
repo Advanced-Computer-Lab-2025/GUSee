@@ -15,6 +15,8 @@ import ExportRegistrationsPage from './ExportRegistrationsPage';
 import AttendeesReportPage from './AttendeesReportPage';
 import SalesReportPage from './SalesReportPage';
 import QRCodeGenerationPage from './QRCodeGenerationPage';
+import LoyaltyPartnersPage from './LoyaltyPartnersPage';
+import LoyaltyPartnerApplicationsPage from './LoyaltyPartnerApplicationsPage';
 import { Icons } from '../utils/icons';
 
 const EventOfficeDashboard = () => {
@@ -102,6 +104,18 @@ const EventOfficeDashboard = () => {
       label: 'Generate QR Codes',
       icon: Icons.document,
       path: '/event-office/qr-code-generation'
+    },
+    {
+      id: 'loyalty-partners',
+      label: 'GUC Loyalty Partners',
+      icon: Icons.star,
+      path: '/event-office/loyalty-partners'
+    },
+    {
+      id: 'loyalty-partner-applications',
+      label: 'Loyalty Partner Applications',
+      icon: Icons.list,
+      path: '/event-office/loyalty-partner-applications'
     }
   ];
 
@@ -126,6 +140,8 @@ const EventOfficeDashboard = () => {
         <Route path="attendees-report" element={<AttendeesReportPage />} />
         <Route path="sales-report" element={<SalesReportPage />} />
         <Route path="qr-code-generation" element={<QRCodeGenerationPage />} />
+        <Route path="loyalty-partners" element={<LoyaltyPartnersPage />} />
+        <Route path="loyalty-partner-applications" element={<LoyaltyPartnerApplicationsPage />} />
         <Route path="*" element={<Navigate to="/event-office" replace />} />
       </Routes>
     </DashboardLayout>

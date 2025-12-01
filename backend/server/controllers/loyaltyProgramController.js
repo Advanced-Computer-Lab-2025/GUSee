@@ -46,20 +46,20 @@ const applyToLoyaltyProgram = async (req, res) => {
       });
     }
 
-    // Check if vendor already has an active loyalty program participation
+    // Check if vendor already has an active or pending loyalty program participation
     const existingPartner = await LoyaltyPartner.findOne({
       vendorId: vendorId,
-      status: { $in: ['active', 'inactive'] }
+      status: { $in: ['active', 'inactive', 'pending'] }
     });
 
     if (existingPartner) {
       return res.status(400).json({
         success: false,
-        message: 'You already have an active loyalty program participation. Please cancel it first if you want to apply again.'
+        message: 'You already have a loyalty program participation. Please cancel it first if you want to apply again.'
       });
     }
 
-    // Check if promo code is already taken
+    // Check if promo code is already taken by an active partner
     const promoCodeExists = await LoyaltyPartner.findOne({
       promoCode: promoCode.toUpperCase(),
       status: 'active'
@@ -72,26 +72,26 @@ const applyToLoyaltyProgram = async (req, res) => {
       });
     }
 
-    // Create loyalty partner application
+    // Create loyalty partner application with pending status
     const loyaltyPartner = new LoyaltyPartner({
       vendorId: vendorId,
       name: vendor.companyName,
       discountRate: discountRateNum,
       promoCode: promoCode.toUpperCase(),
       termsAndConditions: termsAndConditions.trim(),
-      status: 'active', // Automatically active upon application
+      status: 'pending', // Requires approval from Event Office/Admin
       category: 'other' // Default category
     });
 
     await loyaltyPartner.save();
 
-    // Send notification to Event Office/Admin
+    // Send notification to Event Office/Admin about pending approval request
     try {
       await sendNotificationsToUsers(
         ['event_office', 'admin'],
-        'new_loyalty_partner',
-        'New Loyalty Program Partner',
-        `${vendor.companyName} has applied to join the GUC loyalty program with promo code: ${promoCode.toUpperCase()}`,
+        'loyalty_partner_pending',
+        'Pending Loyalty Program Application',
+        `${vendor.companyName} has applied to join the GUC loyalty program with promo code: ${promoCode.toUpperCase()}. Approval required.`,
         'loyalty_partner',
         loyaltyPartner._id
       );
@@ -156,11 +156,19 @@ const cancelLoyaltyProgram = async (req, res) => {
       });
     }
 
-    // Check if already cancelled
+    // Check if already cancelled or rejected
     if (loyaltyPartner.status === 'cancelled') {
       return res.status(400).json({
         success: false,
         message: 'Loyalty program participation is already cancelled'
+      });
+    }
+
+    // Allow canceling pending applications
+    if (loyaltyPartner.status === 'rejected') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot cancel a rejected application'
       });
     }
 
@@ -271,7 +279,9 @@ const getMyLoyaltyProgram = async (req, res) => {
         status: loyaltyPartner.status,
         category: loyaltyPartner.category,
         createdAt: loyaltyPartner.createdAt,
-        cancelledAt: loyaltyPartner.cancelledAt
+        cancelledAt: loyaltyPartner.cancelledAt,
+        rejectedAt: loyaltyPartner.rejectedAt,
+        rejectionReason: loyaltyPartner.rejectionReason
       }
     });
 
@@ -284,10 +294,280 @@ const getMyLoyaltyProgram = async (req, res) => {
   }
 };
 
+/**
+ * Get all pending loyalty partner applications (Event Office/Admin only)
+ */
+const getPendingLoyaltyPartners = async (req, res) => {
+  try {
+    const partners = await LoyaltyPartner.find({
+      status: 'pending'
+    })
+      .populate('vendorId', 'companyName email logo')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const formattedPartners = partners.map(partner => ({
+      id: partner._id,
+      vendor: partner.vendorId ? {
+        id: partner.vendorId._id,
+        companyName: partner.vendorId.companyName,
+        email: partner.vendorId.email,
+        logo: partner.vendorId.logo
+      } : null,
+      name: partner.name,
+      description: partner.description,
+      website: partner.website,
+      logo: partner.logo,
+      discount: partner.discount,
+      discountRate: partner.discountRate,
+      promoCode: partner.promoCode,
+      termsAndConditions: partner.termsAndConditions,
+      category: partner.category,
+      createdAt: partner.createdAt
+    }));
+
+    res.status(200).json({
+      success: true,
+      partners: formattedPartners,
+      total: formattedPartners.length
+    });
+
+  } catch (err) {
+    console.error('Error fetching pending loyalty partners:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server error fetching pending loyalty partners'
+    });
+  }
+};
+
+/**
+ * Get all loyalty partners including pending (Event Office/Admin only)
+ */
+const getAllLoyaltyPartnersForAdmin = async (req, res) => {
+  try {
+    const partners = await LoyaltyPartner.find({})
+      .populate('vendorId', 'companyName email logo')
+      .populate('approvedBy', 'email firstName lastName')
+      .populate('rejectedBy', 'email firstName lastName')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const formattedPartners = partners.map(partner => ({
+      id: partner._id,
+      vendor: partner.vendorId ? {
+        id: partner.vendorId._id,
+        companyName: partner.vendorId.companyName,
+        email: partner.vendorId.email,
+        logo: partner.vendorId.logo
+      } : null,
+      name: partner.name,
+      description: partner.description,
+      website: partner.website,
+      logo: partner.logo,
+      discount: partner.discount,
+      discountRate: partner.discountRate,
+      promoCode: partner.promoCode,
+      termsAndConditions: partner.termsAndConditions,
+      category: partner.category,
+      status: partner.status,
+      approvedBy: partner.approvedBy ? {
+        id: partner.approvedBy._id,
+        email: partner.approvedBy.email,
+        name: `${partner.approvedBy.firstName || ''} ${partner.approvedBy.lastName || ''}`.trim()
+      } : null,
+      approvedAt: partner.approvedAt,
+      rejectedBy: partner.rejectedBy ? {
+        id: partner.rejectedBy._id,
+        email: partner.rejectedBy.email,
+        name: `${partner.rejectedBy.firstName || ''} ${partner.rejectedBy.lastName || ''}`.trim()
+      } : null,
+      rejectedAt: partner.rejectedAt,
+      rejectionReason: partner.rejectionReason,
+      createdAt: partner.createdAt
+    }));
+
+    res.status(200).json({
+      success: true,
+      partners: formattedPartners,
+      total: formattedPartners.length
+    });
+
+  } catch (err) {
+    console.error('Error fetching all loyalty partners:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server error fetching loyalty partners'
+    });
+  }
+};
+
+/**
+ * Approve loyalty partner application (Event Office/Admin)
+ */
+const approveLoyaltyPartner = async (req, res) => {
+  try {
+    const { loyaltyPartnerId } = req.params;
+    const approvedBy = req.user._id;
+
+    // Validate loyalty partner ID
+    if (!mongoose.Types.ObjectId.isValid(loyaltyPartnerId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid loyalty partner ID format'
+      });
+    }
+
+    // Find loyalty partner
+    const loyaltyPartner = await LoyaltyPartner.findById(loyaltyPartnerId)
+      .populate('vendorId', 'companyName email');
+
+    if (!loyaltyPartner) {
+      return res.status(404).json({
+        success: false,
+        message: 'Loyalty partner application not found'
+      });
+    }
+
+    if (loyaltyPartner.status !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: `Application is already ${loyaltyPartner.status}`
+      });
+    }
+
+    // Check if promo code is already taken by another active partner
+    const promoCodeExists = await LoyaltyPartner.findOne({
+      promoCode: loyaltyPartner.promoCode,
+      status: 'active',
+      _id: { $ne: loyaltyPartnerId }
+    });
+
+    if (promoCodeExists) {
+      return res.status(400).json({
+        success: false,
+        message: 'This promo code is already in use by another active partner. Please reject this application or ask the vendor to change the promo code.'
+      });
+    }
+
+    // Update status to active
+    loyaltyPartner.status = 'active';
+    loyaltyPartner.approvedBy = approvedBy;
+    loyaltyPartner.approvedAt = new Date();
+    await loyaltyPartner.save();
+
+    // Send notification to Student, Staff, TA, and Professor roles about new loyalty partner
+    try {
+      await sendNotificationsToUsers(
+        ['student', 'staff', 'ta', 'professor'],
+        'new_loyalty_partner_available',
+        'New GUC Loyalty Partner',
+        `${loyaltyPartner.vendorId.companyName} has joined the GUC loyalty program! Use promo code ${loyaltyPartner.promoCode} for ${loyaltyPartner.discountRate}% off.`,
+        'loyalty_partner',
+        loyaltyPartner._id
+      );
+    } catch (notifErr) {
+      console.error('Error sending loyalty partner notification to users:', notifErr);
+      // Don't fail the approval if notification fails
+    }
+
+    console.log(`✅ Loyalty partner approved: ${loyaltyPartner.vendorId.companyName} by ${req.user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Loyalty partner application approved successfully',
+      loyaltyPartner: {
+        id: loyaltyPartner._id,
+        name: loyaltyPartner.name,
+        discountRate: loyaltyPartner.discountRate,
+        promoCode: loyaltyPartner.promoCode,
+        status: loyaltyPartner.status,
+        approvedAt: loyaltyPartner.approvedAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error approving loyalty partner:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during approval'
+    });
+  }
+};
+
+/**
+ * Reject loyalty partner application (Event Office/Admin)
+ */
+const rejectLoyaltyPartner = async (req, res) => {
+  try {
+    const { loyaltyPartnerId } = req.params;
+    const { rejectionReason } = req.body;
+    const rejectedBy = req.user._id;
+
+    // Validate loyalty partner ID
+    if (!mongoose.Types.ObjectId.isValid(loyaltyPartnerId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid loyalty partner ID format'
+      });
+    }
+
+    // Find loyalty partner
+    const loyaltyPartner = await LoyaltyPartner.findById(loyaltyPartnerId)
+      .populate('vendorId', 'companyName email');
+
+    if (!loyaltyPartner) {
+      return res.status(404).json({
+        success: false,
+        message: 'Loyalty partner application not found'
+      });
+    }
+
+    if (loyaltyPartner.status !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: `Application is already ${loyaltyPartner.status}`
+      });
+    }
+
+    // Update status to rejected
+    loyaltyPartner.status = 'rejected';
+    loyaltyPartner.rejectedBy = rejectedBy;
+    loyaltyPartner.rejectedAt = new Date();
+    loyaltyPartner.rejectionReason = rejectionReason ? rejectionReason.trim() : 'No reason provided';
+    await loyaltyPartner.save();
+
+    console.log(`❌ Loyalty partner rejected: ${loyaltyPartner.vendorId.companyName} by ${req.user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Loyalty partner application rejected successfully',
+      loyaltyPartner: {
+        id: loyaltyPartner._id,
+        name: loyaltyPartner.name,
+        status: loyaltyPartner.status,
+        rejectedAt: loyaltyPartner.rejectedAt,
+        rejectionReason: loyaltyPartner.rejectionReason
+      }
+    });
+
+  } catch (err) {
+    console.error('Error rejecting loyalty partner:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during rejection'
+    });
+  }
+};
+
 module.exports = {
   applyToLoyaltyProgram,
   cancelLoyaltyProgram,
   getAllLoyaltyPartners,
-  getMyLoyaltyProgram
+  getMyLoyaltyProgram,
+  getPendingLoyaltyPartners,
+  getAllLoyaltyPartnersForAdmin,
+  approveLoyaltyPartner,
+  rejectLoyaltyPartner
 };
 
