@@ -10,7 +10,10 @@ const TAHomePage = () => {
 
   return (
     <div className="ta-home-page">
-      <NotificationsPanel />
+      <NotificationsPanel 
+        showWhenEmpty
+        emptyStateText="No notifications yet. You're all caught up!"
+      />
       <div className="home-actions">
         <Card 
           variant="default" 
