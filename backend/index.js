@@ -24,3 +24,11 @@ setInterval(() => {
     console.error('[ReminderJob] failed:', err.message)
   );
 }, 15 * 60 * 1000); // run every 15 minutes
+
+// Workshop certificate job - runs every minute to check for completed workshops and send certificates
+const { checkAndSendCertificates } = require('./server/jobs/workshopCertificateJob');
+setInterval(() => {
+  checkAndSendCertificates().catch(err =>
+    console.error('[CertificateJob] failed:', err.message)
+  );
+}, 60 * 1000); // run every 1 minute

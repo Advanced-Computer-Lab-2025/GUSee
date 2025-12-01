@@ -121,6 +121,10 @@ const workshopSchema = new mongoose.Schema({
     type: String,
     enum: ['student', 'staff', 'ta', 'professor']
   }],
+  certificatesSent: {
+    type: Boolean,
+    default: false
+  },
   createdAt: { 
     type: Date, 
     default: Date.now 
