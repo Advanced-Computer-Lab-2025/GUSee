@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Input, Button } from '../components/ui';
-import { registrationAPI } from '../services/api';
+import { registrationAPI, waitlistAPI } from '../services/api';
 import { Icons } from '../utils/icons';
 import './RegisterEventPage.css';
 
@@ -17,9 +17,12 @@ const RegisterEventPage = () => {
 
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [loadingWaitlist, setLoadingWaitlist] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [eventDetails, setEventDetails] = useState(null);
   const [loadingEvent, setLoadingEvent] = useState(true);
+  const [showWaitlistOption, setShowWaitlistOption] = useState(false);
+  const [waitlistPosition, setWaitlistPosition] = useState(null);
 
   useEffect(() => {
     // Get user data from localStorage if available
@@ -127,12 +130,62 @@ const RegisterEventPage = () => {
 
     } catch (error) {
       console.error('Error registering for event:', error);
-      setMessage({
-        type: 'error',
-        text: error.message || 'Failed to register for the event. Please try again.'
-      });
+      // Check if error indicates waitlist is available
+      if (error.data?.waitlistAvailable || error.message?.includes('full capacity')) {
+        setShowWaitlistOption(true);
+        setMessage({
+          type: 'info',
+          text: 'This event is at full capacity. Would you like to join the waitlist?'
+        });
+      } else {
+        setMessage({
+          type: 'error',
+          text: error.message || 'Failed to register for the event. Please try again.'
+        });
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleJoinWaitlist = async (e) => {
+    e.preventDefault();
+
+    if (!validateForm()) {
+      return;
+    }
+
+    setLoadingWaitlist(true);
+    setMessage({ type: '', text: '' });
+
+    try {
+      const response = await waitlistAPI.joinWaitlist(
+        eventType,
+        eventId,
+        formData.name.trim(),
+        formData.email.trim(),
+        formData.idNumber.trim()
+      );
+
+      setWaitlistPosition(response.waitlist?.position);
+      setMessage({
+        type: 'success',
+        text: `Successfully joined the waitlist! Your position is #${response.waitlist?.position || 'N/A'}. You'll be notified if a spot opens up.`
+      });
+
+      // Reset form after successful waitlist join
+      setTimeout(() => {
+        navigate(-1); // Go back to previous page
+      }, 3000);
+
+    } catch (error) {
+      console.error('Error joining waitlist:', error);
+      setMessage({
+        type: 'error',
+        text: error.message || 'Failed to join the waitlist. Please try again.'
+      });
+    } finally {
+      setLoadingWaitlist(false);
     }
   };
 
@@ -169,8 +222,8 @@ const RegisterEventPage = () => {
     );
   }
 
-  const eventTypeLabel = eventType === 'workshop' ? 'Workshop' : 'Trip';
-  const EventIcon = eventType === 'workshop' ? Icons.workshop : Icons.trip;
+  const eventTypeLabel = eventType === 'workshop' ? 'Workshop' : eventType === 'trip' ? 'Trip' : 'Gym Session';
+  const EventIcon = eventType === 'workshop' ? Icons.workshop : eventType === 'trip' ? Icons.trip : Icons.gym;
 
   return (
     <div className="register-event-page">
@@ -256,6 +309,11 @@ const RegisterEventPage = () => {
             {message.text && (
               <div className={`form-message form-message-${message.type}`}>
                 {message.text}
+                {waitlistPosition && (
+                  <div style={{ marginTop: '10px', fontWeight: 'bold' }}>
+                    Your waitlist position: #{waitlistPosition}
+                  </div>
+                )}
               </div>
             )}
 
@@ -264,19 +322,45 @@ const RegisterEventPage = () => {
                 type="button"
                 variant="secondary"
                 onClick={() => navigate(-1)}
-                disabled={loading}
+                disabled={loading || loadingWaitlist}
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                loading={loading}
-                disabled={loading}
-              >
-                Register for {eventTypeLabel}
-              </Button>
+              {showWaitlistOption ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setShowWaitlistOption(false);
+                      setMessage({ type: '', text: '' });
+                    }}
+                    disabled={loading || loadingWaitlist}
+                  >
+                    Try Register Again
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={handleJoinWaitlist}
+                    loading={loadingWaitlist}
+                    disabled={loading || loadingWaitlist}
+                  >
+                    Join Waitlist
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={loading}
+                  disabled={loading || loadingWaitlist}
+                >
+                  Register for {eventTypeLabel}
+                </Button>
+              )}
             </div>
           </form>
         </Card.Content>

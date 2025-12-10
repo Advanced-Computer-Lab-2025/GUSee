@@ -5,6 +5,7 @@ const User = require('../models/User');
 const VendorBazaarApplication = require('../models/VendorBazaarApplication');
 const EventRegistration = require('../models/EventRegistration');
 const { sendNotificationsToUsers } = require('../utils/notificationHelper');
+const { promoteNextWaitlistMember } = require('./waitlistController');
 const mongoose = require('mongoose');
 
 // Create a new bazaar
@@ -542,6 +543,9 @@ const updateTrip = async (req, res) => {
       return res.status(404).json({ message: 'Trip not found' });
     }
 
+    // Store old capacity to check if it increased
+    const oldCapacity = trip.capacity;
+
     // Check if trip start date has passed
     const now = new Date();
     if (trip.startDate <= now) {
@@ -557,15 +561,17 @@ const updateTrip = async (req, res) => {
       });
     }
 
-    // Validate price
-    if (price < 0) {
+    // Validate and parse price
+    const priceNum = parseFloat(price);
+    if (isNaN(priceNum) || priceNum < 0) {
       return res.status(400).json({ 
         message: 'Price must be a positive number' 
       });
     }
 
-    // Validate capacity
-    if (capacity < 1) {
+    // Validate and parse capacity
+    const capacityNum = parseInt(capacity, 10);
+    if (isNaN(capacityNum) || capacityNum < 1) {
       return res.status(400).json({ 
         message: 'Capacity must be at least 1' 
       });
@@ -593,7 +599,10 @@ const updateTrip = async (req, res) => {
       });
     }
 
-    if (deadline < now) {
+    // Only validate deadline is not in the past if we're changing the deadline
+    // Allow updating other fields (like capacity) even if current deadline is in the past
+    const deadlineChanged = new Date(trip.registrationDeadline).getTime() !== deadline.getTime();
+    if (deadlineChanged && deadline < now) {
       return res.status(400).json({ 
         message: 'Registration deadline cannot be in the past' 
       });
@@ -602,11 +611,11 @@ const updateTrip = async (req, res) => {
     // Update trip fields
     trip.name = name.trim();
     trip.location = location.trim();
-    trip.price = parseFloat(price);
+    trip.price = priceNum; // Use the parsed price from validation
     trip.startDate = start;
     trip.endDate = end;
     trip.description = description.trim();
-    trip.capacity = parseInt(capacity);
+    trip.capacity = capacityNum; // Use the parsed capacity from validation
     trip.registrationDeadline = deadline;
 
     // Update status based on new dates
@@ -624,6 +633,41 @@ const updateTrip = async (req, res) => {
     await trip.save();
 
     console.log(`✅ Trip updated: ${trip.name} by ${req.user.email}`);
+    console.log(`📊 Capacity updated: ${oldCapacity} -> ${trip.capacity} (received: ${capacity}, parsed: ${capacityNum})`);
+
+    // If capacity increased, promote waitlist members to fill new spots
+    if (capacityNum > oldCapacity) {
+      const capacityIncrease = capacityNum - oldCapacity;
+      console.log(`🔄 Capacity increased by ${capacityIncrease}. Promoting waitlist members...`);
+      
+      // Get current registrations count
+      const currentRegistrations = await EventRegistration.countDocuments({
+        eventType: 'trip',
+        eventId: tripId,
+        status: { $in: ['registered', 'attended'] }
+      });
+
+      // Calculate how many spots are now available
+      const availableSpots = capacityNum - currentRegistrations;
+      
+      if (availableSpots > 0) {
+        console.log(`📋 ${availableSpots} spot(s) available. Promoting waitlist members...`);
+        
+        // Promote waitlist members until we fill available spots or run out of waitlist members
+        let promotedCount = 0;
+        for (let i = 0; i < availableSpots; i++) {
+          const promoted = await promoteNextWaitlistMember('trip', tripId);
+          if (promoted) {
+            promotedCount++;
+          } else {
+            // No more waitlist members to promote
+            break;
+          }
+        }
+        
+        console.log(`✅ Promoted ${promotedCount} waitlist member(s) after capacity increase`);
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -644,8 +688,15 @@ const updateTrip = async (req, res) => {
     });
 
   } catch (err) {
-    console.error('Error updating trip:', err);
-    res.status(500).json({ message: 'Server error during trip update', error: err.message });
+    console.error('❌ Error updating trip:', err);
+    console.error('❌ Error stack:', err.stack);
+    console.error('❌ Request body:', req.body);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error during trip update', 
+      error: err.message,
+      details: process.env.NODE_ENV === 'development' ? err.stack : undefined
+    });
   }
 };
 

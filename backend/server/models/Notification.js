@@ -23,7 +23,10 @@ const notificationSchema = new mongoose.Schema({
       'new_loyalty_partner',
       'new_loyalty_partner_available',
       'loyalty_partner_pending',
-      'vendor_application_pending'
+      'vendor_application_pending',
+      'waitlist_promoted',
+      'waitlist_position_changed',
+      'waitlist_removed'
     ],
     required: true
   },
@@ -39,7 +42,7 @@ const notificationSchema = new mongoose.Schema({
   },
   relatedEntityType: {
     type: String,
-    enum: ['workshop', 'bazaar_application', 'payment', 'bazaar', 'trip', 'conference', 'gymSession', 'loyalty_partner'],
+    enum: ['workshop', 'bazaar_application', 'payment', 'bazaar', 'trip', 'conference', 'gymSession', 'loyalty_partner', 'waitlist'],
     default: null
   },
   relatedEntityId: {

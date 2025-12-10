@@ -7,7 +7,14 @@ import { Icons } from '../utils/icons';
 import './PaymentModal.css';
 
 // Initialize Stripe
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_51QJ...'); // Replace with your Stripe publishable key
+const STRIPE_PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+
+if (!STRIPE_PUBLISHABLE_KEY) {
+  console.warn('⚠️ VITE_STRIPE_PUBLISHABLE_KEY is not set in environment variables');
+  console.warn('⚠️ Stripe payments will not work. Please add VITE_STRIPE_PUBLISHABLE_KEY to your .env file');
+}
+
+const stripePromise = STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : null;
 
 // Payment form component
 const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, walletBalance }) => {
@@ -22,8 +29,10 @@ const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, wal
 
   useEffect(() => {
     // Create payment intent when component mounts and payment method is stripe
-    if (paymentMethod === 'stripe' && !clientSecret && !loadingIntent) {
+    if (paymentMethod === 'stripe' && !clientSecret && !loadingIntent && stripePromise) {
       createPaymentIntent();
+    } else if (paymentMethod === 'stripe' && !stripePromise) {
+      setError('Stripe is not configured. Please contact support.');
     }
   }, [paymentMethod, clientSecret, loadingIntent]);
 
@@ -32,6 +41,13 @@ const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, wal
       setError('');
       setLoadingIntent(true);
       console.log('🔄 Creating payment intent for registration:', registrationId);
+      
+      if (!stripePromise) {
+        setError('Stripe is not configured. Please contact support.');
+        setLoadingIntent(false);
+        return;
+      }
+      
       const response = await paymentAPI.createStripePaymentIntent(registrationId);
       console.log('📥 Payment intent response:', response);
       
@@ -51,7 +67,18 @@ const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, wal
       }
     } catch (err) {
       console.error('❌ Error creating payment intent:', err);
-      setError(err.message || 'Failed to initialize payment. Please check your connection and try again.');
+      // Extract error message from various error formats
+      let errorMessage = 'Failed to initialize payment. Please try again.';
+      
+      if (err.message) {
+        errorMessage = err.message;
+      } else if (err.data && err.data.message) {
+        errorMessage = err.data.message;
+      } else if (typeof err === 'string') {
+        errorMessage = err;
+      }
+      
+      setError(errorMessage);
     } finally {
       setLoadingIntent(false);
     }
@@ -317,6 +344,13 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, amount, onPa
       {loading ? (
         <div className="payment-loading">
           <p>Loading payment options...</p>
+        </div>
+      ) : !stripePromise ? (
+        <div className="payment-error">
+          <p>Stripe is not configured. Please contact support.</p>
+          <p style={{ fontSize: '0.9em', color: '#666', marginTop: '0.5rem' }}>
+            Make sure VITE_STRIPE_PUBLISHABLE_KEY is set in your environment variables.
+          </p>
         </div>
       ) : (
         <Elements stripe={stripePromise}>

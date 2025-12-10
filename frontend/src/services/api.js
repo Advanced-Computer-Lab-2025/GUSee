@@ -1105,6 +1105,21 @@ export const registrationAPI = {
     
     return handleResponse(response);
   },
+
+  getEventRegistrations: async (eventType, eventId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/registrations/${eventType}/${eventId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
 };
 
 export const ratingAPI = {
@@ -1683,6 +1698,115 @@ export const vendorPaymentAPI = {
     
     return handleResponse(response);
   },
+};
+
+export const waitlistAPI = {
+  joinWaitlist: async (eventType, eventId, name, email, idNumber) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/waitlist/${eventType}/${eventId}/join`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ name, email, idNumber }),
+    });
+    
+    return handleResponse(response);
+  },
+
+  leaveWaitlist: async (waitlistId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/waitlist/${waitlistId}/leave`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  getMyWaitlist: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/waitlist/my-waitlist`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  getEventWaitlist: async (eventType, eventId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/waitlist/${eventType}/${eventId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  promoteWaitlistMember: async (waitlistId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/waitlist/${waitlistId}/promote`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  removeWaitlistMember: async (waitlistId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/waitlist/${waitlistId}/remove`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    
+    return handleResponse(response);
+  },
+
+  reorderWaitlist: async (waitlistId1, waitlistId2) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/waitlist/reorder`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ waitlistId1, waitlistId2 }),
+    });
+    
+    return handleResponse(response);
+  }
 };
 
 export const loyaltyProgramAPI = {

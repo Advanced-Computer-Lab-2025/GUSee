@@ -119,8 +119,8 @@ const MyRegistrationsPage = () => {
   const canCancelRegistration = (registration) => {
     // Can only cancel if:
     // 1. Registration is not already cancelled
-    // 2. Event is upcoming (not past)
-    // 3. Event is at least 2 weeks away
+    // 2. Event is upcoming (not past) - can cancel anytime before event starts
+    
     if (registration.registrationStatus === 'cancelled') {
       return false;
     }
@@ -129,13 +129,11 @@ const MyRegistrationsPage = () => {
       return false;
     }
 
-    // Check if event is at least 2 weeks away
+    // Allow cancellation anytime before the event starts (for all payment statuses)
     const eventStartDate = new Date(registration.startDate);
     const now = new Date();
-    const twoWeeksFromNow = new Date(now);
-    twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
 
-    return eventStartDate >= twoWeeksFromNow;
+    return eventStartDate > now;
   };
 
   const formatDate = (dateString) => {
@@ -259,21 +257,42 @@ const MyRegistrationsPage = () => {
                 )}
               </div>
               {registration.paymentStatus !== 'paid' && (
-                <Button
-                  variant="primary"
-                  onClick={() => handlePaymentClick(registration)}
-                  fullWidth
-                  style={{ marginTop: '0.5rem' }}
-                >
-                  <Icons.creditCard size={16} style={{ marginRight: '0.5rem' }} />
-                  Pay ${registration.price.toFixed(2)}
-                </Button>
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                  <Button
+                    variant="primary"
+                    onClick={() => handlePaymentClick(registration)}
+                    style={{ flex: 1 }}
+                  >
+                    <Icons.creditCard size={16} style={{ marginRight: '0.5rem' }} />
+                    Pay ${registration.price.toFixed(2)}
+                  </Button>
+                  {canCancelRegistration(registration) && (
+                    <Button
+                      variant="danger"
+                      onClick={() => handleCancelRegistration(registration)}
+                      disabled={cancellingId === registration.registrationId}
+                      style={{ flex: 1 }}
+                    >
+                      {cancellingId === registration.registrationId ? (
+                        <>
+                          <Icons.warning size={16} style={{ marginRight: '0.5rem' }} />
+                          Cancelling...
+                        </>
+                      ) : (
+                        <>
+                          <Icons.close size={16} style={{ marginRight: '0.5rem' }} />
+                          Cancel
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           )}
 
-          {/* Cancel Button */}
-          {canCancelRegistration(registration) && (
+          {/* Cancel Button for paid or free events */}
+          {canCancelRegistration(registration) && registration.paymentStatus === 'paid' && (
             <div className="cancel-section" style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e0e0e0' }}>
               <Button
                 variant="danger"
@@ -294,7 +313,34 @@ const MyRegistrationsPage = () => {
                 )}
               </Button>
               <p style={{ fontSize: '0.875rem', color: '#666', marginTop: '0.5rem', textAlign: 'center' }}>
-                {registration.paymentStatus === 'paid' ? 'Refund will be added to your wallet' : 'Free event - no refund applicable'}
+                Refund will be added to your wallet
+              </p>
+            </div>
+          )}
+
+          {/* Cancel Button for free events */}
+          {canCancelRegistration(registration) && (registration.price === 0 || registration.price === undefined) && (
+            <div className="cancel-section" style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e0e0e0' }}>
+              <Button
+                variant="danger"
+                onClick={() => handleCancelRegistration(registration)}
+                disabled={cancellingId === registration.registrationId}
+                fullWidth
+              >
+                {cancellingId === registration.registrationId ? (
+                  <>
+                    <Icons.warning size={16} style={{ marginRight: '0.5rem' }} />
+                    Cancelling...
+                  </>
+                ) : (
+                  <>
+                    <Icons.close size={16} style={{ marginRight: '0.5rem' }} />
+                    Cancel Registration
+                  </>
+                )}
+              </Button>
+              <p style={{ fontSize: '0.875rem', color: '#666', marginTop: '0.5rem', textAlign: 'center' }}>
+                Free event - no refund applicable
               </p>
             </div>
           )}
