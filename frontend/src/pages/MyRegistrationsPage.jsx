@@ -119,7 +119,9 @@ const MyRegistrationsPage = () => {
   const canCancelRegistration = (registration) => {
     // Can only cancel if:
     // 1. Registration is not already cancelled
-    // 2. Event is upcoming (not past) - can cancel anytime before event starts
+    // 2. Event is upcoming (not past)
+    // 3. For Special Events: must be at least 48 hours before event
+    // 4. For other events: can cancel anytime before event starts
     
     if (registration.registrationStatus === 'cancelled') {
       return false;
@@ -129,11 +131,21 @@ const MyRegistrationsPage = () => {
       return false;
     }
 
-    // Allow cancellation anytime before the event starts (for all payment statuses)
     const eventStartDate = new Date(registration.startDate);
     const now = new Date();
 
-    return eventStartDate > now;
+    if (eventStartDate <= now) {
+      return false;
+    }
+
+    // For Special Events, require 48 hours notice
+    if (registration.type === 'specialEvent') {
+      const hoursUntilEvent = (eventStartDate - now) / (1000 * 60 * 60);
+      return hoursUntilEvent >= 48;
+    }
+
+    // For other events, allow cancellation anytime before event starts
+    return true;
   };
 
   const formatDate = (dateString) => {
@@ -151,13 +163,21 @@ const MyRegistrationsPage = () => {
   const getEventTypeIcon = (type) => {
     const iconMap = {
       'workshop': Icons.workshop,
-      'trip': Icons.trip
+      'trip': Icons.trip,
+      'specialEvent': Icons.calendar,
+      'gymSession': Icons.gym
     };
     return iconMap[type] || Icons.calendar;
   };
 
   const getEventTypeLabel = (type) => {
-    return type === 'workshop' ? 'Workshop' : 'Trip';
+    const labelMap = {
+      'workshop': 'Workshop',
+      'trip': 'Trip',
+      'specialEvent': 'Special Event',
+      'gymSession': 'Gym Session'
+    };
+    return labelMap[type] || type;
   };
 
   const getStatusBadge = (status) => {
@@ -399,7 +419,7 @@ const MyRegistrationsPage = () => {
     <div className="my-registrations-page">
       <div className="page-header">
         <h1>My Registered Events</h1>
-        <p>View all your registered workshops and trips - upcoming and past</p>
+        <p>View all your registered events including workshops, trips, gym sessions, and special events - upcoming and past</p>
       </div>
 
       <div className="registrations-stats">

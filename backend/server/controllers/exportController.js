@@ -4,6 +4,7 @@ const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
 const GymSession = require('../models/GymSession');
+const SpecialEvent = require('../models/SpecialEvent');
 const Vendor = require('../models/Vendor');
 const XLSX = require('xlsx');
 const mongoose = require('mongoose');
@@ -19,11 +20,11 @@ const exportEventRegistrations = async (req, res) => {
     console.log(`📥 [EXPORT] Request received: ${eventType} / ${eventId}`);
 
     // Validate event type (exclude conferences)
-    const allowedTypes = ['bazaar', 'trip', 'workshop', 'gymSession'];
+    const allowedTypes = ['bazaar', 'trip', 'workshop', 'gymSession', 'specialEvent'];
     if (!allowedTypes.includes(eventType)) {
       return res.status(400).json({
         success: false,
-        message: `Export not available for ${eventType}. Only bazaar, trip, workshop, and gymSession are supported.`
+        message: `Export not available for ${eventType}. Only bazaar, trip, workshop, gymSession, and specialEvent are supported.`
       });
     }
 
@@ -61,6 +62,12 @@ const exportEventRegistrations = async (req, res) => {
         event = await GymSession.findById(eventObjectId);
         if (event) {
           eventName = `${event.type.charAt(0).toUpperCase() + event.type.slice(1)} Session`;
+        }
+        break;
+      case 'specialEvent':
+        event = await SpecialEvent.findById(eventObjectId);
+        if (event) {
+          eventName = event.name;
         }
         break;
     }
@@ -151,7 +158,7 @@ const exportEventRegistrations = async (req, res) => {
 
       totalRegistrations = excelData.length;
     } else {
-      // For other event types (trip, workshop, gymSession), use EventRegistration
+      // For other event types (trip, workshop, gymSession, specialEvent), use EventRegistration
       console.log(`📊 [EXPORT] Searching for registrations:`, {
         eventType,
         eventId: eventObjectId.toString()

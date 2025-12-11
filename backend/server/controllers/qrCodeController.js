@@ -2,7 +2,9 @@ const QRCode = require('qrcode');
 const mongoose = require('mongoose');
 const Bazaar = require('../models/Bazaar');
 const Trip = require('../models/Trip');
+const SpecialEvent = require('../models/SpecialEvent');
 const EventRegistration = require('../models/EventRegistration');
+const User = require('../models/User');
 
 /**
  * Generate QR code for external visitors to bazaars and career fairs
@@ -275,9 +277,89 @@ const redeemTripDiscountQRCode = async (req, res) => {
   }
 };
 
+// Generate QR code for Special Event ticket
+const generateSpecialEventTicketQRCode = async (req, res) => {
+  try {
+    const { specialEventId, registrationId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(specialEventId)) {
+      return res.status(400).json({ success: false, message: 'Invalid Special Event ID format' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(registrationId)) {
+      return res.status(400).json({ success: false, message: 'Invalid registration ID format' });
+    }
+
+    const specialEvent = await SpecialEvent.findById(specialEventId);
+    if (!specialEvent) {
+      return res.status(404).json({ success: false, message: 'Special Event not found' });
+    }
+
+    const registration = await EventRegistration.findById(registrationId);
+    if (!registration || registration.eventType !== 'specialEvent' || registration.eventId.toString() !== specialEventId) {
+      return res.status(404).json({ success: false, message: 'Registration not found for this Special Event' });
+    }
+
+    // Ensure the logged-in user owns this registration
+    if (!req.user || registration.registeredBy.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Unauthorized to generate QR code for this registration' });
+    }
+
+    // Get user details
+    const user = await User.findById(req.user._id);
+    const userName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : registration.registrantName;
+
+    // Create QR code data with event name, date, user name, and unique registration ID
+    const qrData = {
+      type: 'special_event_ticket',
+      specialEventId: specialEventId.toString(),
+      registrationId: registrationId.toString(),
+      eventName: specialEvent.name,
+      eventDate: specialEvent.date.toISOString(),
+      eventTime: specialEvent.time,
+      userName: userName,
+      userEmail: registration.registrantEmail,
+      uniqueRegistrationId: registration._id.toString(),
+      generatedAt: new Date().toISOString()
+    };
+
+    const qrCodeDataURL = await QRCode.toDataURL(JSON.stringify(qrData), {
+      errorCorrectionLevel: 'M',
+      type: 'image/png',
+      quality: 0.92,
+      margin: 1,
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF'
+      },
+      width: 300
+    });
+
+    console.log(`✅ Special Event ticket QR code generated for registration ${registrationId} on event ${specialEvent.name}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'QR code ticket generated successfully',
+      qrCode: qrCodeDataURL,
+      ticketInfo: {
+        eventName: specialEvent.name,
+        eventDate: specialEvent.date,
+        eventTime: specialEvent.time,
+        location: specialEvent.location,
+        userName: userName,
+        registrationId: registration._id.toString()
+      }
+    });
+  } catch (err) {
+    console.error('Error generating Special Event ticket QR code:', err);
+    res.status(500).json({ success: false, message: 'Server error generating QR code' });
+  }
+};
+
 module.exports = {
   generateQRCode,
   generateTripDiscountQRCode,
-  redeemTripDiscountQRCode
+  redeemTripDiscountQRCode,
+  generateSpecialEventTicketQRCode
 };
 

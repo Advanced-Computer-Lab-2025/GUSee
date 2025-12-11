@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const eventRegistrationSchema = new mongoose.Schema({
   eventType: {
     type: String,
-    enum: ['workshop', 'trip', 'gymSession'],
+    enum: ['workshop', 'trip', 'gymSession', 'specialEvent'],
     required: true
   },
   eventId: {
@@ -13,7 +13,7 @@ const eventRegistrationSchema = new mongoose.Schema({
   },
   eventTypeModel: {
     type: String,
-    enum: ['Workshop', 'Trip', 'GymSession'],
+    enum: ['Workshop', 'Trip', 'GymSession', 'SpecialEvent'],
     required: true
   },
   registrantName: {

@@ -3,6 +3,7 @@ const Trip = require('../models/Trip');
 const Conference = require('../models/Conference');
 const Workshop = require('../models/Workshop');
 const GymSession = require('../models/GymSession');
+const SpecialEvent = require('../models/SpecialEvent');
 const User = require('../models/User'); // Import User model for populate
 
 // Get all upcoming events (accessible to all authenticated users)
@@ -244,6 +245,39 @@ const getAllEvents = async (req, res) => {
       gymSessions = [];
     }
 
+    try {
+      const now = new Date();
+      const specialEventQuery = {
+        status: { $in: ['upcoming', 'ongoing'] },
+        registrationDeadline: { $gte: now }
+      };
+      // Get all special events that are upcoming/ongoing and registration deadline hasn't passed
+      specialEvents = await SpecialEvent.find(specialEventQuery)
+        .sort({ date: 1 })
+        .lean();
+      
+      // Try to populate createdBy, but handle gracefully if it fails
+      try {
+        await SpecialEvent.populate(specialEvents, { path: 'createdBy', select: 'firstName lastName email' });
+      } catch (populateErr) {
+        console.warn('Warning: Could not populate createdBy for special events:', populateErr.message);
+      }
+      
+      // Handle cases where createdBy might be a string or ObjectId
+      specialEvents = specialEvents.map(se => {
+        if (!se.createdBy || typeof se.createdBy === 'string') {
+          se.createdBy = { email: se.createdBy || 'Unknown', firstName: '', lastName: '' };
+        }
+        return se;
+      });
+      
+      console.log(`📅 [GET ALL EVENTS] Found ${specialEvents.length} special events`);
+    } catch (err) {
+      console.error('Error fetching special events:', err);
+      console.error('Error stack:', err.stack);
+      specialEvents = [];
+    }
+
     // Format events with type information
     const formattedEvents = [
       ...bazaars.map(bazaar => ({
@@ -378,7 +412,58 @@ const getAllEvents = async (req, res) => {
           console.error(`Error formatting gym session ${gymSession._id}:`, err);
           return null; // Skip this session if there's an error
         }
-      }).filter(session => session !== null) // Remove any null entries
+      }).filter(session => session !== null), // Remove any null entries
+      ...specialEvents.map(specialEvent => {
+        try {
+          // Combine date and time to create startDate
+          const eventDate = new Date(specialEvent.date);
+          
+          // Validate date
+          if (isNaN(eventDate.getTime())) {
+            console.warn(`Invalid date for special event ${specialEvent._id}:`, specialEvent.date);
+            return null; // Skip invalid events
+          }
+
+          // Parse time safely
+          let hours = 0;
+          let minutes = 0;
+          if (specialEvent.time && typeof specialEvent.time === 'string') {
+            const timeParts = specialEvent.time.split(':');
+            if (timeParts.length >= 2) {
+              hours = parseInt(timeParts[0], 10) || 0;
+              minutes = parseInt(timeParts[1], 10) || 0;
+            }
+          }
+          
+          eventDate.setHours(hours, minutes, 0, 0);
+          
+          // Assume 2 hours duration for special events
+          const endDate = new Date(eventDate);
+          endDate.setHours(endDate.getHours() + 2);
+
+          return {
+            id: specialEvent._id,
+            type: 'specialEvent',
+            name: specialEvent.name,
+            eventType: specialEvent.type,
+            startDate: eventDate,
+            endDate: endDate,
+            date: specialEvent.date,
+            time: specialEvent.time || '',
+            location: specialEvent.location,
+            description: specialEvent.description,
+            capacity: specialEvent.capacity,
+            registeredCount: specialEvent.registeredCount || 0,
+            registrationDeadline: specialEvent.registrationDeadline,
+            status: specialEvent.status || 'upcoming',
+            createdBy: specialEvent.createdBy,
+            createdAt: specialEvent.createdAt
+          };
+        } catch (err) {
+          console.error(`Error formatting special event ${specialEvent._id}:`, err);
+          return null; // Skip this event if there's an error
+        }
+      }).filter(event => event !== null) // Remove any null entries
     ];
 
     // Sort all events by start date (handle invalid dates gracefully)

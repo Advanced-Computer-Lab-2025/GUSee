@@ -4,6 +4,7 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import ProfessorHomePage from './ProfessorHomePage';
 import CreateWorkshopPage from './CreateWorkshopPage';
 import AllEventsPage from './AllEventsPage';
+import SpecialEventsPage from './SpecialEventsPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import MyWorkshopsPage from './MyWorkshopsPage';
 import WorkshopParticipantsPage from './WorkshopParticipantsPage';
@@ -27,6 +28,12 @@ const ProfessorDashboard = () => {
       label: 'All Events',
       icon: Icons.calendar,
       path: '/professor/events'
+    },
+    {
+      id: 'special-events',
+      label: 'Special Events',
+      icon: Icons.calendar,
+      path: '/professor/special-events'
     },
     {
       id: 'my-registrations',
@@ -87,6 +94,7 @@ const ProfessorDashboard = () => {
       <Routes>
         <Route index element={<ProfessorHomePage />} />
         <Route path="events" element={<AllEventsPage />} />
+        <Route path="special-events" element={<SpecialEventsPage />} />
         <Route path="registrations" element={<MyRegistrationsPage />} />
         <Route path="create-workshop" element={<CreateWorkshopPage />} />
         <Route path="my-workshops" element={<MyWorkshopsPage />} />

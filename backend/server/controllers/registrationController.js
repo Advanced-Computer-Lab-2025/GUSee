@@ -2,6 +2,7 @@ const EventRegistration = require('../models/EventRegistration');
 const Workshop = require('../models/Workshop');
 const Trip = require('../models/Trip');
 const GymSession = require('../models/GymSession');
+const SpecialEvent = require('../models/SpecialEvent');
 const User = require('../models/User');
 const Payment = require('../models/Payment');
 const { sendCancellationConfirmationEmail } = require('../utils/emailService');
@@ -37,6 +38,25 @@ const computeEventRange = (eventType, event) => {
       start.setHours(hours, minutes, 0, 0);
       const duration = Number(event.duration) || 0; // minutes
       const end = new Date(start.getTime() + duration * 60000);
+      return { start, end };
+    }
+
+    if (eventType === 'specialEvent') {
+      // specialEvent stores date and time separately
+      const date = event.date ? new Date(event.date) : null;
+      if (!date || isNaN(date.getTime())) return null;
+      let hours = 0, minutes = 0;
+      if (event.time && typeof event.time === 'string') {
+        const parts = event.time.split(':').map(p => parseInt(p, 10));
+        if (parts.length >= 2) {
+          hours = isNaN(parts[0]) ? 0 : parts[0];
+          minutes = isNaN(parts[1]) ? 0 : parts[1];
+        }
+      }
+      const start = new Date(date);
+      start.setHours(hours, minutes, 0, 0);
+      // Assume 2 hours duration for special events (can be adjusted)
+      const end = new Date(start.getTime() + 2 * 60 * 60000);
       return { start, end };
     }
   } catch (e) {
@@ -687,6 +707,24 @@ const getMyRegistrations = async (req, res) => {
             registrationDeadline: event.registrationDeadline
           };
         }
+      } else if (registration.eventType === 'specialEvent') {
+        event = await SpecialEvent.findById(eventId).lean();
+        if (event) {
+          eventDetails = {
+            id: event._id,
+            type: 'specialEvent',
+            name: event.name,
+            date: event.date,
+            time: event.time,
+            location: event.location,
+            description: event.description,
+            capacity: event.capacity,
+            registeredCount: event.registeredCount || 0,
+            status: event.status,
+            registrationDeadline: event.registrationDeadline,
+            eventType: event.type
+          };
+        }
       } else if (registration.eventType === 'gymSession') {
         event = await GymSession.findById(eventId).lean();
         if (event) {
@@ -831,6 +869,20 @@ const cancelRegistration = async (req, res) => {
         eventStartDate = sessionDate;
         eventName = `${event.type} Session`;
       }
+    } else if (registration.eventType === 'specialEvent') {
+      event = await SpecialEvent.findById(registration.eventId);
+      if (event) {
+        // For special events, combine date and time
+        const eventDate = new Date(event.date);
+        if (event.time) {
+          const timeParts = event.time.split(':');
+          const hours = parseInt(timeParts[0], 10) || 0;
+          const minutes = parseInt(timeParts[1], 10) || 0;
+          eventDate.setHours(hours, minutes, 0, 0);
+        }
+        eventStartDate = eventDate;
+        eventName = event.name;
+      }
     }
 
     if (!event || !eventStartDate) {
@@ -841,13 +893,24 @@ const cancelRegistration = async (req, res) => {
     }
 
     // Check if event has already started
+    // For Special Events, allow cancellation up to 48 hours before the event
     const now = new Date();
+    const hoursUntilEvent = (eventStartDate - now) / (1000 * 60 * 60);
     
-    if (eventStartDate <= now) {
-      return res.status(400).json({ 
-        success: false,
-        message: 'Cancellation is only allowed before the event starts' 
-      });
+    if (registration.eventType === 'specialEvent') {
+      if (hoursUntilEvent < 48) {
+        return res.status(400).json({ 
+          success: false,
+          message: 'Cancellation is only allowed up to 48 hours before the event starts' 
+        });
+      }
+    } else {
+      if (eventStartDate <= now) {
+        return res.status(400).json({ 
+          success: false,
+          message: 'Cancellation is only allowed before the event starts' 
+        });
+      }
     }
 
     // Get payment if exists
@@ -908,6 +971,11 @@ const cancelRegistration = async (req, res) => {
         { _id: registration.eventId },
         { $inc: { registeredCount: -1 } }
       );
+    } else if (registration.eventType === 'specialEvent') {
+      await SpecialEvent.updateOne(
+        { _id: registration.eventId },
+        { $inc: { registeredCount: -1 } }
+      );
     }
 
     // Send cancellation confirmation email
@@ -954,7 +1022,7 @@ const getEventRegistrations = async (req, res) => {
     const { eventType, eventId } = req.params;
 
     // Validate event type
-    if (!['workshop', 'trip', 'gymSession'].includes(eventType)) {
+    if (!['workshop', 'trip', 'gymSession', 'specialEvent'].includes(eventType)) {
       return res.status(400).json({ 
         success: false,
         message: 'Invalid event type' 
@@ -1008,10 +1076,153 @@ const getEventRegistrations = async (req, res) => {
   }
 };
 
+// Register for a Special Event
+const registerForSpecialEvent = async (req, res) => {
+  try {
+    const { specialEventId } = req.params;
+    const { name, email, idNumber } = req.body;
+
+    // Validate required fields
+    if (!name || !email || !idNumber) {
+      return res.status(400).json({ 
+        message: 'All fields are required: name, email, idNumber' 
+      });
+    }
+
+    // Get the special event
+    const specialEvent = await SpecialEvent.findById(specialEventId);
+    if (!specialEvent) {
+      return res.status(404).json({ message: 'Special Event not found' });
+    }
+
+    // Check if registration deadline has passed
+    const now = new Date();
+    if (specialEvent.registrationDeadline < now) {
+      return res.status(400).json({ 
+        message: 'Registration deadline has passed for this Special Event' 
+      });
+    }
+
+    // Check capacity
+    const currentRegistrations = await EventRegistration.countDocuments({
+      eventType: 'specialEvent',
+      eventId: specialEventId,
+      status: { $in: ['registered', 'attended'] }
+    });
+
+    if (currentRegistrations >= specialEvent.capacity) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Special Event is at full capacity'
+      });
+    }
+
+    // Get user role from session
+    let userRole = 'student'; // default
+    if (req.user && req.user.role) {
+      userRole = req.user.role;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        userRole = user.role;
+      }
+    }
+
+    // Validate user role
+    if (!['student', 'staff', 'ta', 'professor'].includes(userRole)) {
+      return res.status(403).json({ 
+        message: 'Only students, staff, TA, and professors can register for Special Events' 
+      });
+    }
+
+    // Check for duplicate registration
+    const existingRegistration = await EventRegistration.findOne({
+      eventType: 'specialEvent',
+      eventId: specialEventId,
+      $or: [
+        { registrantEmail: email.toLowerCase() },
+        { registrantId: idNumber }
+      ]
+    });
+
+    if (existingRegistration) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this Special Event' 
+      });
+    }
+
+    // Get the user who is registering
+    let registeredBy = null;
+    if (req.user && req.user._id) {
+      registeredBy = req.user._id;
+    } else if (req.user && req.user.email) {
+      const user = await User.findOne({ email: req.user.email });
+      if (user) {
+        registeredBy = user._id;
+      }
+    }
+
+    if (!registeredBy) {
+      return res.status(401).json({ 
+        message: 'Unable to identify user' 
+      });
+    }
+
+    // Create registration
+    const registration = new EventRegistration({
+      eventType: 'specialEvent',
+      eventId: specialEventId,
+      eventTypeModel: 'SpecialEvent',
+      registrantName: name.trim(),
+      registrantEmail: email.toLowerCase().trim(),
+      registrantId: idNumber.trim(),
+      registrantRole: userRole,
+      registeredBy: registeredBy,
+      status: 'registered',
+      paymentStatus: 'not_required' // Special Events don't require payment
+    });
+
+    await registration.save();
+
+    // Update special event registeredCount
+    await SpecialEvent.updateOne(
+      { _id: specialEventId },
+      { $inc: { registeredCount: 1 } }
+    );
+
+    console.log(`✅ Special Event registration: ${name} registered for ${specialEvent.name}`);
+
+    res.status(201).json({
+      success: true,
+      message: 'Successfully registered for the Special Event',
+      registration: {
+        id: registration._id,
+        eventType: 'specialEvent',
+        eventName: specialEvent.name,
+        registrantName: registration.registrantName,
+        registrantEmail: registration.registrantEmail,
+        registeredAt: registration.registeredAt
+      }
+    });
+
+  } catch (err) {
+    console.error('Error registering for special event:', err);
+    if (err.code === 11000) {
+      return res.status(400).json({ 
+        message: 'You are already registered for this Special Event' 
+      });
+    }
+    res.status(500).json({ 
+      message: 'Server error during registration'
+    });
+  }
+};
+
 module.exports = {
   registerForWorkshop,
   registerForTrip,
   registerForGymSession,
+  registerForSpecialEvent,
   getMyRegistrations,
   cancelRegistration,
   getEventRegistrations

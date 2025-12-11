@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import StudentHomePage from './StudentHomePage';
 import AllEventsPage from './AllEventsPage';
+import SpecialEventsPage from './SpecialEventsPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import GymSchedulePage from './GymSchedulePage';
 import CourtsPage from './CourtsPage';
@@ -25,6 +26,12 @@ const StudentDashboard = () => {
       label: 'All Events',
       icon: Icons.calendar,
       path: '/student/events'
+    },
+    {
+      id: 'special-events',
+      label: 'Special Events',
+      icon: Icons.calendar,
+      path: '/student/special-events'
     },
     {
       id: 'my-registrations',
@@ -80,6 +87,7 @@ const StudentDashboard = () => {
       <Routes>
         <Route index element={<StudentHomePage />} />
         <Route path="events" element={<AllEventsPage />} />
+        <Route path="special-events" element={<SpecialEventsPage />} />
         <Route path="registrations" element={<MyRegistrationsPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="courts" element={<CourtsPage />} />

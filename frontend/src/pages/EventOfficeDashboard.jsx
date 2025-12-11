@@ -6,6 +6,8 @@ import CreateBazaarPage from './CreateBazaarPage';
 import CreateTripPage from './CreateTripPage';
 import CreateConferencePage from './CreateConferencePage';
 import CreateGymSessionPage from './CreateGymSessionPage';
+import CreateSpecialEventPage from './CreateSpecialEventPage';
+import SpecialEventsListPage from './SpecialEventsListPage';
 import AllEventsPage from './AllEventsPage';
 import ArchivedEventsPage from './ArchivedEventsPage';
 import PendingWorkshopsPage from './PendingWorkshopsPage';
@@ -70,6 +72,18 @@ const EventOfficeDashboard = () => {
       label: 'Create Gym Session',
       icon: Icons.gym,
       path: '/event-office/create-gym-session'
+    },
+    {
+      id: 'create-special-event',
+      label: 'Create Special Event',
+      icon: Icons.calendar,
+      path: '/event-office/create-special-event'
+    },
+    {
+      id: 'special-events',
+      label: 'My Special Events',
+      icon: Icons.calendar,
+      path: '/event-office/special-events'
     },
     {
       id: 'gym-schedule',
@@ -142,6 +156,8 @@ const EventOfficeDashboard = () => {
         <Route path="create-trip" element={<CreateTripPage />} />
         <Route path="create-conference" element={<CreateConferencePage />} />
         <Route path="create-gym-session" element={<CreateGymSessionPage />} />
+        <Route path="create-special-event" element={<CreateSpecialEventPage />} />
+        <Route path="special-events" element={<SpecialEventsListPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="vendor-applications" element={<VendorApplicationsPage />} />
         <Route path="export-registrations" element={<ExportRegistrationsPage />} />

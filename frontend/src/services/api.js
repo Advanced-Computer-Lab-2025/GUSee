@@ -1043,6 +1043,8 @@ export const registrationAPI = {
       endpoint = `${API_BASE}/registrations/trips/${eventId}/register`;
     } else if (eventType === 'gymSession') {
       endpoint = `${API_BASE}/registrations/gym-sessions/${eventId}/register`;
+    } else if (eventType === 'specialEvent') {
+      endpoint = `${API_BASE}/registrations/special-events/${eventId}/register`;
     } else {
       throw new Error(`Unsupported event type: ${eventType}`);
     }
@@ -1377,6 +1379,21 @@ export const qrCodeAPI = {
       },
       credentials: 'include',
       body: JSON.stringify({ qrData, code }),
+    });
+
+    return handleResponse(response);
+  },
+
+  generateSpecialEventTicketQRCode: async (specialEventId, registrationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/qrcode/special-event/${specialEventId}/ticket/${registrationId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
     });
 
     return handleResponse(response);

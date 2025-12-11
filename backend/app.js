@@ -25,6 +25,7 @@ const vendorApplicationRoutes = require('./server/routes/vendorApplicationRoutes
 const loyaltyProgramRoutes = require('./server/routes/loyaltyProgramRoutes');
 const pollRoutes = require('./server/routes/pollRoutes');
 const waitlistRoutes = require('./server/routes/waitlistRoutes');
+const specialEventRoutes = require('./server/routes/specialEventRoutes');
 const eventReminderJob = require('./server/jobs/eventReminderJob');
 const app = express();
 
@@ -79,6 +80,7 @@ app.use('/api/loyalty-program', loyaltyProgramRoutes);
 app.use('/api/polls', pollRoutes);
 app.use('/api/vendor-booth-polls', require('./server/routes/vendorBoothPollRoutes'));
 app.use('/api/waitlist', waitlistRoutes);
+app.use('/api/special-events', specialEventRoutes);
 app.get('/', (req, res) => {
   res.send('Backend is running!');
 });

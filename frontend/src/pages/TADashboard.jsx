@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import TAHomePage from './TAHomePage';
 import AllEventsPage from './AllEventsPage';
+import SpecialEventsPage from './SpecialEventsPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import GymSchedulePage from './GymSchedulePage';
 import WalletPage from './WalletPage';
@@ -26,6 +27,12 @@ const TADashboard = () => {
       label: 'All Events',
       icon: Icons.calendar,
       path: '/ta/events'
+    },
+    {
+      id: 'special-events',
+      label: 'Special Events',
+      icon: Icons.calendar,
+      path: '/ta/special-events'
     },
     {
       id: 'my-registrations',
@@ -74,6 +81,7 @@ const TADashboard = () => {
       <Routes>
         <Route index element={<TAHomePage />} />
         <Route path="events" element={<AllEventsPage />} />
+        <Route path="special-events" element={<SpecialEventsPage />} />
         <Route path="registrations" element={<MyRegistrationsPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="wallet" element={<WalletPage />} />
