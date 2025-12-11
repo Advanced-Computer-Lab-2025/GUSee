@@ -2057,6 +2057,11 @@ export const specialEventAPI = {
     return handleResponse(response);
   },
 
+  // Backward-compatible alias expected by SpecialEventsListPage
+  update: async (eventId, payload) => {
+    return specialEventAPI.updateSpecialEvent(eventId, payload);
+  },
+
   deleteSpecialEvent: async (eventId) => {
     const sessionId = getSessionId();
     const response = await fetch(`${API_BASE}/special-events/${eventId}`, {
@@ -2069,6 +2074,11 @@ export const specialEventAPI = {
       credentials: 'include',
     });
     return handleResponse(response);
+  },
+
+  // Backward-compatible alias expected by SpecialEventsListPage
+  delete: async (eventId) => {
+    return specialEventAPI.deleteSpecialEvent(eventId);
   },
 
   registerForSpecialEvent: async (eventId, payload) => {
