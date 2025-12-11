@@ -8,166 +8,131 @@ const { sendCancellationConfirmationEmail } = require('../utils/emailService');
 const { promoteNextWaitlistMember } = require('./waitlistController');
 const mongoose = require('mongoose');
 
+// Helper: compute start and end Date for different event types
+const computeEventRange = (eventType, event) => {
+  if (!event) return null;
+  try {
+    if (eventType === 'workshop' || eventType === 'trip') {
+      const start = event.startDate ? new Date(event.startDate) : null;
+      const end = event.endDate ? new Date(event.endDate) : null;
+      if (start && end && !isNaN(start.getTime()) && !isNaN(end.getTime())) {
+        return { start, end };
+      }
+      return null;
+    }
+
+    if (eventType === 'gymSession') {
+      // gymSession stores date + time + duration (minutes)
+      const date = event.date ? new Date(event.date) : null;
+      if (!date || isNaN(date.getTime())) return null;
+      let hours = 0, minutes = 0;
+      if (event.time && typeof event.time === 'string') {
+        const parts = event.time.split(':').map(p => parseInt(p, 10));
+        if (parts.length >= 2) {
+          hours = isNaN(parts[0]) ? 0 : parts[0];
+          minutes = isNaN(parts[1]) ? 0 : parts[1];
+        }
+      }
+      const start = new Date(date);
+      start.setHours(hours, minutes, 0, 0);
+      const duration = Number(event.duration) || 0; // minutes
+      const end = new Date(start.getTime() + duration * 60000);
+      return { start, end };
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
+};
 // Register for a workshop
 const registerForWorkshop = async (req, res) => {
   try {
     const { workshopId } = req.params;
     const { name, email, idNumber } = req.body;
 
-    // Validate required fields
     if (!name || !email || !idNumber) {
-      return res.status(400).json({ 
-        message: 'All fields are required: name, email, idNumber' 
-      });
+      return res.status(400).json({ message: 'All fields are required: name, email, idNumber' });
     }
 
-    // Get the workshop
     const workshop = await Workshop.findById(workshopId);
-    if (!workshop) {
-      return res.status(404).json({ message: 'Workshop not found' });
-    }
+    if (!workshop) return res.status(404).json({ message: 'Workshop not found' });
 
-    // Check if workshop is archived
-    if (workshop.archived) {
-      return res.status(400).json({ 
-        message: 'This workshop has been archived and is no longer available for registration' 
-      });
-    }
+    if (workshop.archived) return res.status(400).json({ message: 'This workshop has been archived and is no longer available for registration' });
+    if (workshop.status === 'pending' || workshop.status === 'rejected') return res.status(400).json({ message: 'This workshop is not available for registration yet' });
 
-    // Check if workshop is approved/published
-    if (workshop.status === 'pending' || workshop.status === 'rejected') {
-      return res.status(400).json({ 
-        message: 'This workshop is not available for registration yet' 
-      });
-    }
-
-    // Check if registration deadline has passed
     const now = new Date();
-    if (workshop.registrationDeadline < now) {
-      return res.status(400).json({ 
-        message: 'Registration deadline has passed for this workshop' 
-      });
-    }
+    if (workshop.registrationDeadline < now) return res.status(400).json({ message: 'Registration deadline has passed for this workshop' });
 
-    // Check capacity
-    const currentRegistrations = await EventRegistration.countDocuments({
-      eventType: 'workshop',
-      eventId: workshopId,
-      status: { $in: ['registered', 'attended'] }
-    });
-
+    const currentRegistrations = await EventRegistration.countDocuments({ eventType: 'workshop', eventId: workshopId, status: { $in: ['registered', 'attended'] } });
     if (currentRegistrations >= workshop.capacity) {
-      return res.status(400).json({ 
-        success: false,
-        message: 'Workshop is at full capacity',
-        waitlistAvailable: true
-      });
+      return res.status(400).json({ success: false, message: 'Workshop is at full capacity', waitlistAvailable: true });
     }
 
-    // Get user role from session
-    let userRole = 'student'; // default
-    if (req.user && req.user.role) {
-      userRole = req.user.role;
-    } else if (req.user && req.user.email) {
-      const user = await User.findOne({ email: req.user.email });
-      if (user) {
-        userRole = user.role;
-      }
+    // determine user role
+    let userRole = 'student';
+    if (req.user && req.user.role) userRole = req.user.role;
+    else if (req.user && req.user.email) {
+      const u = await User.findOne({ email: req.user.email });
+      if (u) userRole = u.role;
+    }
+    if (!['student','staff','ta','professor'].includes(userRole)) return res.status(403).json({ message: 'Only students, staff, TA, and professors can register for workshops' });
+
+    if (workshop.allowedRoles && workshop.allowedRoles.length > 0 && !workshop.allowedRoles.includes(userRole)) {
+      return res.status(403).json({ message: `This workshop is restricted to: ${workshop.allowedRoles.join(', ')}. Your role (${userRole}) is not allowed.` });
     }
 
-    // Validate user role
-    if (!['student', 'staff', 'ta', 'professor'].includes(userRole)) {
-      return res.status(403).json({ 
-        message: 'Only students, staff, TA, and professors can register for workshops' 
-      });
-    }
+    const existingRegistration = await EventRegistration.findOne({ eventType: 'workshop', eventId: workshopId, $or: [ { registrantEmail: email.toLowerCase() }, { registrantId: idNumber } ] });
+    if (existingRegistration) return res.status(400).json({ message: 'You are already registered for this workshop' });
 
-    // Check if user's role is allowed for this workshop
-    if (workshop.allowedRoles && workshop.allowedRoles.length > 0) {
-      if (!workshop.allowedRoles.includes(userRole)) {
-        return res.status(403).json({ 
-          message: `This workshop is restricted to: ${workshop.allowedRoles.join(', ')}. Your role (${userRole}) is not allowed.` 
-        });
-      }
-    }
-
-    // Check for duplicate registration
-    const existingRegistration = await EventRegistration.findOne({
-      eventType: 'workshop',
-      eventId: workshopId,
-      $or: [
-        { registrantEmail: email.toLowerCase() },
-        { registrantId: idNumber }
-      ]
-    });
-
-    if (existingRegistration) {
-      return res.status(400).json({ 
-        message: 'You are already registered for this workshop' 
-      });
-    }
-
-    // Get the user who is registering
+    // identify user
     let registeredBy = null;
-    if (req.user && req.user._id) {
-      registeredBy = req.user._id;
-    } else if (req.user && req.user.email) {
-      const user = await User.findOne({ email: req.user.email });
-      if (user) {
-        registeredBy = user._id;
+    if (req.user && req.user._id) registeredBy = req.user._id;
+    else if (req.user && req.user.email) {
+      const u = await User.findOne({ email: req.user.email });
+      if (u) registeredBy = u._id;
+    }
+    if (!registeredBy) return res.status(401).json({ message: 'Unable to identify user' });
+
+    // Overlap check
+    try {
+      const targetRange = computeEventRange('workshop', workshop);
+      if (targetRange) {
+        const otherRegs = await EventRegistration.find({ status: { $in: ['registered','attended'] }, $or: [ { registeredBy }, { registrantEmail: email.toLowerCase() }, { registrantId: idNumber.trim() } ] }).lean();
+        for (const or of otherRegs) {
+          if (or.eventType === 'workshop' && or.eventId.toString() === workshopId) continue;
+          let otherEvent = null;
+          if (or.eventType === 'workshop') otherEvent = await Workshop.findById(or.eventId).lean();
+          else if (or.eventType === 'trip') otherEvent = await Trip.findById(or.eventId).lean();
+          else if (or.eventType === 'gymSession') otherEvent = await GymSession.findById(or.eventId).lean();
+          const otherRange = computeEventRange(or.eventType, otherEvent);
+          if (!otherRange) continue;
+          if (targetRange.start < otherRange.end && otherRange.start < targetRange.end) {
+            const otherName = otherEvent?.name || (otherEvent?.type ? `${otherEvent.type} session` : 'an event');
+            return res.status(400).json({ message: `Time conflict with another registered event (${or.eventType}): ${otherName} (${otherRange.start.toISOString()} - ${otherRange.end.toISOString()})` });
+          }
+        }
       }
+    } catch (e) {
+      console.warn('Overlap check failed, continuing without block:', e.message || e);
     }
 
-    if (!registeredBy) {
-      return res.status(401).json({ 
-        message: 'Unable to identify user' 
-      });
-    }
-
-    // Create registration
-    const registration = new EventRegistration({
-      eventType: 'workshop',
-      eventId: workshopId,
-      eventTypeModel: 'Workshop',
-      registrantName: name.trim(),
-      registrantEmail: email.toLowerCase().trim(),
-      registrantId: idNumber.trim(),
-      registrantRole: userRole,
-      registeredBy: registeredBy,
-      status: 'registered'
-    });
-
+    // create registration
+    const registration = new EventRegistration({ eventType: 'workshop', eventId: workshopId, eventTypeModel: 'Workshop', registrantName: name.trim(), registrantEmail: email.toLowerCase().trim(), registrantId: idNumber.trim(), registrantRole: userRole, registeredBy, status: 'registered' });
     await registration.save();
-
-    // Update workshop registeredCount
     workshop.registeredCount = (workshop.registeredCount || 0) + 1;
     await workshop.save();
 
     console.log(`✅ Workshop registration: ${name} registered for ${workshop.name}`);
 
-    res.status(201).json({
-      success: true,
-      message: 'Successfully registered for the workshop',
-      registration: {
-        id: registration._id,
-        eventType: 'workshop',
-        eventName: workshop.name,
-        registrantName: registration.registrantName,
-        registrantEmail: registration.registrantEmail,
-        registeredAt: registration.registeredAt
-      }
-    });
+    return res.status(201).json({ success: true, message: 'Successfully registered for the workshop', registration: { id: registration._id, eventType: 'workshop', eventName: workshop.name, registrantName: registration.registrantName, registrantEmail: registration.registrantEmail, registeredAt: registration.registeredAt } });
 
   } catch (err) {
     console.error('Error registering for workshop:', err);
-    if (err.code === 11000) {
-      return res.status(400).json({ 
-        message: 'You are already registered for this workshop' 
-      });
-    }
-    res.status(500).json({ message: 'Server error during registration' });
+    if (err.code === 11000) return res.status(400).json({ message: 'You are already registered for this workshop' });
+    return res.status(500).json({ message: 'Server error during registration' });
   }
 };
+ 
 
 // Register for a trip
 const registerForTrip = async (req, res) => {
@@ -283,6 +248,56 @@ const registerForTrip = async (req, res) => {
       return res.status(401).json({ 
         message: 'Unable to identify user' 
       });
+    }
+
+    // Overlap check for gym session
+    try {
+      const targetRange = computeEventRange('gymSession', gymSession);
+      if (targetRange) {
+        const otherRegs = await EventRegistration.find({ status: { $in: ['registered','attended'] }, $or: [ { registeredBy }, { registrantEmail: email.toLowerCase() }, { registrantId: idNumber.trim() } ] }).lean();
+        for (const or of otherRegs) {
+          if (or.eventType === 'gymSession' && or.eventId.toString() === gymSessionId) continue;
+          let otherEvent = null;
+          if (or.eventType === 'workshop') otherEvent = await Workshop.findById(or.eventId).lean();
+          else if (or.eventType === 'trip') otherEvent = await Trip.findById(or.eventId).lean();
+          else if (or.eventType === 'gymSession') otherEvent = await GymSession.findById(or.eventId).lean();
+          const otherRange = computeEventRange(or.eventType, otherEvent);
+          if (!otherRange) continue;
+          if (targetRange.start < otherRange.end && otherRange.start < targetRange.end) {
+            const otherName = otherEvent?.name || (otherEvent?.type ? `${otherEvent.type} session` : 'an event');
+            return res.status(400).json({ message: `Time conflict with another registered event (${or.eventType}): ${otherName} (${otherRange.start.toISOString()} - ${otherRange.end.toISOString()})` });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Gym overlap check failed, continuing without block:', e.message || e);
+    }
+
+    
+
+    
+
+    // Overlap check for trip
+    try {
+      const targetRange = computeEventRange('trip', trip);
+      if (targetRange) {
+        const otherRegs = await EventRegistration.find({ status: { $in: ['registered','attended'] }, $or: [ { registeredBy }, { registrantEmail: email.toLowerCase() }, { registrantId: idNumber.trim() } ] }).lean();
+        for (const or of otherRegs) {
+          if (or.eventType === 'trip' && or.eventId.toString() === tripId) continue;
+          let otherEvent = null;
+          if (or.eventType === 'workshop') otherEvent = await Workshop.findById(or.eventId).lean();
+          else if (or.eventType === 'trip') otherEvent = await Trip.findById(or.eventId).lean();
+          else if (or.eventType === 'gymSession') otherEvent = await GymSession.findById(or.eventId).lean();
+          const otherRange = computeEventRange(or.eventType, otherEvent);
+          if (!otherRange) continue;
+          if (targetRange.start < otherRange.end && otherRange.start < targetRange.end) {
+            const otherName = otherEvent?.name || (otherEvent?.type ? `${otherEvent.type} session` : 'an event');
+            return res.status(400).json({ message: `Time conflict with another registered event (${or.eventType}): ${otherName} (${otherRange.start.toISOString()} - ${otherRange.end.toISOString()})` });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Trip overlap check failed, continuing without block:', e.message || e);
     }
 
     // Create registration
