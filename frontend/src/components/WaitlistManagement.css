@@ -1,0 +1,212 @@
+.waitlist-message {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.waitlist-message-success {
+  background-color: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+}
+
+.waitlist-message-error {
+  background-color: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+}
+
+.empty-waitlist {
+  text-align: center;
+  padding: 40px 20px;
+  color: #666;
+}
+
+.empty-waitlist p {
+  margin-top: 16px;
+  font-size: 16px;
+}
+
+.waitlist-table {
+  overflow-x: auto;
+  position: relative;
+}
+
+.waitlist-table::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.waitlist-table::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+.waitlist-table::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 4px;
+}
+
+.waitlist-table::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+.waitlist-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.waitlist-table thead {
+  background-color: #f8f9fa;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.waitlist-table th {
+  padding: 12px;
+  text-align: left;
+  font-weight: 600;
+  color: #333;
+  border-bottom: 2px solid #dee2e6;
+}
+
+.waitlist-table td {
+  padding: 12px;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.waitlist-table tbody tr:hover {
+  background-color: #f8f9fa;
+}
+
+.position-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  background-color: #667eea;
+  color: white;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.role-student {
+  background-color: #e3f2fd;
+  color: #1976d2;
+}
+
+.role-staff {
+  background-color: #f3e5f5;
+  color: #7b1fa2;
+}
+
+.role-ta {
+  background-color: #e8f5e9;
+  color: #388e3c;
+}
+
+.role-professor {
+  background-color: #fff3e0;
+  color: #f57c00;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.status-waiting {
+  background-color: #fff3cd;
+  color: #856404;
+}
+
+.status-notified {
+  background-color: #d1ecf1;
+  color: #0c5460;
+}
+
+.status-promoted {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.status-cancelled {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+.status-paid {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.status-pending {
+  background-color: #fff3cd;
+  color: #856404;
+}
+
+.status-not_required {
+  background-color: #e2e3e5;
+  color: #383d41;
+}
+
+.status-registered {
+  background-color: #d1ecf1;
+  color: #0c5460;
+}
+
+.status-attended {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.status-absent {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+.waitlist-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.waitlist-actions button {
+  white-space: nowrap;
+}
+
+.loading-state {
+  text-align: center;
+  padding: 20px;
+  color: #666;
+}
+
+@media (max-width: 768px) {
+  .waitlist-table {
+    font-size: 12px;
+  }
+
+  .waitlist-table th,
+  .waitlist-table td {
+    padding: 8px;
+  }
+
+  .waitlist-actions {
+    flex-direction: column;
+  }
+}
+

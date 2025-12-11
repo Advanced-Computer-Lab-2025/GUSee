@@ -5,6 +5,7 @@ const GymSession = require('../models/GymSession');
 const User = require('../models/User');
 const Payment = require('../models/Payment');
 const { sendCancellationConfirmationEmail } = require('../utils/emailService');
+const { promoteNextWaitlistMember } = require('./waitlistController');
 const mongoose = require('mongoose');
 
 // Register for a workshop
@@ -57,7 +58,9 @@ const registerForWorkshop = async (req, res) => {
 
     if (currentRegistrations >= workshop.capacity) {
       return res.status(400).json({ 
-        message: 'Workshop is at full capacity' 
+        success: false,
+        message: 'Workshop is at full capacity',
+        waitlistAvailable: true
       });
     }
 
@@ -216,7 +219,9 @@ const registerForTrip = async (req, res) => {
 
     if (currentRegistrations >= trip.capacity) {
       return res.status(400).json({ 
-        message: 'Trip is at full capacity' 
+        success: false,
+        message: 'Trip is at full capacity',
+        waitlistAvailable: true
       });
     }
 
@@ -481,7 +486,9 @@ const registerForGymSession = async (req, res) => {
 
     if (currentRegistrations >= gymSession.maxParticipants) {
       return res.status(400).json({ 
-        message: 'Gym session is at full capacity' 
+        success: false,
+        message: 'Gym session is at full capacity',
+        waitlistAvailable: true
       });
     }
 
@@ -664,6 +671,35 @@ const getMyRegistrations = async (req, res) => {
             registrationDeadline: event.registrationDeadline
           };
         }
+      } else if (registration.eventType === 'gymSession') {
+        event = await GymSession.findById(eventId).lean();
+        if (event) {
+          // Gym sessions don't have name, startDate, endDate, location, description, price, or registrationDeadline
+          // Construct name from type and date/time
+          const sessionDate = new Date(event.date);
+          const sessionName = `${event.type.charAt(0).toUpperCase() + event.type.slice(1)} Session - ${sessionDate.toLocaleDateString()} ${event.time}`;
+          
+          // Calculate end date from start date and duration
+          const startDateTime = new Date(event.date);
+          const [hours, minutes] = event.time.split(':').map(Number);
+          startDateTime.setHours(hours, minutes, 0, 0);
+          const endDateTime = new Date(startDateTime.getTime() + event.duration * 60000);
+          
+          eventDetails = {
+            id: event._id,
+            type: 'gymSession',
+            name: sessionName,
+            startDate: startDateTime,
+            endDate: endDateTime,
+            location: null, // Gym sessions don't have location
+            description: `${event.type} session on ${sessionDate.toLocaleDateString()} at ${event.time}`,
+            price: 0, // Gym sessions are free
+            capacity: event.maxParticipants,
+            registeredCount: event.registeredCount || 0,
+            status: event.status,
+            registrationDeadline: null // Gym sessions don't have registration deadline
+          };
+        }
       }
 
       if (eventDetails) {
@@ -788,15 +824,13 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-    // Check if event is at least 2 weeks away
+    // Check if event has already started
     const now = new Date();
-    const twoWeeksFromNow = new Date(now);
-    twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14); // Add 14 days
-
-    if (eventStartDate < twoWeeksFromNow) {
+    
+    if (eventStartDate <= now) {
       return res.status(400).json({ 
         success: false,
-        message: 'Cancellation is only allowed if there are at least 2 weeks remaining until the event starts' 
+        message: 'Cancellation is only allowed before the event starts' 
       });
     }
 
@@ -872,6 +906,14 @@ const cancelRegistration = async (req, res) => {
       );
     }
 
+    // Promote next waitlist member if available
+    try {
+      await promoteNextWaitlistMember(registration.eventType, registration.eventId);
+    } catch (waitlistError) {
+      console.error('Error promoting waitlist member:', waitlistError);
+      // Don't fail the cancellation if waitlist promotion fails
+    }
+
     console.log(`✅ Registration ${registrationId} cancelled successfully`);
 
     res.status(200).json({
@@ -890,11 +932,72 @@ const cancelRegistration = async (req, res) => {
   }
 };
 
+// Get event registrations (admin/event office)
+const getEventRegistrations = async (req, res) => {
+  try {
+    const { eventType, eventId } = req.params;
+
+    // Validate event type
+    if (!['workshop', 'trip', 'gymSession'].includes(eventType)) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Invalid event type' 
+      });
+    }
+
+    // Get all registrations for this event
+    const registrations = await EventRegistration.find({
+      eventType,
+      eventId,
+      status: { $in: ['registered', 'attended'] }
+    })
+      .populate('registeredBy', 'firstName lastName email role')
+      .sort({ registeredAt: -1 }) // Newest first
+      .lean();
+
+    // Format registrations data
+    const registrationsData = registrations.map(reg => ({
+      id: reg._id,
+      registrationId: reg._id,
+      userId: reg.registeredBy?._id || null,
+      userName: reg.registeredBy 
+        ? `${reg.registeredBy.firstName} ${reg.registeredBy.lastName}` 
+        : reg.registrantName,
+      userEmail: reg.registeredBy?.email || reg.registrantEmail,
+      userRole: reg.registeredBy?.role || reg.registrantRole,
+      registrantName: reg.registrantName,
+      registrantEmail: reg.registrantEmail,
+      registrantId: reg.registrantId,
+      registrantRole: reg.registrantRole,
+      status: reg.status,
+      paymentStatus: reg.paymentStatus,
+      registeredAt: reg.registeredAt,
+      updatedAt: reg.updatedAt
+    }));
+
+    console.log(`✅ Retrieved ${registrationsData.length} registrations for ${eventType} ${eventId}`);
+
+    res.status(200).json({
+      success: true,
+      registrations: registrationsData,
+      total: registrationsData.length
+    });
+
+  } catch (err) {
+    console.error('Error getting event registrations:', err);
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error getting event registrations' 
+    });
+  }
+};
+
 module.exports = {
   registerForWorkshop,
   registerForTrip,
   registerForGymSession,
   getMyRegistrations,
-  cancelRegistration
+  cancelRegistration,
+  getEventRegistrations
 };
 

@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { registerForWorkshop, registerForTrip, registerForGymSession, getMyRegistrations, cancelRegistration } = require('../controllers/registrationController');
+const { registerForWorkshop, registerForTrip, registerForGymSession, getMyRegistrations, cancelRegistration, getEventRegistrations } = require('../controllers/registrationController');
 const { getSession } = require('../middleware/sessionStore');
+const requireEventOffice = require('../middleware/requireEventOffice');
 const User = require('../models/User');
 
 // Middleware to require authentication (student, staff, ta, professor)
@@ -63,6 +64,9 @@ router.post('/trips/:tripId/register', requireRegistrationAuth, registerForTrip)
 router.post('/gym-sessions/:gymSessionId/register', requireRegistrationAuth, registerForGymSession);
 router.get('/my-registrations', requireRegistrationAuth, getMyRegistrations);
 router.post('/cancel/:registrationId', requireRegistrationAuth, cancelRegistration);
+
+// Admin/Event Office routes
+router.get('/:eventType/:eventId', requireEventOffice, getEventRegistrations);
 
 module.exports = router;
 

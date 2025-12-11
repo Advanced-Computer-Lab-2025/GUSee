@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, Select, Input, Modal, StarRating } from '../components/ui';
-import { eventAPI, registrationAPI, ratingAPI, bazaarAPI, workshopAPI, gymSessionAPI, favoriteAPI, archiveAPI } from '../services/api';
+import { eventAPI, registrationAPI, ratingAPI, bazaarAPI, workshopAPI, gymSessionAPI, favoriteAPI, archiveAPI, waitlistAPI } from '../services/api';
+import WaitlistManagement from '../components/WaitlistManagement';
+import RegisteredStudentsManagement from '../components/RegisteredStudentsManagement';
 import { Icons } from '../utils/icons';
 import './AllEventsPage.css';
 
@@ -36,6 +38,9 @@ const AllEventsPage = () => {
   const [registrationErrors, setRegistrationErrors] = useState({});
   const [registering, setRegistering] = useState(false);
   const [registrationMessage, setRegistrationMessage] = useState({ type: '', text: '' });
+  const [showWaitlistOption, setShowWaitlistOption] = useState(false);
+  const [loadingWaitlist, setLoadingWaitlist] = useState(false);
+  const [waitlistPosition, setWaitlistPosition] = useState(null);
 
   // Rating state
   const [eventRatings, setEventRatings] = useState({}); // { eventId: { averageRating, totalRatings, ratings: [] } }
@@ -87,6 +92,14 @@ const AllEventsPage = () => {
   const [editErrors, setEditErrors] = useState({});
   const [updating, setUpdating] = useState(false);
   const [editMessage, setEditMessage] = useState({ type: '', text: '' });
+
+  // Waitlist management state (for events/admin)
+  const [selectedWaitlistEvent, setSelectedWaitlistEvent] = useState(null);
+  const [showWaitlistModal, setShowWaitlistModal] = useState(false);
+  
+  // Registered students management state (for events/admin)
+  const [selectedRegistrationsEvent, setSelectedRegistrationsEvent] = useState(null);
+  const [showRegistrationsModal, setShowRegistrationsModal] = useState(false);
 
   useEffect(() => {
     fetchEvents();
@@ -407,6 +420,16 @@ const AllEventsPage = () => {
     });
   };
 
+  // Helper function to check if event is at full capacity
+  const isEventFull = (event) => {
+    if (event.type === 'gymSession') {
+      return event.maxParticipants && event.registeredCount >= event.maxParticipants;
+    } else if (event.capacity !== undefined) {
+      return event.registeredCount >= event.capacity;
+    }
+    return false;
+  };
+
   const handleOpenRegistrationModal = (event) => {
     setSelectedEvent(event);
     setRegistrationFormData({
@@ -416,6 +439,25 @@ const AllEventsPage = () => {
     });
     setRegistrationErrors({});
     setRegistrationMessage({ type: '', text: '' });
+    setShowWaitlistOption(false);
+    setWaitlistPosition(null);
+    setShowRegistrationModal(true);
+  };
+
+  const handleOpenWaitlistModal = (event) => {
+    setSelectedEvent(event);
+    setRegistrationFormData({
+      name: registrationFormData.name || '',
+      email: registrationFormData.email || '',
+      idNumber: registrationFormData.idNumber || ''
+    });
+    setRegistrationErrors({});
+    setRegistrationMessage({ 
+      type: 'info', 
+      text: 'This event is at full capacity. Join the waitlist to be notified when a spot opens up.' 
+    });
+    setShowWaitlistOption(true);
+    setWaitlistPosition(null);
     setShowRegistrationModal(true);
   };
 
@@ -424,6 +466,8 @@ const AllEventsPage = () => {
     setSelectedEvent(null);
     setRegistrationErrors({});
     setRegistrationMessage({ type: '', text: '' });
+    setShowWaitlistOption(false);
+    setWaitlistPosition(null);
   };
 
   const handleRegistrationChange = (e) => {
@@ -600,12 +644,65 @@ const AllEventsPage = () => {
 
     } catch (error) {
       console.error('Error registering for event:', error);
-      setRegistrationMessage({
-        type: 'error',
-        text: error.message || 'Failed to register for the event. Please try again.'
-      });
+      // Check if error indicates waitlist is available
+      if (error.data?.waitlistAvailable || error.message?.includes('full capacity')) {
+        setShowWaitlistOption(true);
+        setRegistrationMessage({
+          type: 'info',
+          text: 'This event is at full capacity. Would you like to join the waitlist?'
+        });
+      } else {
+        setRegistrationMessage({
+          type: 'error',
+          text: error.message || 'Failed to register for the event. Please try again.'
+        });
+      }
     } finally {
       setRegistering(false);
+    }
+  };
+
+  const handleJoinWaitlist = async (e) => {
+    e.preventDefault();
+
+    if (!validateRegistrationForm()) {
+      return;
+    }
+
+    if (!selectedEvent) return;
+
+    setLoadingWaitlist(true);
+    setRegistrationMessage({ type: '', text: '' });
+
+    try {
+      const response = await waitlistAPI.joinWaitlist(
+        selectedEvent.type,
+        selectedEvent.id,
+        registrationFormData.name.trim(),
+        registrationFormData.email.trim(),
+        registrationFormData.idNumber.trim()
+      );
+
+      setWaitlistPosition(response.waitlist?.position);
+      setRegistrationMessage({
+        type: 'success',
+        text: `Successfully joined the waitlist! Your position is #${response.waitlist?.position || 'N/A'}. You'll be notified if a spot opens up.`
+      });
+
+      // Close modal and refresh events after 3 seconds
+      setTimeout(() => {
+        handleCloseRegistrationModal();
+        fetchEvents(); // Refresh the events list
+      }, 3000);
+
+    } catch (error) {
+      console.error('Error joining waitlist:', error);
+      setRegistrationMessage({
+        type: 'error',
+        text: error.message || 'Failed to join the waitlist. Please try again.'
+      });
+    } finally {
+      setLoadingWaitlist(false);
     }
   };
 
@@ -866,7 +963,17 @@ const AllEventsPage = () => {
       if (selectedEditEvent.type === 'bazaar') {
         response = await bazaarAPI.updateBazaar(selectedEditEvent.id, editFormData);
       } else if (selectedEditEvent.type === 'trip') {
-        response = await bazaarAPI.updateTrip(selectedEditEvent.id, editFormData);
+        // Ensure capacity and price are sent as numbers, and dates are ISO strings
+        const tripData = {
+          ...editFormData,
+          capacity: parseInt(editFormData.capacity, 10),
+          price: parseFloat(editFormData.price),
+          startDate: new Date(editFormData.startDate).toISOString(),
+          endDate: new Date(editFormData.endDate).toISOString(),
+          registrationDeadline: new Date(editFormData.registrationDeadline).toISOString()
+        };
+        console.log('Sending trip update data:', tripData);
+        response = await bazaarAPI.updateTrip(selectedEditEvent.id, tripData);
       } else if (selectedEditEvent.type === 'conference') {
         response = await bazaarAPI.updateConference(selectedEditEvent.id, editFormData);
       } else if (selectedEditEvent.type === 'gymSession') {
@@ -1228,7 +1335,18 @@ const AllEventsPage = () => {
             {event.type === 'gymSession' && event.registeredCount !== undefined && event.maxParticipants && (
               <div className="event-detail">
                 <strong>Registered:</strong>
-                <span>{event.registeredCount} / {event.maxParticipants}</span>
+                <span style={{ 
+                  fontWeight: 'bold',
+                  color: event.registeredCount >= event.maxParticipants ? '#ef4444' : 
+                         event.registeredCount >= event.maxParticipants * 0.8 ? '#f59e0b' : '#10b981'
+                }}>
+                  {event.registeredCount} / {event.maxParticipants}
+                </span>
+                {event.registeredCount >= event.maxParticipants && (
+                  <span style={{ marginLeft: '0.5rem', color: '#ef4444', fontSize: '0.875rem' }}>
+                    (Full)
+                  </span>
+                )}
               </div>
             )}
 
@@ -1242,7 +1360,18 @@ const AllEventsPage = () => {
             {event.capacity !== undefined && (
               <div className="event-detail">
                 <strong>Capacity:</strong>
-                <span>{event.registeredCount || 0} / {event.capacity}</span>
+                <span style={{ 
+                  fontWeight: 'bold',
+                  color: (event.registeredCount || 0) >= event.capacity ? '#ef4444' : 
+                         (event.registeredCount || 0) >= event.capacity * 0.8 ? '#f59e0b' : '#10b981'
+                }}>
+                  {event.registeredCount || 0} / {event.capacity}
+                </span>
+                {(event.registeredCount || 0) >= event.capacity && (
+                  <span style={{ marginLeft: '0.5rem', color: '#ef4444', fontSize: '0.875rem' }}>
+                    (Full)
+                  </span>
+                )}
               </div>
             )}
 
@@ -1430,15 +1559,27 @@ const AllEventsPage = () => {
           {/* Registration button for workshops and trips - only for students, staff, TA, and professors */}
           {shouldShowButton && (
             <div className="event-actions" style={{ display: 'block', visibility: 'visible', opacity: 1 }}>
-              <Button
-                variant="primary"
-                onClick={() => handleOpenRegistrationModal(event)}
-                fullWidth
-                style={{ display: 'block', width: '100%', visibility: 'visible', opacity: 1 }}
-              >
-                <Icons.ticket size={16} style={{ marginRight: '0.5rem' }} />
-                Register for {event.type === 'workshop' ? 'Workshop' : event.type === 'trip' ? 'Trip' : 'Gym Session'}
-              </Button>
+              {isEventFull(event) ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => handleOpenWaitlistModal(event)}
+                  fullWidth
+                  style={{ display: 'block', width: '100%', visibility: 'visible', opacity: 1 }}
+                >
+                  <Icons.people size={16} style={{ marginRight: '0.5rem' }} />
+                  Join Waitlist for {event.type === 'workshop' ? 'Workshop' : event.type === 'trip' ? 'Trip' : 'Gym Session'}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => handleOpenRegistrationModal(event)}
+                  fullWidth
+                  style={{ display: 'block', width: '100%', visibility: 'visible', opacity: 1 }}
+                >
+                  <Icons.ticket size={16} style={{ marginRight: '0.5rem' }} />
+                  Register for {event.type === 'workshop' ? 'Workshop' : event.type === 'trip' ? 'Trip' : 'Gym Session'}
+                </Button>
+              )}
             </div>
           )}
 
@@ -1494,6 +1635,81 @@ const AllEventsPage = () => {
               >
                 <Icons.edit size={16} style={{ marginRight: '0.5rem' }} />
                 Edit Gym Session
+              </Button>
+            </div>
+          )}
+
+          {/* Capacity & Waitlist Management for Events/Admin */}
+          {(canEdit || canDelete) && (event.type === 'workshop' || event.type === 'trip' || event.type === 'gymSession') && (
+            <div className="event-actions" style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e0e0e0' }}>
+              {/* Capacity Display */}
+              {(event.capacity !== undefined || (event.type === 'gymSession' && event.maxParticipants)) && (
+                <div style={{ 
+                  padding: '0.75rem', 
+                  backgroundColor: '#f8f9fa', 
+                  borderRadius: '4px', 
+                  marginBottom: '0.75rem',
+                  border: '1px solid #e0e0e0'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <strong>Capacity Status:</strong>
+                    <span style={{ 
+                      fontWeight: 'bold',
+                      fontSize: '1.1rem',
+                      color: (event.registeredCount || 0) >= (event.capacity || event.maxParticipants) ? '#ef4444' : 
+                             (event.registeredCount || 0) >= (event.capacity || event.maxParticipants) * 0.8 ? '#f59e0b' : '#10b981'
+                    }}>
+                      {event.registeredCount || 0} / {event.capacity || event.maxParticipants}
+                    </span>
+                  </div>
+                  <div style={{ 
+                    width: '100%', 
+                    height: '8px', 
+                    backgroundColor: '#e0e0e0', 
+                    borderRadius: '4px',
+                    overflow: 'hidden'
+                  }}>
+                    <div style={{
+                      width: `${Math.min(100, ((event.registeredCount || 0) / (event.capacity || event.maxParticipants)) * 100)}%`,
+                      height: '100%',
+                      backgroundColor: (event.registeredCount || 0) >= (event.capacity || event.maxParticipants) ? '#ef4444' : 
+                                     (event.registeredCount || 0) >= (event.capacity || event.maxParticipants) * 0.8 ? '#f59e0b' : '#10b981',
+                      transition: 'width 0.3s ease'
+                    }} />
+                  </div>
+                  {(event.registeredCount || 0) >= (event.capacity || event.maxParticipants) && (
+                    <p style={{ fontSize: '0.875rem', color: '#ef4444', marginTop: '0.5rem', marginBottom: 0 }}>
+                      Event is at full capacity
+                    </p>
+                  )}
+                </div>
+              )}
+              
+              {/* Manage Waitlist Button */}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSelectedWaitlistEvent(event);
+                  setShowWaitlistModal(true);
+                }}
+                fullWidth
+                style={{ marginBottom: '0.5rem' }}
+              >
+                <Icons.people size={16} style={{ marginRight: '0.5rem' }} />
+                Manage Waitlist
+              </Button>
+              
+              {/* View Registered Students Button */}
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setSelectedRegistrationsEvent(event);
+                  setShowRegistrationsModal(true);
+                }}
+                fullWidth
+              >
+                <Icons.users size={16} style={{ marginRight: '0.5rem' }} />
+                View Registered Students ({event.registeredCount || 0})
               </Button>
             </div>
           )}
@@ -1836,10 +2052,12 @@ const AllEventsPage = () => {
         <Modal
           isOpen={showRegistrationModal}
           onClose={handleCloseRegistrationModal}
-          title={`Register for ${selectedEvent.type === 'workshop' ? 'Workshop' : selectedEvent.type === 'trip' ? 'Trip' : 'Gym Session'}`}
+          title={showWaitlistOption 
+            ? `Join Waitlist for ${selectedEvent.type === 'workshop' ? 'Workshop' : selectedEvent.type === 'trip' ? 'Trip' : 'Gym Session'}`
+            : `Register for ${selectedEvent.type === 'workshop' ? 'Workshop' : selectedEvent.type === 'trip' ? 'Trip' : 'Gym Session'}`}
           description={selectedEvent.name}
           size="md"
-          closeOnOverlay={!registering}
+          closeOnOverlay={!registering && !loadingWaitlist}
         >
           <div className="event-registration-modal">
             <div className="event-summary-modal">
@@ -1875,7 +2093,7 @@ const AllEventsPage = () => {
               )}
             </div>
 
-            <form onSubmit={handleSubmitRegistration} className="registration-form-modal">
+            <form onSubmit={showWaitlistOption ? handleJoinWaitlist : handleSubmitRegistration} className="registration-form-modal">
               <Input
                 label="Full Name"
                 name="name"
@@ -1910,6 +2128,11 @@ const AllEventsPage = () => {
               {registrationMessage.text && (
                 <div className={`form-message form-message-${registrationMessage.type}`}>
                   {registrationMessage.text}
+                  {waitlistPosition && (
+                    <div style={{ marginTop: '10px', fontWeight: 'bold' }}>
+                      Your waitlist position: #{waitlistPosition}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1918,18 +2141,43 @@ const AllEventsPage = () => {
                   type="button"
                   variant="secondary"
                   onClick={handleCloseRegistrationModal}
-                  disabled={registering}
+                  disabled={registering || loadingWaitlist}
                 >
                   Cancel
                 </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={registering}
-                  disabled={registering}
-                >
-                  Register for {selectedEvent.type === 'workshop' ? 'Workshop' : selectedEvent.type === 'trip' ? 'Trip' : 'Gym Session'}
-                </Button>
+                {showWaitlistOption ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setShowWaitlistOption(false);
+                        setRegistrationMessage({ type: '', text: '' });
+                      }}
+                      disabled={registering || loadingWaitlist}
+                    >
+                      Try Register Again
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={handleJoinWaitlist}
+                      loading={loadingWaitlist}
+                      disabled={registering || loadingWaitlist}
+                    >
+                      Join Waitlist
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={registering}
+                    disabled={registering || loadingWaitlist}
+                  >
+                    Register for {selectedEvent.type === 'workshop' ? 'Workshop' : selectedEvent.type === 'trip' ? 'Trip' : 'Gym Session'}
+                  </Button>
+                )}
               </Modal.Footer>
             </form>
           </div>
@@ -2440,6 +2688,50 @@ const AllEventsPage = () => {
               </Button>
             </Modal.Footer>
           </div>
+        </Modal>
+      )}
+
+      {/* Waitlist Management Modal */}
+      {selectedWaitlistEvent && (
+        <Modal
+          isOpen={showWaitlistModal}
+          onClose={() => {
+            setShowWaitlistModal(false);
+            setSelectedWaitlistEvent(null);
+            // Refresh events to get updated capacity
+            fetchEvents();
+          }}
+          title="Waitlist Management"
+          description={selectedWaitlistEvent.name}
+          size="large"
+        >
+          <WaitlistManagement
+            eventType={selectedWaitlistEvent.type}
+            eventId={selectedWaitlistEvent.id}
+            eventName={selectedWaitlistEvent.name}
+          />
+        </Modal>
+      )}
+
+      {/* Registered Students Management Modal */}
+      {selectedRegistrationsEvent && (
+        <Modal
+          isOpen={showRegistrationsModal}
+          onClose={() => {
+            setShowRegistrationsModal(false);
+            setSelectedRegistrationsEvent(null);
+            // Refresh events to get updated registration count
+            fetchEvents();
+          }}
+          title="Registered Students"
+          description={selectedRegistrationsEvent.name}
+          size="large"
+        >
+          <RegisteredStudentsManagement
+            eventType={selectedRegistrationsEvent.type}
+            eventId={selectedRegistrationsEvent.id}
+            eventName={selectedRegistrationsEvent.name}
+          />
         </Modal>
       )}
     </div>

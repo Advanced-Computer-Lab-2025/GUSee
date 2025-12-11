@@ -1,9 +1,37 @@
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+// Initialize Stripe only if API key is available
+let stripe = null;
+if (process.env.STRIPE_SECRET_KEY) {
+  const stripeKey = process.env.STRIPE_SECRET_KEY.trim();
+  // Remove quotes if present (common .env file issue)
+  const cleanKey = stripeKey.replace(/^["']|["']$/g, '');
+  
+  // Validate key format before initializing
+  if (cleanKey.startsWith('sk_test_') || cleanKey.startsWith('sk_live_')) {
+    try {
+      stripe = require('stripe')(cleanKey);
+      console.log('✅ Stripe initialized successfully');
+      console.log('   Key type:', cleanKey.startsWith('sk_test_') ? 'TEST' : 'LIVE');
+      console.log('   Key length:', cleanKey.length);
+    } catch (initError) {
+      console.error('❌ Failed to initialize Stripe:', initError.message);
+      stripe = null;
+    }
+  } else {
+    console.warn('⚠️ Invalid Stripe secret key format. Key should start with sk_test_ or sk_live_');
+    console.warn('⚠️ Received key format:', cleanKey.substring(0, 20) + '...');
+    console.warn('⚠️ Key length:', cleanKey.length);
+    console.warn('⚠️ Stripe functionality will be disabled.');
+  }
+} else {
+  console.warn('⚠️ STRIPE_SECRET_KEY is not set. Stripe functionality will be disabled.');
+}
+
 const Payment = require('../models/Payment');
 const EventRegistration = require('../models/EventRegistration');
 const User = require('../models/User');
 const Trip = require('../models/Trip');
 const Workshop = require('../models/Workshop');
+const GymSession = require('../models/GymSession');
 const { sendPaymentReceiptEmail } = require('../utils/emailService');
 const crypto = require('crypto');
 
@@ -19,6 +47,8 @@ const getEventPrice = async (eventType, eventId) => {
     event = await Trip.findById(eventId);
   } else if (eventType === 'workshop') {
     event = await Workshop.findById(eventId);
+  } else if (eventType === 'gymSession') {
+    event = await GymSession.findById(eventId);
   } else {
     throw new Error('Invalid event type');
   }
@@ -71,6 +101,28 @@ const createStripePaymentIntent = async (req, res) => {
       });
     }
 
+    if (!stripe) {
+      const stripeKey = process.env.STRIPE_SECRET_KEY.trim();
+      console.error('❌ Stripe is not initialized. Key format check:');
+      console.error('   Key length:', stripeKey.length);
+      console.error('   Key starts with:', stripeKey.substring(0, 10));
+      console.error('   Key format valid:', stripeKey.startsWith('sk_test_') || stripeKey.startsWith('sk_live_'));
+      
+      if (!stripeKey.startsWith('sk_test_') && !stripeKey.startsWith('sk_live_')) {
+        console.error('❌ Invalid Stripe secret key format. Key should start with sk_test_ or sk_live_');
+        return res.status(500).json({ 
+          success: false,
+          message: 'Payment processing configuration error. Please check your Stripe secret key format.' 
+        });
+      } else {
+        console.error('❌ Stripe key format appears valid but Stripe was not initialized. Check server startup logs.');
+        return res.status(500).json({ 
+          success: false,
+          message: 'Payment processing initialization error. Please contact support.' 
+        });
+      }
+    }
+
     // Create payment intent
     let paymentIntent;
     try {
@@ -89,9 +141,25 @@ const createStripePaymentIntent = async (req, res) => {
       console.log('✅ Client secret:', paymentIntent.client_secret ? 'Present' : 'MISSING');
     } catch (stripeError) {
       console.error('❌ Stripe API error:', stripeError);
+      
+      // Handle specific Stripe error types
+      let errorMessage = 'Failed to initialize payment. Please try again.';
+      
+      if (stripeError.type === 'StripeAuthenticationError') {
+        console.error('❌ Stripe authentication failed. Check your STRIPE_SECRET_KEY in .env file');
+        errorMessage = 'Payment processing configuration error. Please contact support.';
+      } else if (stripeError.type === 'StripeInvalidRequestError') {
+        errorMessage = stripeError.message || 'Invalid payment request. Please try again.';
+      } else if (stripeError.message) {
+        // For other errors, use the Stripe error message but sanitize it
+        errorMessage = stripeError.message.includes('API Key') 
+          ? 'Payment processing configuration error. Please contact support.'
+          : stripeError.message;
+      }
+      
       return res.status(500).json({ 
         success: false,
-        message: stripeError.message || 'Failed to create payment intent with Stripe' 
+        message: errorMessage 
       });
     }
 
@@ -132,7 +200,22 @@ const createStripePaymentIntent = async (req, res) => {
 
   } catch (err) {
     console.error('Error creating Stripe payment intent:', err);
-    res.status(500).json({ message: 'Server error creating payment intent' });
+    
+    // Handle different error types
+    let errorMessage = 'Failed to initialize payment. Please try again.';
+    
+    if (err.message && err.message.includes('Invalid event type')) {
+      errorMessage = 'Invalid event type. Please contact support.';
+    } else if (err.message && err.message.includes('Event not found')) {
+      errorMessage = 'Event not found. Please contact support.';
+    } else if (err.message && err.message.includes('Invalid API Key')) {
+      errorMessage = 'Payment processing configuration error. Please contact support.';
+    }
+    
+    res.status(500).json({ 
+      success: false,
+      message: errorMessage 
+    });
   }
 };
 
@@ -153,8 +236,28 @@ const confirmStripePayment = async (req, res) => {
       return res.status(403).json({ message: 'Unauthorized' });
     }
 
+    // Check if Stripe is configured
+    if (!process.env.STRIPE_SECRET_KEY || !stripe) {
+      console.error('❌ STRIPE_SECRET_KEY is not set in environment variables');
+      return res.status(500).json({ 
+        success: false,
+        message: 'Payment processing is not configured. Please contact support.' 
+      });
+    }
+
     // Retrieve payment intent from Stripe
-    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    let paymentIntent;
+    try {
+      paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    } catch (stripeError) {
+      console.error('❌ Error retrieving payment intent from Stripe:', stripeError);
+      return res.status(500).json({
+        success: false,
+        message: stripeError.type === 'StripeAuthenticationError' 
+          ? 'Payment processing configuration error. Please contact support.'
+          : 'Failed to verify payment. Please contact support.'
+      });
+    }
 
     if (paymentIntent.status === 'succeeded') {
       // Update payment record
@@ -177,6 +280,8 @@ const confirmStripePayment = async (req, res) => {
         event = await Trip.findById(payment.eventId);
       } else if (payment.eventType === 'workshop') {
         event = await Workshop.findById(payment.eventId);
+      } else if (payment.eventType === 'gymSession') {
+        event = await GymSession.findById(payment.eventId);
       }
 
       // Send receipt email
@@ -299,6 +404,8 @@ const payWithWallet = async (req, res) => {
       event = await Trip.findById(registration.eventId);
     } else if (registration.eventType === 'workshop') {
       event = await Workshop.findById(registration.eventId);
+    } else if (registration.eventType === 'gymSession') {
+      event = await GymSession.findById(registration.eventId);
     }
 
     // Send receipt email
@@ -422,6 +529,13 @@ const getWalletInfo = async (req, res) => {
         const Trip = require('../models/Trip');
         const trip = await Trip.findById(payment.eventId);
         if (trip) eventName = trip.name;
+      } else if (payment.eventType === 'gymSession' && payment.eventId) {
+        const GymSession = require('../models/GymSession');
+        const gymSession = await GymSession.findById(payment.eventId);
+        if (gymSession) {
+          const sessionDate = new Date(gymSession.date);
+          eventName = `${gymSession.type.charAt(0).toUpperCase() + gymSession.type.slice(1)} Session - ${sessionDate.toLocaleDateString()} ${gymSession.time}`;
+        }
       }
 
       return {
@@ -490,7 +604,7 @@ const createWalletTopUpIntent = async (req, res) => {
     }
 
     // Check if Stripe is configured
-    if (!process.env.STRIPE_SECRET_KEY) {
+    if (!process.env.STRIPE_SECRET_KEY || !stripe) {
       console.error('❌ STRIPE_SECRET_KEY is not set in environment variables');
       return res.status(500).json({ 
         success: false,
@@ -645,6 +759,15 @@ const confirmWalletTopUp = async (req, res) => {
       console.error('❌ [WALLET TOP-UP] Payment is not a wallet top-up. Type:', paymentType, 'Metadata:', payment.metadata);
       // Don't fail if metadata is missing - just log a warning and continue
       console.warn('⚠️ [WALLET TOP-UP] Continuing despite missing wallet_topup metadata');
+    }
+
+    // Check if Stripe is configured
+    if (!process.env.STRIPE_SECRET_KEY || !stripe) {
+      console.error('❌ STRIPE_SECRET_KEY is not set in environment variables');
+      return res.status(500).json({ 
+        success: false,
+        message: 'Payment processing is not configured. Please contact support.' 
+      });
     }
 
     // Retrieve payment intent from Stripe
