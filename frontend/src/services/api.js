@@ -548,10 +548,6 @@ export const gymSessionAPI = {
   }
 };
 
-
-
-
-
 export const courtAPI = {
   getAllCourts: async () => {
     const sessionId = getSessionId();
@@ -559,6 +555,10 @@ export const courtAPI = {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
+  // Backward-compatible alias expected by SpecialEventsPage
+  getAll: async (query = {}) => {
+    return specialEventAPI.listSpecialEvents(query);
+  },
         'session-id': sessionId || '',
         'x-session-id': sessionId || ''
       },
@@ -1382,21 +1382,6 @@ export const qrCodeAPI = {
     });
 
     return handleResponse(response);
-  },
-
-  generateSpecialEventTicketQRCode: async (specialEventId, registrationId) => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/qrcode/special-event/${specialEventId}/ticket/${registrationId}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || '',
-        'x-session-id': sessionId || ''
-      },
-      credentials: 'include',
-    });
-
-    return handleResponse(response);
   }
 };
 
@@ -1966,4 +1951,138 @@ export const loyaltyProgramAPI = {
     
     return handleResponse(response);
   },
+};
+
+// Special Events API
+export const specialEventAPI = {
+  // Alias to match pages expecting `create`
+  create: async (payload) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/special-events/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+  // Keep original for potential other imports
+  createSpecialEvent: async (payload) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/special-events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+
+  // Alias to match pages expecting `getMyEvents`
+  getMyEvents: async (query = {}) => {
+    const sessionId = getSessionId();
+    const queryParams = new URLSearchParams();
+    Object.entries(query).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') queryParams.append(k, v);
+    });
+    const response = await fetch(`${API_BASE}/special-events/my-events?${queryParams.toString()}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+  // Keep original list method
+  listSpecialEvents: async (query = {}) => {
+    const sessionId = getSessionId();
+    const queryParams = new URLSearchParams();
+    Object.entries(query).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') queryParams.append(k, v);
+    });
+    const response = await fetch(`${API_BASE}/special-events/all?${queryParams.toString()}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+
+  // Backward-compatible alias for pages calling `getAll`
+  getAll: async (query = {}) => {
+    return specialEventAPI.listSpecialEvents(query);
+  },
+
+  getSpecialEvent: async (eventId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/special-events/${eventId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+
+  updateSpecialEvent: async (eventId, payload) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/special-events/${eventId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+
+  deleteSpecialEvent: async (eventId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/special-events/${eventId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+
+  registerForSpecialEvent: async (eventId, payload) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/registrations/special-events/${eventId}/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  }
 };
