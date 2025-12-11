@@ -295,7 +295,8 @@ const registerForTrip = async (req, res) => {
       registrantId: idNumber.trim(),
       registrantRole: userRole,
       registeredBy: registeredBy,
-      status: 'registered'
+      status: 'registered',
+      priceAtRegistration: trip.price
     });
 
     await registration.save();
@@ -608,7 +609,7 @@ const registerForGymSession = async (req, res) => {
 // Get all registrations for the current user
 const getMyRegistrations = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = req.user?._id;
 
     if (!userId) {
       return res.status(401).json({ 

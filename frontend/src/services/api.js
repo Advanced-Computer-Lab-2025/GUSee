@@ -530,21 +530,6 @@ export const gymSessionAPI = {
     
     return handleResponse(response);
   },
-   
-  getGymSchedule: async () => {
-    const sessionId = getSessionId();
-    const response = await fetch(`${API_BASE}/gym-sessions/schedule`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'session-id': sessionId || '',
-        'x-session-id': sessionId || ''
-      },
-      credentials: 'include',
-    });
-
-    return handleResponse(response);
-  },
 
   // ✅ register using the same fetch pattern
   registerForSession: async (gymSessionId) => {
@@ -1364,6 +1349,38 @@ export const qrCodeAPI = {
     
     return handleResponse(response);
   },
+
+  generateTripDiscountQRCode: async (tripId, registrationId) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/qrcode/trip/${tripId}/discount/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ registrationId }),
+    });
+
+    return handleResponse(response);
+  },
+
+  redeemTripDiscountQRCode: async (qrData, code) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/qrcode/trip/discount/redeem`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ qrData, code }),
+    });
+
+    return handleResponse(response);
+  }
 };
 
 export const reportAPI = {

@@ -61,6 +61,34 @@ const getEventPrice = async (eventType, eventId) => {
   return price;
 };
 
+// Get registration pricing with applied discounts
+const getRegistrationPricing = async (registration) => {
+  const basePrice = registration.priceAtRegistration && registration.priceAtRegistration > 0
+    ? registration.priceAtRegistration
+    : await getEventPrice(registration.eventType, registration.eventId);
+
+  let discountAmount = 0;
+  let discountPercentage = 0;
+
+  if (registration.discountApplied) {
+    discountPercentage = registration.discountPercentage || 0;
+    if (registration.discountAmount && registration.discountAmount > 0) {
+      discountAmount = registration.discountAmount;
+    } else {
+      discountAmount = Number(((basePrice * discountPercentage) / 100).toFixed(2));
+    }
+  }
+
+  const finalAmount = Math.max(0, Number((basePrice - discountAmount).toFixed(2)));
+
+  return {
+    basePrice,
+    discountAmount,
+    discountPercentage,
+    finalAmount
+  };
+};
+
 // Create Stripe payment intent
 const createStripePaymentIntent = async (req, res) => {
   try {
@@ -85,8 +113,16 @@ const createStripePaymentIntent = async (req, res) => {
       return res.status(400).json({ message: 'This registration is already paid' });
     }
 
-    // Get event price
-    const amount = await getEventPrice(registration.eventType, registration.eventId);
+    // Get event price with discounts
+    const pricing = await getRegistrationPricing(registration);
+
+    // Persist price snapshot if missing
+    if (!registration.priceAtRegistration || registration.priceAtRegistration === 0) {
+      registration.priceAtRegistration = pricing.basePrice;
+      await registration.save();
+    }
+
+    const amount = pricing.finalAmount;
 
     if (amount <= 0) {
       return res.status(400).json({ message: 'This event is free. No payment required.' });
@@ -195,7 +231,8 @@ const createStripePaymentIntent = async (req, res) => {
       success: true,
       clientSecret: paymentIntent.client_secret,
       paymentId: payment._id.toString(),
-      amount: amount
+      amount: amount,
+      pricing
     });
 
   } catch (err) {
@@ -355,8 +392,15 @@ const payWithWallet = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Get event price
-    const amount = await getEventPrice(registration.eventType, registration.eventId);
+    // Get event price with discounts
+    const pricing = await getRegistrationPricing(registration);
+
+    if (!registration.priceAtRegistration || registration.priceAtRegistration === 0) {
+      registration.priceAtRegistration = pricing.basePrice;
+      await registration.save();
+    }
+
+    const amount = pricing.finalAmount;
 
     if (amount <= 0) {
       return res.status(400).json({ message: 'This event is free. No payment required.' });
@@ -432,7 +476,8 @@ const payWithWallet = async (req, res) => {
         status: payment.status,
         paidAt: payment.paidAt
       },
-      walletBalance: user.wallet.balance
+      walletBalance: user.wallet.balance,
+      pricing
     });
 
   } catch (err) {
@@ -462,8 +507,13 @@ const getPaymentStatus = async (req, res) => {
       payment = await Payment.findById(registration.paymentId);
     }
 
-    // Get event price
-    const amount = await getEventPrice(registration.eventType, registration.eventId);
+    // Get event price with discounts
+    const pricing = await getRegistrationPricing(registration);
+
+    if (!registration.priceAtRegistration || registration.priceAtRegistration === 0) {
+      registration.priceAtRegistration = pricing.basePrice;
+      await registration.save();
+    }
 
     // Get user wallet balance
     const user = await User.findById(userId);
@@ -472,7 +522,8 @@ const getPaymentStatus = async (req, res) => {
     res.status(200).json({
       success: true,
       paymentStatus: registration.paymentStatus,
-      amount: amount,
+      amount: pricing.finalAmount,
+      pricing,
       walletBalance: walletBalance,
       payment: payment ? {
         id: payment._id,

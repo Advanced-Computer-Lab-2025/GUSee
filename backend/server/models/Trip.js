@@ -53,6 +53,26 @@ const tripSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  discountActive: {
+    type: Boolean,
+    default: true
+  },
+  discountPercentage: {
+    type: Number,
+    default: 20,
+    min: 0,
+    max: 100
+  },
+  discountSlots: {
+    type: Number,
+    default: 4,
+    min: 0
+  },
+  discountClaimedCount: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
   archived: {
     type: Boolean,
     default: false

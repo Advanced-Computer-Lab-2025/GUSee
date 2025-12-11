@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, Select } from '../components/ui';
 import PaymentModal from '../components/PaymentModal';
@@ -26,7 +26,7 @@ const MyRegistrationsPage = () => {
     if (registrations.upcoming.length > 0 || registrations.past.length > 0) {
       fetchAllPaymentStatuses();
     }
-  }, [registrations]);
+  }, [registrations, fetchAllPaymentStatuses]);
 
   const fetchRegistrations = async () => {
     try {
@@ -49,7 +49,7 @@ const MyRegistrationsPage = () => {
     }
   };
 
-  const fetchAllPaymentStatuses = async () => {
+  const fetchAllPaymentStatuses = useCallback(async () => {
     const allRegistrations = [...registrations.upcoming, ...registrations.past];
     const statusPromises = allRegistrations.map(async (reg) => {
       try {
@@ -74,7 +74,7 @@ const MyRegistrationsPage = () => {
       }
     });
     setPaymentStatuses(statusMap);
-  };
+  }, [registrations]);
 
   const handlePaymentClick = (registration) => {
     setSelectedRegistration(registration);
@@ -480,6 +480,8 @@ const MyRegistrationsPage = () => {
           }}
           registrationId={selectedRegistration.registrationId}
           eventName={selectedRegistration.name}
+          eventType={selectedRegistration.type}
+          eventId={selectedRegistration.id}
           amount={selectedRegistration.price || 0}
           onPaymentSuccess={handlePaymentSuccess}
         />

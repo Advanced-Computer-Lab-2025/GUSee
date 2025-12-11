@@ -57,6 +57,35 @@ const eventRegistrationSchema = new mongoose.Schema({
     ref: 'Payment',
     default: null
   },
+  priceAtRegistration: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  discountApplied: {
+    type: Boolean,
+    default: false
+  },
+  discountPercentage: {
+    type: Number,
+    default: 0,
+    min: 0,
+    max: 100
+  },
+  discountAmount: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  discountAppliedAt: {
+    type: Date,
+    default: null
+  },
+  discountSource: {
+    type: String,
+    enum: ['qr', 'manual', 'auto', null],
+    default: null
+  },
   registeredAt: {
     type: Date,
     default: Date.now

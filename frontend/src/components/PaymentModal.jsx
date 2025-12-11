@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { Modal, Button } from './ui';
-import { paymentAPI } from '../services/api';
+import { paymentAPI, qrCodeAPI } from '../services/api';
 import { Icons } from '../utils/icons';
 import './PaymentModal.css';
 
@@ -27,16 +27,8 @@ const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, wal
   const [clientSecret, setClientSecret] = useState(null);
   const [loadingIntent, setLoadingIntent] = useState(false);
 
-  useEffect(() => {
-    // Create payment intent when component mounts and payment method is stripe
-    if (paymentMethod === 'stripe' && !clientSecret && !loadingIntent && stripePromise) {
-      createPaymentIntent();
-    } else if (paymentMethod === 'stripe' && !stripePromise) {
-      setError('Stripe is not configured. Please contact support.');
-    }
-  }, [paymentMethod, clientSecret, loadingIntent]);
-
-  const createPaymentIntent = async () => {
+  const createPaymentIntent = useCallback(async () => {
+    let lastErrorMessage = '';
     try {
       setError('');
       setLoadingIntent(true);
@@ -59,11 +51,17 @@ const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, wal
         } else {
           setError('Payment intent created but client secret is missing. Please try again.');
           console.error('❌ clientSecret is missing in response:', response);
+          if (onError) {
+            onError('Payment intent created but client secret is missing.');
+          }
         }
       } else {
         const errorMsg = response?.message || 'Failed to create payment intent';
         setError(errorMsg);
         console.error('❌ Failed to create payment intent:', response);
+        if (onError) {
+          onError(errorMsg);
+        }
       }
     } catch (err) {
       console.error('❌ Error creating payment intent:', err);
@@ -79,10 +77,26 @@ const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, wal
       }
       
       setError(errorMessage);
+      lastErrorMessage = errorMessage;
     } finally {
       setLoadingIntent(false);
+      if (onError && lastErrorMessage) {
+        onError(lastErrorMessage);
+      }
     }
-  };
+  }, [onError, registrationId]);
+
+  useEffect(() => {
+    // Create payment intent when component mounts and payment method is stripe
+    if (paymentMethod === 'stripe' && !clientSecret && !loadingIntent && stripePromise) {
+      createPaymentIntent();
+    } else if (paymentMethod === 'stripe' && !stripePromise) {
+      setError('Stripe is not configured. Please contact support.');
+      if (onError) {
+        onError('Stripe is not configured.');
+      }
+    }
+  }, [paymentMethod, clientSecret, loadingIntent, createPaymentIntent, onError]);
 
   const handleStripeSubmit = async (e) => {
     e.preventDefault();
@@ -276,21 +290,110 @@ const PaymentForm = ({ registrationId, amount, onSuccess, onError, onCancel, wal
 };
 
 // Main Payment Modal Component
-const PaymentModal = ({ isOpen, onClose, registrationId, eventName, amount, onPaymentSuccess }) => {
+const PaymentModal = ({ isOpen, onClose, registrationId, eventName, eventType, eventId, amount, onPaymentSuccess }) => {
   const [walletBalance, setWalletBalance] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [pricing, setPricing] = useState({
+    basePrice: amount,
+    discountAmount: 0,
+    discountPercentage: 0,
+    finalAmount: amount
+  });
+  const [discountQR, setDiscountQR] = useState(null);
+  const [discountLoading, setDiscountLoading] = useState(false);
+  const [discountError, setDiscountError] = useState('');
+  const [discountMessage, setDiscountMessage] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
+  const [discountCode, setDiscountCode] = useState('');
+  const [paymentFormKey, setPaymentFormKey] = useState(0);
 
   useEffect(() => {
-    if (isOpen && registrationId) {
-      fetchPaymentStatus();
-    }
-  }, [isOpen, registrationId]);
+    setPricing(prev => ({
+      ...prev,
+      basePrice: amount,
+      finalAmount: amount,
+      discountAmount: 0,
+      discountPercentage: 0
+    }));
+  }, [amount]);
 
-  const fetchPaymentStatus = async () => {
+  const payableAmount = pricing?.finalAmount ?? amount;
+  const discountApplied = (pricing?.discountAmount || 0) > 0;
+
+  const handleGenerateDiscountQR = async () => {
+    if (eventType !== 'trip' || !eventId) {
+      return;
+    }
+
+    try {
+      setDiscountError('');
+      setDiscountMessage('');
+      setDiscountLoading(true);
+      const response = await qrCodeAPI.generateTripDiscountQRCode(eventId, registrationId);
+      if (response.success) {
+        setDiscountQR({
+          image: response.qrCode,
+          payload: response.qrPayload,
+          verificationCode: response.verificationCode,
+          meta: response.discount
+        });
+        setDiscountMessage(response.message || 'QR code ready. Scan to apply discount.');
+        setDiscountCode('');
+      } else {
+        setDiscountError(response.message || 'Failed to generate discount QR.');
+      }
+    } catch (err) {
+      console.error('Error generating trip discount QR:', err);
+      setDiscountError(err.message || 'Server error generating discount QR');
+    } finally {
+      setDiscountLoading(false);
+    }
+  };
+
+  const handleRedeemDiscount = async () => {
+    if (!discountQR || !discountQR.payload) {
+      setDiscountError('Generate the discount QR first.');
+      return;
+    }
+
+    if (!discountCode.trim()) {
+      setDiscountError('Enter the verification code shown after scanning.');
+      return;
+    }
+
+    try {
+      setDiscountError('');
+      setRedeeming(true);
+      const response = await qrCodeAPI.redeemTripDiscountQRCode(discountQR.payload, discountCode.trim());
+      if (response.success && response.pricing) {
+        setPricing(response.pricing);
+        setDiscountMessage(response.message || 'Discount applied successfully');
+        setPaymentFormKey((prev) => prev + 1);
+      } else {
+        setDiscountError(response.message || 'Failed to apply discount');
+      }
+    } catch (err) {
+      console.error('Error redeeming discount QR:', err);
+      setDiscountError(err.message || 'Server error applying discount');
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
+  const fetchPaymentStatus = useCallback(async () => {
     try {
       setLoading(true);
       const response = await paymentAPI.getPaymentStatus(registrationId);
       if (response.success) {
+        if (response.pricing) {
+          setPricing(response.pricing);
+        } else {
+          setPricing(prev => ({
+            ...prev,
+            basePrice: response.amount ?? amount,
+            finalAmount: response.amount ?? amount
+          }));
+        }
         setWalletBalance(response.walletBalance || 0);
       }
     } catch (err) {
@@ -298,7 +401,13 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, amount, onPa
     } finally {
       setLoading(false);
     }
-  };
+  }, [amount, registrationId]);
+
+  useEffect(() => {
+    if (isOpen && registrationId) {
+      fetchPaymentStatus();
+    }
+  }, [isOpen, registrationId, fetchPaymentStatus]);
 
   const handlePaymentSuccess = (payment, newWalletBalance) => {
     if (newWalletBalance !== undefined) {
@@ -313,7 +422,7 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, amount, onPa
     }, 2000);
   };
 
-  if (amount <= 0) {
+  if (payableAmount <= 0) {
     return (
       <Modal
         isOpen={isOpen}
@@ -354,9 +463,92 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, amount, onPa
         </div>
       ) : (
         <Elements stripe={stripePromise}>
+          {eventType === 'trip' && (
+            <div className="discount-panel" style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid #e5e7eb', borderRadius: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <div>
+                  <strong>Trip price:</strong> ${pricing.basePrice?.toFixed(2) || payableAmount.toFixed(2)}
+                </div>
+                <div>
+                  <strong>Payable now:</strong> ${payableAmount.toFixed(2)}
+                </div>
+              </div>
+              {discountApplied ? (
+                <div style={{ color: '#059669', marginBottom: '0.5rem' }}>
+                  Discount applied: -${(pricing.discountAmount || 0).toFixed(2)} ({pricing.discountPercentage || 0}%)
+                </div>
+              ) : (
+                <div style={{ color: '#6b7280', marginBottom: '0.5rem' }}>
+                  No discount applied yet. First discounts are claimed via QR. Only the first 4 registrants are eligible.
+                </div>
+              )}
+
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <Button
+                  variant="secondary"
+                  onClick={handleGenerateDiscountQR}
+                  loading={discountLoading}
+                  disabled={discountLoading || discountApplied}
+                >
+                  Get Discount QR
+                </Button>
+                {discountQR && (
+                  <Button
+                    variant="primary"
+                    onClick={handleRedeemDiscount}
+                    loading={redeeming}
+                      disabled={redeeming || discountApplied}
+                  >
+                    I scanned the QR
+                  </Button>
+                )}
+              </div>
+
+              {discountQR && !discountApplied && (
+                <div style={{ marginTop: '0.75rem' }}>
+                  <label style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 600 }}>Enter verification code from scanner</label>
+                  <input
+                    type="text"
+                    value={discountCode}
+                    onChange={(e) => setDiscountCode(e.target.value)}
+                    placeholder="6-digit code"
+                    maxLength={6}
+                    style={{
+                      width: '200px',
+                      padding: '0.5rem 0.75rem',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '6px'
+                    }}
+                  />
+                  {discountQR.verificationCode && (
+                    <p style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '0.25rem' }}>
+                      (For testing, code: {discountQR.verificationCode})
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {discountMessage && (
+                <div style={{ color: '#059669', marginTop: '0.5rem' }}>{discountMessage}</div>
+              )}
+              {discountError && (
+                <div style={{ color: '#dc2626', marginTop: '0.5rem' }}>{discountError}</div>
+              )}
+
+              {discountQR && (
+                <div style={{ marginTop: '0.75rem', textAlign: 'center' }}>
+                  <img src={discountQR.image} alt="Trip discount QR" style={{ maxWidth: '200px', width: '100%', border: '1px solid #e5e7eb', borderRadius: '6px' }} />
+                  <div style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: '0.25rem' }}>
+                    Scan to claim {pricing.discountPercentage || 20}% off. Eligibility is limited to the first 4 registrants.
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <PaymentForm
+            key={`${registrationId}-${paymentFormKey}-${payableAmount}`}
             registrationId={registrationId}
-            amount={amount}
+            amount={payableAmount}
             walletBalance={walletBalance}
             onSuccess={handlePaymentSuccess}
             onError={(error) => console.error('Payment error:', error)}
