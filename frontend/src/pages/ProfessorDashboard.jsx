@@ -5,6 +5,7 @@ import ProfessorHomePage from './ProfessorHomePage';
 import CreateWorkshopPage from './CreateWorkshopPage';
 import AllEventsPage from './AllEventsPage';
 import SpecialEventsPage from './SpecialEventsPage';
+import SubmitSuggestionPage from './SubmitSuggestionPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import MyWorkshopsPage from './MyWorkshopsPage';
 import WorkshopParticipantsPage from './WorkshopParticipantsPage';
@@ -34,6 +35,12 @@ const ProfessorDashboard = () => {
       label: 'Special Events',
       icon: Icons.calendar,
       path: '/professor/special-events'
+    },
+    {
+      id: 'submit-suggestion',
+      label: 'Submit Event Suggestion',
+      icon: Icons.calendar,
+      path: '/professor/submit-suggestion'
     },
     {
       id: 'my-registrations',
@@ -96,6 +103,7 @@ const ProfessorDashboard = () => {
         <Route index element={<ProfessorHomePage />} />
         <Route path="events" element={<AllEventsPage />} />
         <Route path="special-events" element={<SpecialEventsPage />} />
+        <Route path="submit-suggestion" element={<SubmitSuggestionPage />} />
         <Route path="registrations" element={<MyRegistrationsPage />} />
         <Route path="create-workshop" element={<CreateWorkshopPage />} />
         <Route path="my-workshops" element={<MyWorkshopsPage />} />

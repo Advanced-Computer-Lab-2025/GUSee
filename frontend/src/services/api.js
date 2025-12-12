@@ -2112,3 +2112,53 @@ export const specialEventAPI = {
     return handleResponse(response);
   }
 };
+
+// Special Event Suggestions API
+export const specialEventSuggestionAPI = {
+  submit: async (payload) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/special-event-suggestions/submit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+
+  getMySuggestions: async () => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/special-event-suggestions/my-suggestions`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+
+  getAll: async (query = {}) => {
+    const sessionId = getSessionId();
+    const queryParams = new URLSearchParams();
+    Object.entries(query).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') queryParams.append(k, v);
+    });
+    const response = await fetch(`${API_BASE}/special-event-suggestions/all?${queryParams.toString()}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  }
+};

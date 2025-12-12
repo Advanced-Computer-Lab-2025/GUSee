@@ -8,6 +8,7 @@ import CreateConferencePage from './CreateConferencePage';
 import CreateGymSessionPage from './CreateGymSessionPage';
 import CreateSpecialEventPage from './CreateSpecialEventPage';
 import SpecialEventsListPage from './SpecialEventsListPage';
+import ViewSuggestionsPage from './ViewSuggestionsPage';
 import AllEventsPage from './AllEventsPage';
 import ArchivedEventsPage from './ArchivedEventsPage';
 import PendingWorkshopsPage from './PendingWorkshopsPage';
@@ -86,6 +87,12 @@ const EventOfficeDashboard = () => {
       path: '/event-office/special-events'
     },
     {
+      id: 'view-suggestions',
+      label: 'Event Suggestions',
+      icon: Icons.calendar,
+      path: '/event-office/view-suggestions'
+    },
+    {
       id: 'gym-schedule',
       label: 'Gym Schedule',
       icon: Icons.gym,
@@ -158,6 +165,7 @@ const EventOfficeDashboard = () => {
         <Route path="create-gym-session" element={<CreateGymSessionPage />} />
         <Route path="create-special-event" element={<CreateSpecialEventPage />} />
         <Route path="special-events" element={<SpecialEventsListPage />} />
+        <Route path="view-suggestions" element={<ViewSuggestionsPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="vendor-applications" element={<VendorApplicationsPage />} />
         <Route path="export-registrations" element={<ExportRegistrationsPage />} />

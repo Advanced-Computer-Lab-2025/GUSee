@@ -5,6 +5,7 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import StudentHomePage from './StudentHomePage';
 import AllEventsPage from './AllEventsPage';
 import SpecialEventsPage from './SpecialEventsPage';
+import SubmitSuggestionPage from './SubmitSuggestionPage';
 import MyRegistrationsPage from './MyRegistrationsPage';
 import GymSchedulePage from './GymSchedulePage';
 import CourtsPage from './CourtsPage';
@@ -35,6 +36,12 @@ const StudentDashboard = () => {
       label: t('nav.specialEvents'),
       icon: Icons.calendar,
       path: '/student/special-events'
+    },
+    {
+      id: 'submit-suggestion',
+      label: 'Submit Event Suggestion',
+      icon: Icons.calendar,
+      path: '/student/submit-suggestion'
     },
     {
       id: 'my-registrations',
@@ -91,6 +98,7 @@ const StudentDashboard = () => {
         <Route index element={<StudentHomePage />} />
         <Route path="events" element={<AllEventsPage />} />
         <Route path="special-events" element={<SpecialEventsPage />} />
+        <Route path="submit-suggestion" element={<SubmitSuggestionPage />} />
         <Route path="registrations" element={<MyRegistrationsPage />} />
         <Route path="gym-schedule" element={<GymSchedulePage />} />
         <Route path="courts" element={<CourtsPage />} />
