@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Button } from '../components/ui';
 import { specialEventSuggestionAPI } from '../services/api';
-import { Icons } from '../utils/icons';
 import './ViewSuggestionsPage.css';
 
 const ViewSuggestionsPage = () => {
@@ -10,11 +9,7 @@ const ViewSuggestionsPage = () => {
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  useEffect(() => {
-    fetchSuggestions();
-  }, [statusFilter]);
-
-  const fetchSuggestions = async () => {
+  const fetchSuggestions = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -27,7 +22,11 @@ const ViewSuggestionsPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter]);
+
+  useEffect(() => {
+    fetchSuggestions();
+  }, [fetchSuggestions]);
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -38,16 +37,6 @@ const ViewSuggestionsPage = () => {
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit'
-    });
-  };
-
-  const formatDateOnly = (dateString) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
     });
   };
 
@@ -153,27 +142,6 @@ const ViewSuggestionsPage = () => {
                 {suggestion.artistName && (
                   <div className="suggestion-field">
                     <strong>Artist/Performer:</strong> {suggestion.artistName}
-                  </div>
-                )}
-
-                <div className="suggestion-field">
-                  <strong>Description:</strong>
-                  <p>{suggestion.description}</p>
-                </div>
-
-                {suggestion.location && (
-                  <div className="suggestion-field">
-                    <strong>Preferred Location:</strong> {suggestion.location}
-                  </div>
-                )}
-
-                {(suggestion.suggestedDate || suggestion.suggestedTime) && (
-                  <div className="suggestion-field">
-                    <strong>Suggested Date/Time:</strong>{' '}
-                    {suggestion.suggestedDate
-                      ? formatDateOnly(suggestion.suggestedDate)
-                      : 'Not specified'}
-                    {suggestion.suggestedTime && ` at ${suggestion.suggestedTime}`}
                   </div>
                 )}
 

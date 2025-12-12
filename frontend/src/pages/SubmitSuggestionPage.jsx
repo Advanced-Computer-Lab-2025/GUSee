@@ -8,10 +8,6 @@ const SubmitSuggestionPage = () => {
     name: '',
     type: '',
     artistName: '',
-    description: '',
-    location: '',
-    suggestedDate: '',
-    suggestedTime: '',
     additionalNotes: ''
   });
 
@@ -47,20 +43,6 @@ const SubmitSuggestionPage = () => {
       newErrors.type = 'Event type is required';
     }
 
-    if (!formData.description.trim()) {
-      newErrors.description = 'Description is required';
-    } else if (formData.description.trim().length < 10) {
-      newErrors.description = 'Description must be at least 10 characters';
-    }
-
-    // Validate date if provided
-    if (formData.suggestedDate) {
-      const suggestedDate = new Date(formData.suggestedDate);
-      if (isNaN(suggestedDate.getTime())) {
-        newErrors.suggestedDate = 'Invalid date format';
-      }
-    }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -80,10 +62,6 @@ const SubmitSuggestionPage = () => {
         name: formData.name.trim(),
         type: formData.type.trim(),
         artistName: formData.artistName.trim(),
-        description: formData.description.trim(),
-        location: formData.location.trim(),
-        suggestedDate: formData.suggestedDate || null,
-        suggestedTime: formData.suggestedTime.trim(),
         additionalNotes: formData.additionalNotes.trim()
       };
 
@@ -99,10 +77,6 @@ const SubmitSuggestionPage = () => {
         name: '',
         type: '',
         artistName: '',
-        description: '',
-        location: '',
-        suggestedDate: '',
-        suggestedTime: '',
         additionalNotes: ''
       });
       setErrors({});
@@ -117,8 +91,6 @@ const SubmitSuggestionPage = () => {
       setLoading(false);
     }
   };
-
-  const today = new Date().toISOString().split('T')[0];
 
   return (
     <div className="submit-suggestion-page">
@@ -161,59 +133,6 @@ const SubmitSuggestionPage = () => {
               placeholder="e.g., Taylor Swift, Local Jazz Band"
               hint="Optional: Name of the artist or performer for the event"
             />
-
-            <div className="form-group">
-              <label className="input-label">Description</label>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="Provide a detailed description of the event suggestion..."
-                rows={5}
-                className={`textarea ${errors.description ? 'textarea-error' : ''}`}
-                required
-              />
-              {errors.description && (
-                <span className="input-error-text">{errors.description}</span>
-              )}
-              <p className="input-hint">Minimum 10 characters. Describe the event, why it would be great, and what makes it special.</p>
-            </div>
-
-            <div className="form-row">
-              <Input
-                label="Preferred Location"
-                name="location"
-                value={formData.location}
-                onChange={handleChange}
-                error={errors.location}
-                placeholder="e.g., Main Auditorium, Outdoor Stage"
-                hint="Optional: Your preferred location for the event"
-              />
-              <div className="form-group">
-                <label className="input-label">Suggested Date</label>
-                <Input
-                  type="date"
-                  name="suggestedDate"
-                  value={formData.suggestedDate}
-                  onChange={handleChange}
-                  error={errors.suggestedDate}
-                  min={today}
-                  hint="Optional: Your preferred date for the event"
-                />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label className="input-label">Suggested Time</label>
-              <Input
-                type="time"
-                name="suggestedTime"
-                value={formData.suggestedTime}
-                onChange={handleChange}
-                error={errors.suggestedTime}
-                hint="Optional: Your preferred time for the event"
-              />
-            </div>
 
             <div className="form-group">
               <label className="input-label">Additional Notes</label>

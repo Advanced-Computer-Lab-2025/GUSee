@@ -4,13 +4,13 @@ const User = require('../models/User');
 // Submit a suggestion for a special event
 const submitSuggestion = async (req, res) => {
   try {
-    const { name, type, artistName, description, location, suggestedDate, suggestedTime, additionalNotes } = req.body;
+    const { name, type, artistName, additionalNotes } = req.body;
 
     // Validate required fields
-    if (!name || !type || !description) {
+    if (!name || !type) {
       return res.status(400).json({ 
         success: false,
-        message: 'Name, type, and description are required' 
+        message: 'Name and type are required' 
       });
     }
 
@@ -41,27 +41,11 @@ const submitSuggestion = async (req, res) => {
       });
     }
 
-    // Validate suggested date if provided
-    let validatedDate = null;
-    if (suggestedDate) {
-      validatedDate = new Date(suggestedDate);
-      if (isNaN(validatedDate.getTime())) {
-        return res.status(400).json({ 
-          success: false,
-          message: 'Invalid suggested date format' 
-        });
-      }
-    }
-
     // Create new suggestion
     const suggestion = new SpecialEventSuggestion({
       name: name.trim(),
       type: type.trim(),
       artistName: artistName ? artistName.trim() : '',
-      description: description.trim(),
-      location: location ? location.trim() : '',
-      suggestedDate: validatedDate,
-      suggestedTime: suggestedTime ? suggestedTime.trim() : '',
       additionalNotes: additionalNotes ? additionalNotes.trim() : '',
       submittedBy: submittedBy,
       status: 'pending'
@@ -82,10 +66,6 @@ const submitSuggestion = async (req, res) => {
         name: suggestion.name,
         type: suggestion.type,
         artistName: suggestion.artistName,
-        description: suggestion.description,
-        location: suggestion.location,
-        suggestedDate: suggestion.suggestedDate,
-        suggestedTime: suggestion.suggestedTime,
         additionalNotes: suggestion.additionalNotes,
         status: suggestion.status,
         submittedBy: {
@@ -139,10 +119,6 @@ const getAllSuggestions = async (req, res) => {
       name: suggestion.name,
       type: suggestion.type,
       artistName: suggestion.artistName,
-      description: suggestion.description,
-      location: suggestion.location,
-      suggestedDate: suggestion.suggestedDate,
-      suggestedTime: suggestion.suggestedTime,
       additionalNotes: suggestion.additionalNotes,
       status: suggestion.status,
       submittedBy: suggestion.submittedBy ? {
@@ -208,10 +184,6 @@ const getMySuggestions = async (req, res) => {
       name: suggestion.name,
       type: suggestion.type,
       artistName: suggestion.artistName,
-      description: suggestion.description,
-      location: suggestion.location,
-      suggestedDate: suggestion.suggestedDate,
-      suggestedTime: suggestion.suggestedTime,
       additionalNotes: suggestion.additionalNotes,
       status: suggestion.status,
       reviewedBy: suggestion.reviewedBy ? {

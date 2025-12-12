@@ -16,24 +16,6 @@ const specialEventSuggestionSchema = new mongoose.Schema({
     trim: true,
     default: ''
   },
-  description: { 
-    type: String, 
-    required: true, 
-    trim: true 
-  },
-  location: { 
-    type: String, 
-    trim: true 
-  },
-  suggestedDate: {
-    type: Date,
-    default: null
-  },
-  suggestedTime: {
-    type: String,
-    trim: true,
-    default: ''
-  },
   additionalNotes: {
     type: String,
     trim: true,
