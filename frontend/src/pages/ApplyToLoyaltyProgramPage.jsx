@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Card, Input, Button } from '../components/ui';
 import { loyaltyProgramAPI } from '../services/api';
 import { Icons } from '../utils/icons';
@@ -7,6 +8,7 @@ import './ApplyToLoyaltyProgramPage.css';
 
 const ApplyToLoyaltyProgramPage = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
@@ -39,22 +41,22 @@ const ApplyToLoyaltyProgramPage = () => {
     const newErrors = {};
 
     if (!formData.discountRate || formData.discountRate.trim() === '') {
-      newErrors.discountRate = 'Discount rate is required';
+      newErrors.discountRate = t('vendor.loyalty.discountRateRequired');
     } else {
       const discountRateNum = parseFloat(formData.discountRate);
       if (isNaN(discountRateNum) || discountRateNum < 0 || discountRateNum > 100) {
-        newErrors.discountRate = 'Discount rate must be a number between 0 and 100';
+        newErrors.discountRate = t('vendor.loyalty.discountRateInvalid');
       }
     }
 
     if (!formData.promoCode || formData.promoCode.trim() === '') {
-      newErrors.promoCode = 'Promo code is required';
+      newErrors.promoCode = t('vendor.loyalty.promoCodeRequired');
     } else if (formData.promoCode.trim().length < 3 || formData.promoCode.trim().length > 20) {
-      newErrors.promoCode = 'Promo code must be between 3 and 20 characters';
+      newErrors.promoCode = t('vendor.loyalty.promoCodeLength');
     }
 
     if (!formData.termsAndConditions || formData.termsAndConditions.trim() === '') {
-      newErrors.termsAndConditions = 'Terms and conditions are required';
+      newErrors.termsAndConditions = t('vendor.loyalty.termsRequired');
     }
 
     setErrors(newErrors);
@@ -65,7 +67,7 @@ const ApplyToLoyaltyProgramPage = () => {
     e.preventDefault();
 
     if (!validateForm()) {
-      setMessage({ type: 'error', text: 'Please fix the errors in the form' });
+      setMessage({ type: 'error', text: t('common.error') });
       return;
     }
 
@@ -82,7 +84,7 @@ const ApplyToLoyaltyProgramPage = () => {
       if (response.success) {
         setMessage({
           type: 'success',
-          text: response.message || 'Application submitted successfully!'
+          text: response.message || t('common.success')
         });
 
         // Redirect after 2 seconds
@@ -92,14 +94,14 @@ const ApplyToLoyaltyProgramPage = () => {
       } else {
         setMessage({
           type: 'error',
-          text: response.message || 'Failed to submit application'
+          text: response.message || t('common.error')
         });
       }
     } catch (error) {
       console.error('Error submitting application:', error);
       setMessage({
         type: 'error',
-        text: error.message || 'Failed to submit application. Please try again.'
+        text: error.message || t('common.error')
       });
     } finally {
       setSubmitting(false);
@@ -115,8 +117,8 @@ const ApplyToLoyaltyProgramPage = () => {
               <Icons.star size={32} />
             </div>
             <div>
-              <Card.Title>Apply to GUC Loyalty Program</Card.Title>
-              <Card.Description>Join our loyalty program and offer discounts to GUC community members</Card.Description>
+              <Card.Title>{t('vendor.loyalty.applyTitle')}</Card.Title>
+              <Card.Description>{t('vendor.loyalty.applySubtitle')}</Card.Description>
             </div>
           </div>
         </Card.Header>
@@ -124,11 +126,11 @@ const ApplyToLoyaltyProgramPage = () => {
         <Card.Content>
           <form onSubmit={handleSubmit} className="loyalty-application-form">
             <div className="form-section">
-              <h3 className="form-section-title">Program Details</h3>
+              <h3 className="form-section-title">{t('vendor.loyalty.programDetails')}</h3>
               
               <div className="form-field">
                 <Input
-                  label="Discount Rate (%)"
+                  label={t('vendor.loyalty.discountRateLabel')}
                   name="discountRate"
                   type="number"
                   min="0"
@@ -136,37 +138,37 @@ const ApplyToLoyaltyProgramPage = () => {
                   step="0.1"
                   value={formData.discountRate}
                   onChange={(e) => handleChange('discountRate', e.target.value)}
-                  placeholder="Enter discount percentage (0-100)"
+                  placeholder={t('vendor.loyalty.discountRatePlaceholder')}
                   error={errors.discountRate}
                   required
                 />
-                <small className="form-hint">Enter the discount percentage you want to offer (e.g., 10 for 10% off)</small>
+                <small className="form-hint">{t('vendor.loyalty.discountRateHint')}</small>
               </div>
 
               <div className="form-field">
                 <Input
-                  label="Promo Code"
+                  label={t('vendor.loyalty.promoCodeLabel')}
                   name="promoCode"
                   type="text"
                   value={formData.promoCode}
                   onChange={(e) => handleChange('promoCode', e.target.value.toUpperCase())}
-                  placeholder="Enter promo code (3-20 characters)"
+                  placeholder={t('vendor.loyalty.promoCodePlaceholder')}
                   error={errors.promoCode}
                   required
                   maxLength={20}
                 />
-                <small className="form-hint">This code will be used by customers to redeem your discount</small>
+                <small className="form-hint">{t('vendor.loyalty.promoCodeHint')}</small>
               </div>
 
               <div className="form-field">
                 <label className="form-label">
-                  Terms and Conditions <span className="required-asterisk">*</span>
+                  {t('vendor.loyalty.termsLabel')} <span className="required-asterisk">*</span>
                 </label>
                 <textarea
                   name="termsAndConditions"
                   value={formData.termsAndConditions}
                   onChange={(e) => handleChange('termsAndConditions', e.target.value)}
-                  placeholder="Enter the terms and conditions for your discount offer..."
+                  placeholder={t('vendor.loyalty.termsPlaceholder')}
                   className={`form-textarea ${errors.termsAndConditions ? 'error' : ''}`}
                   rows={8}
                   required
@@ -174,7 +176,7 @@ const ApplyToLoyaltyProgramPage = () => {
                 {errors.termsAndConditions && (
                   <span className="form-error">{errors.termsAndConditions}</span>
                 )}
-                <small className="form-hint">Describe the terms and conditions for using your promo code</small>
+                <small className="form-hint">{t('vendor.loyalty.termsHint')}</small>
               </div>
             </div>
 
@@ -191,7 +193,7 @@ const ApplyToLoyaltyProgramPage = () => {
                 onClick={() => navigate('/vendor/loyalty-program')}
                 disabled={submitting}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -200,7 +202,7 @@ const ApplyToLoyaltyProgramPage = () => {
                 loading={submitting}
                 disabled={submitting}
               >
-                Submit Application
+                {submitting ? t('vendor.loyalty.submitting') : t('vendor.loyalty.submitApplication')}
               </Button>
             </div>
           </form>

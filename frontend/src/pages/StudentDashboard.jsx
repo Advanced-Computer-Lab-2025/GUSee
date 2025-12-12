@@ -1,5 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import StudentHomePage from './StudentHomePage';
 import AllEventsPage from './AllEventsPage';
@@ -14,75 +15,77 @@ import { Icons } from '../utils/icons';
 import VendorBoothPollPage from './VendorBoothPollPage';
 
 const StudentDashboard = () => {
+  const { t } = useTranslation();
+  
   const menuItems = [
     {
       id: 'home',
-      label: 'Home',
+      label: t('nav.home'),
       icon: Icons.home,
       path: '/student'
     },
     {
       id: 'all-events',
-      label: 'All Events',
+      label: t('nav.allEvents'),
       icon: Icons.calendar,
       path: '/student/events'
     },
     {
       id: 'special-events',
-      label: 'Special Events',
+      label: t('nav.specialEvents'),
       icon: Icons.calendar,
       path: '/student/special-events'
     },
     {
       id: 'my-registrations',
-      label: 'My Registrations',
+      label: t('nav.myRegistrations'),
       icon: Icons.ticket,
       path: '/student/registrations'
     },
     {
       id: 'gym-schedule',
-      label: 'Gym Schedule',
+      label: t('nav.gymSchedule'),
       icon: Icons.gym,
       path: '/student/gym-schedule'
     },
     {
       id: 'courts',
-      label: 'Courts',
+      label: t('nav.courts'),
       icon: Icons.court,
       path: '/student/courts'
     },
     {
       id: 'wallet',
-      label: 'My Wallet',
+      label: t('nav.myWallet'),
       icon: Icons.wallet,
       path: '/student/wallet'
     },
     {
       id: 'favorites',
-      label: 'My Favorites',
+      label: t('nav.myFavorites'),
       icon: Icons.heart,
       path: '/student/favorites'
     },
     {
       id: 'loyalty-partners',
-      label: 'GUC Loyalty Partners',
+      label: t('nav.loyaltyPartners'),
       icon: Icons.star,
       path: '/student/loyalty-partners'
     },
     {
-  id: 'vendor-booth-poll',
-  label: 'Vendor Booth Poll',
-  icon: Icons.poll,
-  path: '/student/vendor-booth-poll'
-}
-
+      id: 'vendor-booth-poll',
+      label: t('nav.vendorBoothPoll'),
+      icon: Icons.poll,
+      path: '/student/vendor-booth-poll'
+    }
   ];
 
   return (
     <DashboardLayout 
       menuItems={menuItems} 
-      title="Student Dashboard"
-      subtitle="View events and manage your activities"
+      title={t('dashboard.student.title')}
+      subtitle={t('dashboard.student.subtitle')}
+      showLanguageSwitcher={true}
     >
       <Routes>
         <Route index element={<StudentHomePage />} />

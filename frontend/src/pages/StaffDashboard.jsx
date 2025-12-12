@@ -75,6 +75,7 @@ const StaffDashboard = () => {
       menuItems={menuItems} 
       title="Staff Dashboard"
       subtitle="View events and manage your activities"
+      showLanguageSwitcher={true}
     >
       <Routes>
         <Route index element={<StaffHomePage />} />

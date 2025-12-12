@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, Button } from '../components/ui';
 import { vendorParticipationAPI, vendorPaymentAPI } from '../services/api';
 import { Icons } from '../utils/icons';
@@ -6,6 +7,7 @@ import VendorPaymentModal from '../components/VendorPaymentModal';
 import './MyParticipationsPage.css';
 
 const MyParticipationsPage = () => {
+  const { t } = useTranslation();
   const [participations, setParticipations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -16,6 +18,7 @@ const MyParticipationsPage = () => {
 
   useEffect(() => {
     fetchParticipations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchParticipations = async () => {
@@ -26,26 +29,14 @@ const MyParticipationsPage = () => {
       if (response.success) {
         setParticipations(response.participations || []);
       } else {
-        setError(response.message || 'Failed to fetch participations');
+        setError(response.message || t('common.error'));
       }
     } catch (err) {
       console.error('Error fetching participations:', err);
-      setError(err.message || 'Failed to fetch participations');
+      setError(err.message || t('common.error'));
     } finally {
       setLoading(false);
     }
-  };
-
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
   };
 
   const formatDateShort = (dateString) => {
@@ -60,10 +51,10 @@ const MyParticipationsPage = () => {
 
   const getStatusBadge = (status) => {
     const badges = {
-      upcoming: { text: 'Upcoming', className: 'status-upcoming' },
-      ongoing: { text: 'Ongoing', className: 'status-ongoing' },
-      completed: { text: 'Completed', className: 'status-completed' },
-      cancelled: { text: 'Cancelled', className: 'status-cancelled' }
+      upcoming: { text: t('registrations.upcoming'), className: 'status-upcoming' },
+      ongoing: { text: t('common.ongoing'), className: 'status-ongoing' },
+      completed: { text: t('events.completed'), className: 'status-completed' },
+      cancelled: { text: t('vendor.applications.cancelled'), className: 'status-cancelled' }
     };
     const badge = badges[status] || badges.upcoming;
     return <span className={`status-badge ${badge.className}`}>{badge.text}</span>;
@@ -75,10 +66,10 @@ const MyParticipationsPage = () => {
     const actualStatus = isOverdue ? 'overdue' : status;
 
     const badges = {
-      pending: { text: 'Payment Pending', className: 'payment-status-pending' },
-      paid: { text: 'Paid', className: 'payment-status-paid' },
-      overdue: { text: 'Payment Overdue', className: 'payment-status-overdue' },
-      refunded: { text: 'Refunded', className: 'payment-status-refunded' }
+      pending: { text: t('vendor.participations.paymentPending'), className: 'payment-status-pending' },
+      paid: { text: t('vendor.participations.paid'), className: 'payment-status-paid' },
+      overdue: { text: t('vendor.participations.paymentOverdue'), className: 'payment-status-overdue' },
+      refunded: { text: t('vendor.participations.refunded'), className: 'payment-status-refunded' }
     };
 
     const badge = badges[actualStatus] || badges.pending;
@@ -123,13 +114,13 @@ const MyParticipationsPage = () => {
   const handleCancelParticipation = async (participation) => {
     // Check if payment has been made
     if (participation.paymentStatus === 'paid') {
-      alert('Cannot cancel participation. Payment has already been made.');
+      alert(t('vendor.participations.cannotCancel'));
       return;
     }
 
     // Confirm cancellation
     const confirmed = window.confirm(
-      `Are you sure you want to cancel your ${participation.type === 'bazaar' ? 'bazaar' : 'booth'} participation? This action cannot be undone.`
+      t('vendor.participations.confirmCancel')
     );
 
     if (!confirmed) {
@@ -141,14 +132,14 @@ const MyParticipationsPage = () => {
       const response = await vendorParticipationAPI.cancelApplication(participation.id, participation.type);
       
       if (response.success) {
-        alert('Participation cancelled successfully');
+        alert(t('common.success'));
         fetchParticipations(); // Refresh the list
       } else {
-        alert(response.message || 'Failed to cancel participation');
+        alert(response.message || t('common.error'));
       }
     } catch (err) {
       console.error('Error cancelling participation:', err);
-      alert(err.message || 'Failed to cancel participation. Please try again.');
+      alert(err.message || t('common.error'));
     } finally {
       setCancellingId(null);
     }
@@ -163,7 +154,7 @@ const MyParticipationsPage = () => {
     return (
       <div className="my-participations-page">
         <div className="loading-state">
-          <p>Loading your participations...</p>
+          <p>{t('vendor.participations.loading')}</p>
         </div>
       </div>
     );
@@ -174,7 +165,7 @@ const MyParticipationsPage = () => {
       <div className="my-participations-page">
         <div className="error-state">
           <p>{error}</p>
-          <Button onClick={fetchParticipations} variant="primary">Retry</Button>
+          <Button onClick={fetchParticipations} variant="primary">{t('vendor.participations.tryAgain')}</Button>
         </div>
       </div>
     );
@@ -183,15 +174,15 @@ const MyParticipationsPage = () => {
   return (
     <div className="my-participations-page">
       <div className="page-header">
-        <h1>My Accepted Applications</h1>
-        <p>View all approved bazaars and booth setups you are participating in</p>
+        <h1>{t('vendor.participations.title')}</h1>
+        <p>{t('vendor.participations.subtitle')}</p>
       </div>
 
       {participations.length === 0 ? (
         <div className="empty-state">
           <Icons.calendar size={64} />
-          <p>No accepted applications</p>
-          <p className="empty-hint">You don't have any approved upcoming bazaars or booth setups</p>
+          <p>{t('vendor.participations.noParticipations')}</p>
+          <p className="empty-hint">{t('vendor.participations.applyMessage')}</p>
         </div>
       ) : (
         <div className="participations-grid">
@@ -205,7 +196,7 @@ const MyParticipationsPage = () => {
                     <Icons.storefront size={24} />
                   )}
                   <span className="type-label">
-                    {participation.type === 'bazaar' ? 'Bazaar' : 'Booth Setup'}
+                    {participation.type === 'bazaar' ? t('vendor.participations.bazaarName') : t('vendor.participations.boothSetup')}
                   </span>
                 </div>
                 {participation.type === 'bazaar' && participation.bazaar && (
@@ -230,10 +221,10 @@ const MyParticipationsPage = () => {
                       </div>
                       <div className="detail-item">
                         <Icons.people size={16} />
-                        <span>{participation.attendees?.length || 0} attendees</span>
+                        <span>{participation.attendees?.length || 0} {t('vendor.participations.attendees')}</span>
                       </div>
                       <div className="detail-item">
-                        <span>Booth Size: {participation.boothSize}</span>
+                        <span>{t('vendor.participations.boothSize')}: {participation.boothSize}</span>
                       </div>
                     </div>
                     {participation.bazaar.description && (
@@ -242,11 +233,11 @@ const MyParticipationsPage = () => {
                   </>
                 ) : (
                   <>
-                    <h3 className="participation-title">Booth Setup - {participation.location}</h3>
+                    <h3 className="participation-title">{t('vendor.participations.boothSetup')} - {participation.location}</h3>
                     <div className="participation-details">
                       <div className="detail-item">
                         <Icons.location size={16} />
-                        <span>Section: {participation.location}</span>
+                        <span>{t('common.section')}: {participation.location}</span>
                       </div>
                       <div className="detail-item">
                         <Icons.date size={16} />
@@ -255,14 +246,14 @@ const MyParticipationsPage = () => {
                         </span>
                       </div>
                       <div className="detail-item">
-                        <span>Duration: {participation.duration} week(s)</span>
+                        <span>{t('common.duration')}: {participation.duration} {t('common.weeks')}</span>
                       </div>
                       <div className="detail-item">
-                        <span>Booth Size: {participation.boothSize}</span>
+                        <span>{t('vendor.participations.boothSize')}: {participation.boothSize}</span>
                       </div>
                       <div className="detail-item">
                         <Icons.people size={16} />
-                        <span>{participation.attendees?.length || 0} attendees</span>
+                        <span>{participation.attendees?.length || 0} {t('vendor.participations.attendees')}</span>
                       </div>
                     </div>
                   </>
@@ -276,12 +267,12 @@ const MyParticipationsPage = () => {
                     {participation.participationFee > 0 && (
                       <div className="participation-fee">
                         <Icons.price size={16} />
-                        <span>Fee: ${participation.participationFee.toFixed(2)}</span>
+                        <span>{t('vendor.participations.participationFee')}: ${participation.participationFee.toFixed(2)}</span>
                       </div>
                     )}
                     {participation.paymentDeadline && (
                       <div className="payment-deadline">
-                        <span>Deadline: {formatDateShort(participation.paymentDeadline)}</span>
+                        <span>{t('vendor.participations.paymentDeadline')}: {formatDateShort(participation.paymentDeadline)}</span>
                       </div>
                     )}
                   </div>
@@ -295,7 +286,7 @@ const MyParticipationsPage = () => {
                           className="pay-button"
                         >
                           <Icons.creditCard size={16} style={{ marginRight: '0.5rem' }} />
-                          Pay Now
+                          {t('vendor.participations.payNow')}
                         </Button>
                       )}
                       {canCancelParticipation(participation) && (
@@ -309,12 +300,12 @@ const MyParticipationsPage = () => {
                           {cancellingId === participation.id ? (
                             <>
                               <Icons.loading size={14} style={{ marginRight: '0.5rem' }} />
-                              Cancelling...
+                              {t('vendor.participations.cancelling')}
                             </>
                           ) : (
                             <>
                               <Icons.cancel size={14} style={{ marginRight: '0.5rem' }} />
-                              Cancel
+                              {t('common.cancel')}
                             </>
                           )}
                         </Button>
@@ -322,7 +313,7 @@ const MyParticipationsPage = () => {
                     </div>
                     {participation.approvedAt && (
                       <div className="approved-date">
-                        <span>Approved: {formatDateShort(participation.approvedAt)}</span>
+                        <span>{t('common.approved')}: {formatDateShort(participation.approvedAt)}</span>
                       </div>
                     )}
                   </div>

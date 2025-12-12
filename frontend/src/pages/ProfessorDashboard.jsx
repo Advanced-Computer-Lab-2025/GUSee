@@ -90,6 +90,7 @@ const ProfessorDashboard = () => {
       menuItems={menuItems} 
       title="Professor Dashboard"
       subtitle="Manage workshops and events"
+      showLanguageSwitcher={true}
     >
       <Routes>
         <Route index element={<ProfessorHomePage />} />

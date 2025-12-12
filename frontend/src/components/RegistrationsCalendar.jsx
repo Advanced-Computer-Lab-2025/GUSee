@@ -11,7 +11,10 @@ const RegistrationsCalendar = ({ registrations }) => {
   // Create a map of all events by date for easy lookup
   const eventsMap = {};
   registrations.forEach((registration) => {
-    const dateKey = new Date(registration.startDate).toISOString().split('T')[0]; // YYYY-MM-DD format
+    if (!registration.startDate) return; // Skip registrations without valid dates
+    const date = new Date(registration.startDate);
+    if (isNaN(date.getTime())) return; // Skip invalid dates
+    const dateKey = date.toISOString().split('T')[0]; // YYYY-MM-DD format
     if (!eventsMap[dateKey]) {
       eventsMap[dateKey] = [];
     }

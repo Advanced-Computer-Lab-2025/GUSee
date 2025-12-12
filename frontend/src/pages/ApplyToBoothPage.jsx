@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Card, Input, Button, Select } from '../components/ui';
 import { boothApplicationAPI } from '../services/api';
 import { Icons } from '../utils/icons';
@@ -7,6 +8,7 @@ import './ApplyToBoothPage.css';
 
 const ApplyToBoothPage = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
@@ -167,7 +169,7 @@ const ApplyToBoothPage = () => {
 
   const addAttendee = () => {
     if (formData.attendees.length >= 5) {
-      setMessage({ type: 'error', text: 'Maximum 5 attendees allowed' });
+      setMessage({ type: 'error', text: t('vendor.booth.maxAttendees') });
       return;
     }
     setFormData(prev => ({
@@ -237,12 +239,12 @@ const ApplyToBoothPage = () => {
     const hasValidMimeType = validMimeTypes.includes(file.type);
     
     if (!hasValidExtension || !hasValidMimeType) {
-      setMessage({ type: 'error', text: 'Please upload a PNG, JPG, or JPEG file only.' });
+      setMessage({ type: 'error', text: t('vendor.booth.invalidFile') });
       return;
     }
     
     if (file.size > 10 * 1024 * 1024) {
-      setMessage({ type: 'error', text: 'File size must be less than 10MB.' });
+      setMessage({ type: 'error', text: t('vendor.booth.fileTooLarge') });
       return;
     }
     try {
@@ -255,14 +257,15 @@ const ApplyToBoothPage = () => {
           i === index ? { ...att, idDocument: compressedBase64 } : att
         )
       }));
-    } catch (err) {
-      setMessage({ type: 'error', text: 'Failed to process file. Please try again.' });
+    } catch (error) {
+      console.error('Error processing ID image:', error);
+      setMessage({ type: 'error', text: t('vendor.booth.processingError') });
     }
   };
 
   const removeAttendee = (index) => {
     if (formData.attendees.length <= 1) {
-      setMessage({ type: 'error', text: 'At least one attendee is required' });
+      setMessage({ type: 'error', text: t('vendor.booth.minAttendees') });
       return;
     }
     setFormData(prev => ({
@@ -330,7 +333,7 @@ const ApplyToBoothPage = () => {
     setMessage({ type: '', text: '' });
 
     if (!validateForm()) {
-      setMessage({ type: 'error', text: 'Please fix the errors in the form' });
+      setMessage({ type: 'error', text: t('common.error') });
       return;
     }
 
@@ -353,7 +356,7 @@ const ApplyToBoothPage = () => {
       if (response.success) {
         setMessage({
           type: 'success',
-          text: response.message || 'Booth application submitted successfully!'
+          text: response.message || t('common.success')
         });
         
         // Redirect to applications page after 2 seconds
@@ -363,14 +366,14 @@ const ApplyToBoothPage = () => {
       } else {
         setMessage({
           type: 'error',
-          text: response.message || 'Failed to submit application'
+          text: response.message || t('common.error')
         });
       }
     } catch (error) {
       console.error('Error submitting booth application:', error);
       setMessage({
         type: 'error',
-        text: error.message || 'Server error during application submission'
+        text: error.message || t('common.error')
       });
     } finally {
       setSubmitting(false);
@@ -401,10 +404,10 @@ const ApplyToBoothPage = () => {
           style={{ marginBottom: '1rem' }}
         >
           <Icons.arrowLeft size={16} style={{ marginRight: '0.5rem' }} />
-          Back to Dashboard
+          {t('vendor.booth.back')}
         </Button>
-        <h1>Apply for Booth in Platform</h1>
-        <p>Fill in the form below to apply for a booth in the platform</p>
+        <h1>{t('vendor.booth.title')}</h1>
+        <p>{t('vendor.booth.subtitle')}</p>
       </div>
 
       <Card variant="default" padding="lg" className="application-form-card">
@@ -412,16 +415,16 @@ const ApplyToBoothPage = () => {
           {/* Booth Size */}
           <div className="form-group">
             <label htmlFor="boothSize">
-              Booth Size <span className="required">*</span>
+              {t('vendor.booth.boothSize')} <span className="required">*</span>
             </label>
             <Select
               id="boothSize"
               value={formData.boothSize}
               onChange={(e) => handleChange('boothSize', e.target.value)}
               options={[
-                { value: '', label: 'Select booth size' },
-                { value: '2x2', label: '2x2 meters' },
-                { value: '4x4', label: '4x4 meters' }
+                { value: '', label: t('vendor.booth.selectBoothSize') },
+                { value: '2x2', label: t('vendor.booth.boothSize2x2') },
+                { value: '4x4', label: t('vendor.booth.boothSize4x4') }
               ]}
             />
             {errors.boothSize && (
@@ -432,18 +435,18 @@ const ApplyToBoothPage = () => {
           {/* Duration */}
           <div className="form-group">
             <label htmlFor="duration">
-              Duration (Weeks) <span className="required">*</span>
+              {t('vendor.booth.duration')} <span className="required">*</span>
             </label>
             <Select
               id="duration"
               value={formData.duration}
               onChange={(e) => handleChange('duration', e.target.value)}
               options={[
-                { value: '', label: 'Select duration' },
-                { value: '1', label: '1 week' },
-                { value: '2', label: '2 weeks' },
-                { value: '3', label: '3 weeks' },
-                { value: '4', label: '4 weeks' }
+                { value: '', label: t('vendor.booth.selectBoothSize') },
+                { value: '1', label: `1 ${t('common.weeks')}` },
+                { value: '2', label: `2 ${t('common.weeks')}` },
+                { value: '3', label: `3 ${t('common.weeks')}` },
+                { value: '4', label: `4 ${t('common.weeks')}` }
               ]}
             />
             {errors.duration && (
@@ -454,7 +457,7 @@ const ApplyToBoothPage = () => {
           {/* Location - Clickable Map */}
           <div className="form-group">
             <label>
-              Location in Platform <span className="required">*</span>
+              {t('common.location')} <span className="required">*</span>
             </label>
             <div className="map-container">
               <div 
@@ -484,13 +487,13 @@ const ApplyToBoothPage = () => {
                   </div>
                 )}
                 {!mapImageLoaded && (
-                  <div className="map-loading">Loading map...</div>
+                  <div className="map-loading">{t('vendor.booth.loading')}</div>
                 )}
               </div>
               {/* Section selector */}
               <div className="section-selector">
                 <p className="form-hint" style={{ marginBottom: '0.5rem' }}>
-                  Or select a section from the list:
+                  {t('vendor.booth.selectSection')}
                 </p>
                 <div className="section-grid">
                   {platformSections.map(section => (
@@ -508,12 +511,12 @@ const ApplyToBoothPage = () => {
               {selectedSection && (
                 <div className="selected-location-info">
                   <p>
-                    <strong>Selected Location:</strong> {selectedSection.name} ({selectedSection.id})
+                    <strong>{t('vendor.booth.selectedSection')}:</strong> {selectedSection.name} ({selectedSection.id})
                   </p>
                 </div>
               )}
               {!selectedSection && (
-                <p className="form-hint">Click on the map or select a section to choose your booth location</p>
+                <p className="form-hint">{t('vendor.booth.selectSection')}</p>
               )}
             </div>
             {errors.location && (
@@ -524,7 +527,7 @@ const ApplyToBoothPage = () => {
           {/* Start Date */}
           <div className="form-group">
             <label htmlFor="startDate">
-              Start Date <span className="required">*</span>
+              {t('vendor.booth.startDate')} <span className="required">*</span>
             </label>
             <Input
               type="date"
@@ -538,7 +541,7 @@ const ApplyToBoothPage = () => {
             )}
             {formData.startDate && formData.duration && (
               <p className="form-hint">
-                End date: {getEndDatePreview()}
+                {t('common.endDate')}: {getEndDatePreview()}
               </p>
             )}
           </div>
@@ -546,7 +549,7 @@ const ApplyToBoothPage = () => {
           {/* Attendees */}
           <div className="form-group">
             <label>
-              Attendees (Max 5) <span className="required">*</span>
+              {t('vendor.booth.attendees')} <span className="required">*</span>
             </label>
             {formData.attendees.map((attendee, index) => (
               <div key={index} className="attendee-row">
@@ -554,7 +557,7 @@ const ApplyToBoothPage = () => {
                 <div className="attendee-fields">
                   <Input
                     type="text"
-                    placeholder="Name"
+                    placeholder={t('vendor.booth.attendeeName')}
                     value={attendee.name}
                     onChange={(e) => handleAttendeeChange(index, 'name', e.target.value)}
                     className={errors[`attendee_${index}_name`] ? 'error' : ''}
@@ -564,7 +567,7 @@ const ApplyToBoothPage = () => {
                   )}
                   <Input
                     type="email"
-                    placeholder="Email"
+                    placeholder={t('vendor.booth.attendeeEmail')}
                     value={attendee.email}
                     onChange={(e) => handleAttendeeChange(index, 'email', e.target.value)}
                     className={errors[`attendee_${index}_email`] ? 'error' : ''}
@@ -574,7 +577,7 @@ const ApplyToBoothPage = () => {
                   )}
                   <div className="attendee-id-upload">
                     <label className="attendee-id-label">
-                      ID Document <span className="required-asterisk">*</span>
+                      {t('vendor.booth.idDocument')} <span className="required-asterisk">*</span>
                     </label>
                     <div className="attendee-id-upload-wrapper">
                       <input
@@ -593,13 +596,13 @@ const ApplyToBoothPage = () => {
                             {attendee.idDocument ? (
                               <div className="attendee-id-preview">
                                 <img src={attendee.idDocument} alt="ID preview" className="attendee-id-preview-img" />
-                                <span className="attendee-id-preview-text">ID uploaded</span>
+                                <span className="attendee-id-preview-text">{t('vendor.booth.fileSelected')}</span>
                               </div>
                             ) : (
                               <div className="attendee-id-placeholder">
                                 <Icons.download size={20} />
-                                <span>Click to upload ID</span>
-                                <small>PNG, JPG, or JPEG (max 10MB)</small>
+                                <span>{t('vendor.booth.chooseFile')}</span>
+                                <small>{t('vendor.booth.idDocument')}</small>
                               </div>
                             )}
                       </div>
@@ -629,10 +632,10 @@ const ApplyToBoothPage = () => {
                 className="add-attendee-btn"
               >
                 <Icons.plus size={16} style={{ marginRight: '0.5rem' }} />
-                Add Attendee
+                {t('vendor.booth.addAttendee')}
               </Button>
             )}
-            <p className="form-hint">Add up to 5 individuals who will attend the booth</p>
+            <p className="form-hint">{t('vendor.booth.maxAttendees')}</p>
           </div>
 
           {message.text && (
@@ -648,14 +651,14 @@ const ApplyToBoothPage = () => {
               onClick={() => navigate('/vendor')}
               disabled={submitting}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               variant="primary"
               disabled={submitting}
             >
-              {submitting ? 'Submitting...' : 'Submit Application'}
+              {submitting ? t('vendor.booth.submitting') : t('vendor.booth.submit')}
             </Button>
           </div>
         </form>

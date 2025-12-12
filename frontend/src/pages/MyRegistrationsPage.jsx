@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Card, Button, Select } from '../components/ui';
 import PaymentModal from '../components/PaymentModal';
 import RegistrationsCalendar from '../components/RegistrationsCalendar';
@@ -8,6 +9,7 @@ import { Icons } from '../utils/icons';
 import './MyRegistrationsPage.css';
 
 const MyRegistrationsPage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [registrations, setRegistrations] = useState({ upcoming: [], past: [] });
   const [loading, setLoading] = useState(true);
@@ -30,11 +32,11 @@ const MyRegistrationsPage = () => {
           past: response.registrations.past || []
         });
       } else {
-        setError(response.message || 'Failed to fetch registrations');
+        setError(response.message || t('common.error'));
       }
     } catch (err) {
       console.error('Error fetching registrations:', err);
-      setError(err.message || 'Server error fetching registrations');
+      setError(err.message || t('common.somethingWentWrong'));
     } finally {
       setLoading(false);
     }
@@ -92,7 +94,7 @@ const MyRegistrationsPage = () => {
   };
 
   const handleCancelRegistration = async (registration) => {
-    if (!window.confirm(`Are you sure you want to cancel your registration for "${registration.name}"? ${registration.paymentStatus === 'paid' ? 'The payment will be refunded to your wallet.' : ''}`)) {
+    if (!window.confirm(`${t('registrations.confirmCancel')} "${registration.name}"? ${registration.paymentStatus === 'paid' ? t('wallet.refunded') + '.' : ''}`)) {
       return;
     }
 
@@ -184,9 +186,9 @@ const MyRegistrationsPage = () => {
 
   const getStatusBadge = (status) => {
     const statusMap = {
-      'upcoming': { label: 'Upcoming', class: 'status-upcoming' },
-      'ongoing': { label: 'Ongoing', class: 'status-ongoing' },
-      'past': { label: 'Past', class: 'status-past' }
+      'upcoming': { label: t('registrations.upcoming'), class: 'status-upcoming' },
+      'ongoing': { label: t('common.ongoing'), class: 'status-ongoing' },
+      'past': { label: t('registrations.past'), class: 'status-past' }
     };
     const statusInfo = statusMap[status] || { label: status, class: 'status-default' };
     return <span className={`status-badge ${statusInfo.class}`}>{statusInfo.label}</span>;
@@ -194,10 +196,10 @@ const MyRegistrationsPage = () => {
 
   const getPaymentStatusBadge = (paymentStatus) => {
     const statusMap = {
-      'paid': { label: 'Paid', class: 'payment-status-paid' },
-      'pending': { label: 'Payment Pending', class: 'payment-status-pending' },
-      'refunded': { label: 'Refunded', class: 'payment-status-refunded' },
-      'not_required': { label: 'Free', class: 'payment-status-free' }
+      'paid': { label: t('registrations.paid'), class: 'payment-status-paid' },
+      'pending': { label: t('registrations.pending'), class: 'payment-status-pending' },
+      'refunded': { label: t('registrations.refunded'), class: 'payment-status-refunded' },
+      'not_required': { label: t('events.free'), class: 'payment-status-free' }
     };
     const statusInfo = statusMap[paymentStatus] || { label: paymentStatus, class: 'payment-status-default' };
     return <span className={`payment-status-badge ${statusInfo.class}`}>{statusInfo.label}</span>;
@@ -224,44 +226,44 @@ const MyRegistrationsPage = () => {
         <div className="event-content">
           {registration.description && (
             <div className="event-field">
-              <strong>Description:</strong>
+              <strong>{t('common.description')}:</strong>
               <p>{registration.description}</p>
             </div>
           )}
 
           <div className="event-details-grid">
             <div className="event-detail">
-              <strong>Start Date:</strong>
+              <strong>{t('common.startDate')}:</strong>
               <span>{formatDate(registration.startDate)}</span>
             </div>
             <div className="event-detail">
-              <strong>End Date:</strong>
+              <strong>{t('common.endDate')}:</strong>
               <span>{formatDate(registration.endDate)}</span>
             </div>
 
             {registration.location && (
               <div className="event-detail">
-                <strong>Location:</strong>
+                <strong>{t('common.location')}:</strong>
                 <span>{registration.location}</span>
               </div>
             )}
 
             {registration.price !== undefined && (
               <div className="event-detail">
-                <strong>Price:</strong>
+                <strong>{t('common.price')}:</strong>
                 <span>${registration.price.toFixed(2)}</span>
               </div>
             )}
 
             {registration.capacity !== undefined && (
               <div className="event-detail">
-                <strong>Capacity:</strong>
+                <strong>{t('common.capacity')}:</strong>
                 <span>{registration.registeredCount || 0} / {registration.capacity}</span>
               </div>
             )}
 
             <div className="event-detail">
-              <strong>Registered On:</strong>
+              <strong>{t('registrations.registeredOn')}:</strong>
               <span>{formatDate(registration.registrationDate)}</span>
             </div>
           </div>
@@ -270,11 +272,11 @@ const MyRegistrationsPage = () => {
           {registration.price !== undefined && registration.price > 0 && (
             <div className="payment-section">
               <div className="payment-info">
-                <strong>Payment Status:</strong>
+                <strong>{t('registrations.paymentStatus')}:</strong>
                 {getPaymentStatusBadge(registration.paymentStatus || 'pending')}
                 {registration.paymentStatus === 'paid' && paymentStatuses[registration.registrationId]?.payment && (
                   <span className="payment-details">
-                    (Transaction: {paymentStatuses[registration.registrationId].payment.transactionId})
+                    ({t('common.transaction')}: {paymentStatuses[registration.registrationId].payment.transactionId})
                   </span>
                 )}
               </div>
@@ -286,7 +288,7 @@ const MyRegistrationsPage = () => {
                     style={{ flex: 1 }}
                   >
                     <Icons.creditCard size={16} style={{ marginRight: '0.5rem' }} />
-                    Pay ${registration.price.toFixed(2)}
+                    {t('registrations.pay')} ${registration.price.toFixed(2)}
                   </Button>
                   {canCancelRegistration(registration) && (
                     <Button
@@ -298,12 +300,12 @@ const MyRegistrationsPage = () => {
                       {cancellingId === registration.registrationId ? (
                         <>
                           <Icons.warning size={16} style={{ marginRight: '0.5rem' }} />
-                          Cancelling...
+                          {t('common.cancelling')}
                         </>
                       ) : (
                         <>
                           <Icons.close size={16} style={{ marginRight: '0.5rem' }} />
-                          Cancel
+                          {t('common.cancel')}
                         </>
                       )}
                     </Button>
@@ -352,17 +354,17 @@ const MyRegistrationsPage = () => {
                 {cancellingId === registration.registrationId ? (
                   <>
                     <Icons.warning size={16} style={{ marginRight: '0.5rem' }} />
-                    Cancelling...
+                    {t('common.cancelling')}
                   </>
                 ) : (
                   <>
                     <Icons.close size={16} style={{ marginRight: '0.5rem' }} />
-                    Cancel Registration
+                    {t('registrations.cancelRegistration')}
                   </>
                 )}
               </Button>
               <p style={{ fontSize: '0.875rem', color: '#666', marginTop: '0.5rem', textAlign: 'center' }}>
-                Free event - no refund applicable
+                {t('registrations.freeEventNoRefund')}
               </p>
             </div>
           )}
@@ -370,10 +372,10 @@ const MyRegistrationsPage = () => {
           {/* Cancelled Status */}
           {registration.registrationStatus === 'cancelled' && (
             <div className="cancelled-badge" style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#fff3cd', borderRadius: '4px', textAlign: 'center' }}>
-              <strong style={{ color: '#856404' }}>Registration Cancelled</strong>
+              <strong style={{ color: '#856404' }}>{t('registrations.cancelled')}</strong>
               {registration.paymentStatus === 'refunded' && (
                 <p style={{ fontSize: '0.875rem', color: '#856404', marginTop: '0.25rem' }}>
-                  Payment refunded to wallet
+                  {t('registrations.refundedToWallet')}
                 </p>
               )}
             </div>
@@ -400,7 +402,7 @@ const MyRegistrationsPage = () => {
     return (
       <div className="my-registrations-page">
         <div className="loading-state">
-          <p>Loading your registrations...</p>
+          <p>{t('common.loading')}</p>
         </div>
       </div>
     );
@@ -411,7 +413,7 @@ const MyRegistrationsPage = () => {
       <div className="my-registrations-page">
         <div className="error-state">
           <p>{error}</p>
-          <Button onClick={fetchRegistrations} variant="primary">Retry</Button>
+          <Button onClick={fetchRegistrations} variant="primary">{t('common.retry')}</Button>
         </div>
       </div>
     );
@@ -420,8 +422,8 @@ const MyRegistrationsPage = () => {
   return (
     <div className="my-registrations-page">
       <div className="page-header">
-        <h1>My Registered Events</h1>
-        <p>View all your registered events including workshops, trips, gym sessions, and special events - upcoming and past</p>
+        <h1>{t('registrations.title')}</h1>
+        <p>{t('registrations.subtitle')}</p>
       </div>
 
       <div className="registrations-stats">
@@ -429,21 +431,21 @@ const MyRegistrationsPage = () => {
           <Icons.calendar size={24} />
           <div>
             <strong>{totalCount}</strong>
-            <span>Total Registrations</span>
+            <span>{t('registrations.total')}</span>
           </div>
         </div>
         <div className="stat-card">
           <Icons.calendar size={24} />
           <div>
             <strong>{registrations.upcoming.length}</strong>
-            <span>Upcoming</span>
+            <span>{t('registrations.upcoming')}</span>
           </div>
         </div>
         <div className="stat-card">
           <Icons.calendar size={24} />
           <div>
             <strong>{registrations.past.length}</strong>
-            <span>Past</span>
+            <span>{t('registrations.past')}</span>
           </div>
         </div>
       </div>
@@ -453,9 +455,9 @@ const MyRegistrationsPage = () => {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           options={[
-            { value: 'all', label: 'All Events' },
-            { value: 'upcoming', label: 'Upcoming Only' },
-            { value: 'past', label: 'Past Only' }
+            { value: 'all', label: t('registrations.all') },
+            { value: 'upcoming', label: t('registrations.upcoming') },
+            { value: 'past', label: t('registrations.past') }
           ]}
         />
         <div className="view-toggle">
@@ -463,13 +465,13 @@ const MyRegistrationsPage = () => {
             variant={view === 'list' ? 'primary' : 'secondary'}
             onClick={() => setView('list')}
           >
-            <Icons.list size={16} /> List
+            <Icons.list size={16} /> {t('common.list')}
           </Button>
           <Button
             variant={view === 'calendar' ? 'primary' : 'secondary'}
             onClick={() => setView('calendar')}
           >
-            <Icons.calendar size={16} /> Calendar
+            <Icons.calendar size={16} /> {t('common.calendar')}
           </Button>
         </div>
       </div>
@@ -479,10 +481,10 @@ const MyRegistrationsPage = () => {
           <Icons.calendar size={64} />
           <p>
             {filter === 'all' 
-              ? 'You have not registered for any events yet'
+              ? t('registrations.noRegistrations')
               : filter === 'upcoming'
-              ? 'You have no upcoming registered events'
-              : 'You have no past registered events'}
+              ? t('registrations.noUpcoming')
+              : t('registrations.noPast')}
           </p>
           <Button 
             variant="primary" 
@@ -497,7 +499,7 @@ const MyRegistrationsPage = () => {
             }}
             style={{ marginTop: '1rem' }}
           >
-            Browse Events
+            {t('common.browseEvents')}
           </Button>
         </div>
       ) : view === 'list' ? (

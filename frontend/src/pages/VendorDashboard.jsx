@@ -1,5 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import VendorHomePage from './VendorHomePage';
 import UpcomingBazaarsPage from './UpcomingBazaarsPage';
@@ -13,46 +14,48 @@ import MyLoyaltyProgramPage from './MyLoyaltyProgramPage';
 import { Icons } from '../utils/icons';
 
 const VendorDashboard = () => {
+  const { t } = useTranslation();
+  
   const menuItems = [
     {
       id: 'home',
-      label: 'Home',
+      label: t('nav.home'),
       icon: Icons.home,
       path: '/vendor'
     },
     {
       id: 'upcoming-bazaars',
-      label: 'Upcoming Bazaars',
+      label: t('nav.upcomingBazaars'),
       icon: Icons.bazaar,
       path: '/vendor/upcoming-bazaars'
     },
     {
       id: 'apply-booth',
-      label: 'Apply for Booth',
+      label: t('nav.applyForBooth'),
       icon: Icons.storefront,
       path: '/vendor/apply-booth'
     },
     {
       id: 'my-applications',
-      label: 'My Applications',
+      label: t('nav.myApplications'),
       icon: Icons.list,
       path: '/vendor/my-applications'
     },
     {
       id: 'my-accepted-applications',
-      label: 'My Accepted Applications',
+      label: t('nav.myAcceptedApplications'),
       icon: Icons.calendar,
       path: '/vendor/my-accepted-applications'
     },
     {
       id: 'wallet',
-      label: 'My Wallet',
+      label: t('nav.myWallet'),
       icon: Icons.wallet,
       path: '/vendor/wallet'
     },
     {
       id: 'loyalty-program',
-      label: 'Loyalty Program',
+      label: t('nav.loyaltyProgram'),
       icon: Icons.star,
       path: '/vendor/loyalty-program'
     }
@@ -61,8 +64,9 @@ const VendorDashboard = () => {
   return (
     <DashboardLayout 
       menuItems={menuItems} 
-      title="Vendor Dashboard"
-      subtitle="View and apply for bazaars"
+      title={t('dashboard.vendor.title')}
+      subtitle={t('dashboard.vendor.subtitle')}
+      showLanguageSwitcher={true}
     >
       <Routes>
         <Route index element={<VendorHomePage />} />

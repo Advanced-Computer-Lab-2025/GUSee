@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
+import LanguageSwitcher from './LanguageSwitcher';
 import './DashboardLayout.css';
 
-const DashboardLayout = ({ children, menuItems = [], title, subtitle, headerActions }) => {
+const DashboardLayout = ({ children, menuItems = [], title, subtitle, headerActions, showLanguageSwitcher = false }) => {
   const navigate = useNavigate();
-  const [sidebarHovered, setSidebarHovered] = useState(false);
 
   const handleLogout = () => {
     localStorage.removeItem('sessionId');
@@ -22,7 +21,7 @@ const DashboardLayout = ({ children, menuItems = [], title, subtitle, headerActi
         onLogout={handleLogout}
       />
       <main 
-        className={`dashboard-main ${sidebarHovered ? 'sidebar-hovered' : ''}`}
+        className="dashboard-main"
       >
         {(title || subtitle || headerActions) && (
           <header className="dashboard-header">
@@ -31,11 +30,10 @@ const DashboardLayout = ({ children, menuItems = [], title, subtitle, headerActi
                 {title && <h1 className="dashboard-title">{title}</h1>}
                 {subtitle && <p className="dashboard-subtitle">{subtitle}</p>}
               </div>
-              {headerActions && (
-                <div className="dashboard-header-right">
-                  {headerActions}
-                </div>
-              )}
+              <div className="dashboard-header-right">
+                {showLanguageSwitcher && <LanguageSwitcher />}
+                {headerActions}
+              </div>
             </div>
           </header>
         )}

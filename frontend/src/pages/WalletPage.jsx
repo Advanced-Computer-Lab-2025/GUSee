@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, Button } from '../components/ui';
 import { paymentAPI, vendorPaymentAPI } from '../services/api';
 import { Icons } from '../utils/icons';
@@ -6,6 +7,7 @@ import WalletTopUpModal from '../components/WalletTopUpModal';
 import './WalletPage.css';
 
 const WalletPage = () => {
+  const { t } = useTranslation();
   const [walletInfo, setWalletInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -74,24 +76,24 @@ const WalletPage = () => {
 
   const getEventTypeLabel = (eventType) => {
     const labelMap = {
-      'workshop': 'Workshop',
-      'trip': 'Trip',
-      'gymSession': 'Gym Session'
+      'workshop': t('vendor.wallet.workshop'),
+      'trip': t('vendor.wallet.trip'),
+      'gymSession': t('vendor.wallet.gymSession')
     };
     return labelMap[eventType] || eventType;
   };
 
-  const handleTopUpSuccess = (payment, walletBalance) => {
+  const handleTopUpSuccess = () => {
     // Refresh wallet info after successful top-up
     fetchWalletInfo();
-    alert(`Successfully added $${payment.amount.toFixed(2)} to your wallet! New balance: $${walletBalance.toFixed(2)}`);
+    alert(t('common.success'));
   };
 
   if (loading) {
     return (
       <div className="wallet-page">
         <div className="loading-state">
-          <p>Loading wallet information...</p>
+          <p>{t('vendor.wallet.loading')}</p>
         </div>
       </div>
     );
@@ -102,7 +104,7 @@ const WalletPage = () => {
       <div className="wallet-page">
         <div className="error-state">
           <p>{error}</p>
-          <Button onClick={fetchWalletInfo} variant="primary">Retry</Button>
+          <Button onClick={fetchWalletInfo} variant="primary">{t('common.retry')}</Button>
         </div>
       </div>
     );
@@ -112,7 +114,7 @@ const WalletPage = () => {
     return (
       <div className="wallet-page">
         <div className="error-state">
-          <p>No wallet information available</p>
+          <p>{t('vendor.wallet.noInfo')}</p>
         </div>
       </div>
     );
@@ -121,8 +123,8 @@ const WalletPage = () => {
   return (
     <div className="wallet-page">
       <div className="page-header">
-        <h1>My Wallet</h1>
-        <p>View your wallet balance and refund history</p>
+        <h1>{t('vendor.wallet.title')}</h1>
+        <p>{t('vendor.wallet.subtitle')}</p>
       </div>
 
       {/* Wallet Balance Card */}
@@ -130,14 +132,14 @@ const WalletPage = () => {
         <div className="wallet-balance-header">
           <Icons.wallet size={48} className="wallet-icon" />
           <div className="wallet-balance-info">
-            <h2>Current Balance</h2>
+            <h2>{t('vendor.wallet.currentBalance')}</h2>
             <div className="balance-amount">
               ${walletInfo.wallet.balance.toFixed(2)}
               <span className="currency">{walletInfo.wallet.currency}</span>
             </div>
             {walletInfo.wallet.lastUpdated && (
               <p className="last-updated">
-                Last updated: {formatDate(walletInfo.wallet.lastUpdated)}
+                {t('vendor.wallet.lastUpdated')}: {formatDate(walletInfo.wallet.lastUpdated)}
               </p>
             )}
             <Button
@@ -147,7 +149,7 @@ const WalletPage = () => {
               style={{ marginTop: '1rem' }}
             >
               <Icons.add size={16} style={{ marginRight: '0.5rem' }} />
-              Add Funds
+              {t('vendor.wallet.addFunds')}
             </Button>
           </div>
         </div>
@@ -158,15 +160,15 @@ const WalletPage = () => {
         <Card variant="default" padding="lg" className="refunds-summary-card">
           <div className="refunds-summary-header">
             <Icons.success size={32} className="refunds-icon" />
-            <h2>Refunds Summary</h2>
+            <h2>{t('vendor.wallet.refundsSummary')}</h2>
           </div>
           <div className="refunds-stats">
             <div className="refund-stat">
-              <span className="stat-label">Total Refunded</span>
+              <span className="stat-label">{t('vendor.wallet.totalRefunded')}</span>
               <span className="stat-value">${walletInfo.refunds.totalRefunded.toFixed(2)}</span>
             </div>
             <div className="refund-stat">
-              <span className="stat-label">Number of Refunds</span>
+              <span className="stat-label">{t('vendor.wallet.numberOfRefunds')}</span>
               <span className="stat-value">{walletInfo.refunds.count}</span>
             </div>
           </div>
@@ -175,15 +177,15 @@ const WalletPage = () => {
         <Card variant="default" padding="lg" className="refunds-summary-card">
           <div className="refunds-summary-header">
             <Icons.success size={32} className="refunds-icon" />
-            <h2>Transactions Summary</h2>
+            <h2>{t('vendor.wallet.transactionsSummary')}</h2>
           </div>
           <div className="refunds-stats">
             <div className="refund-stat">
-              <span className="stat-label">Total Spent</span>
+              <span className="stat-label">{t('vendor.wallet.totalSpent')}</span>
               <span className="stat-value">${walletInfo.transactions.totalSpent.toFixed(2)}</span>
             </div>
             <div className="refund-stat">
-              <span className="stat-label">Number of Transactions</span>
+              <span className="stat-label">{t('vendor.wallet.numberOfTransactions')}</span>
               <span className="stat-value">{walletInfo.transactions.count}</span>
             </div>
           </div>
@@ -192,13 +194,14 @@ const WalletPage = () => {
 
       {/* History Section - Refunds for Users, Transactions for Vendors */}
       <div className="refund-history-section">
-        <h2>{walletInfo.refunds ? 'Refund History' : 'Transaction History'}</h2>
+        <h2>{walletInfo.refunds ? t('vendor.wallet.refundHistory') : t('vendor.wallet.transactionHistory')}</h2>
         {walletInfo.refunds ? (
           walletInfo.refunds.history.length === 0 ? (
             <Card variant="default" padding="lg" className="no-refunds-card">
               <div className="no-refunds-message">
                 <Icons.info size={48} />
-                <p>No refunds yet. Refunds from cancelled registrations will appear here.</p>
+                <p>{t('vendor.wallet.noRefunds')}</p>
+                <p>{t('vendor.wallet.noRefundsMessage')}</p>
               </div>
             </Card>
           ) : (
@@ -216,22 +219,22 @@ const WalletPage = () => {
                         <span className="event-type-badge">{getEventTypeLabel(refund.eventType)}</span>
                       </div>
                       <div className="refund-amount">
-                        <span className="refund-label">Refunded</span>
+                        <span className="refund-label">{t('vendor.wallet.refundFor')}</span>
                         <span className="refund-value">+${refund.amount.toFixed(2)}</span>
                       </div>
                     </div>
                     <div className="refund-item-details">
                       <div className="refund-detail">
-                        <strong>Transaction ID:</strong>
+                        <strong>{t('common.transaction')}:</strong>
                         <span>{refund.transactionId}</span>
                       </div>
                       <div className="refund-detail">
-                        <strong>Refund Date:</strong>
+                        <strong>{t('vendor.wallet.date')}:</strong>
                         <span>{formatDate(refund.refundedAt)}</span>
                       </div>
                       {refund.refundReason && (
                         <div className="refund-detail">
-                          <strong>Reason:</strong>
+                          <strong>{t('common.description')}:</strong>
                           <span>{refund.refundReason}</span>
                         </div>
                       )}
@@ -246,7 +249,8 @@ const WalletPage = () => {
             <Card variant="default" padding="lg" className="no-refunds-card">
               <div className="no-refunds-message">
                 <Icons.info size={48} />
-                <p>No transactions yet. Payment transactions will appear here.</p>
+                <p>{t('vendor.wallet.noRefunds')}</p>
+                <p>{t('vendor.wallet.noRefundsMessage')}</p>
               </div>
             </Card>
           ) : (
@@ -264,7 +268,7 @@ const WalletPage = () => {
                         <span className="event-type-badge">{getEventTypeLabel(transaction.eventType)}</span>
                       </div>
                       <div className="refund-amount">
-                        <span className="refund-label">{transaction.status === 'refunded' ? 'Refunded' : 'Paid'}</span>
+                        <span className="refund-label">{transaction.status === 'refunded' ? t('vendor.wallet.refundFor') : t('vendor.wallet.paidFor')}</span>
                         <span className={`refund-value ${transaction.status === 'refunded' ? 'positive' : 'negative'}`}>
                           {transaction.status === 'refunded' ? '+' : '-'}${transaction.amount.toFixed(2)}
                         </span>
@@ -272,24 +276,24 @@ const WalletPage = () => {
                     </div>
                     <div className="refund-item-details">
                       <div className="refund-detail">
-                        <strong>Transaction ID:</strong>
+                        <strong>{t('common.transaction')}:</strong>
                         <span>{transaction.transactionId}</span>
                       </div>
                       <div className="refund-detail">
-                        <strong>Payment Method:</strong>
-                        <span>{transaction.paymentMethod === 'wallet' ? 'Wallet' : 'Credit/Debit Card'}</span>
+                        <strong>{t('common.paymentMethod')}:</strong>
+                        <span>{transaction.paymentMethod === 'wallet' ? t('vendor.wallet.title') : t('common.creditCard')}</span>
                       </div>
                       <div className="refund-detail">
-                        <strong>Status:</strong>
-                        <span>{transaction.status}</span>
+                        <strong>{t('vendor.wallet.status')}:</strong>
+                        <span>{t(`vendor.wallet.${transaction.status}`)}</span>
                       </div>
                       <div className="refund-detail">
-                        <strong>Date:</strong>
+                        <strong>{t('vendor.wallet.date')}:</strong>
                         <span>{formatDate(transaction.paidAt || transaction.refundedAt)}</span>
                       </div>
                       {transaction.refundReason && (
                         <div className="refund-detail">
-                          <strong>Refund Reason:</strong>
+                          <strong>{t('common.description')}:</strong>
                           <span>{transaction.refundReason}</span>
                         </div>
                       )}

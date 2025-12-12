@@ -77,6 +77,7 @@ const TADashboard = () => {
       menuItems={menuItems} 
       title="TA Dashboard"
       subtitle="View events and manage your activities"
+      showLanguageSwitcher={true}
     >
       <Routes>
         <Route index element={<TAHomePage />} />

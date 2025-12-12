@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, Button, Input, Select, Modal } from '../components/ui';
 import { bazaarAPI, bazaarApplicationAPI } from '../services/api';
 import { Icons } from '../utils/icons';
 import './UpcomingBazaarsPage.css';
 
 const UpcomingBazaarsPage = () => {
+  const { t } = useTranslation();
   const [bazaars, setBazaars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,11 +22,7 @@ const UpcomingBazaarsPage = () => {
   });
   const [formErrors, setFormErrors] = useState({});
 
-  useEffect(() => {
-    fetchBazaars();
-  }, []);
-
-  const fetchBazaars = async () => {
+  const fetchBazaars = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -32,15 +30,19 @@ const UpcomingBazaarsPage = () => {
       if (response.success) {
         setBazaars(response.bazaars || []);
       } else {
-        setError(response.message || 'Failed to fetch bazaars');
+        setError(response.message || t('common.error'));
       }
     } catch (err) {
       console.error('Error fetching bazaars:', err);
-      setError(err.message || 'Server error fetching bazaars');
+      setError(err.message || t('common.somethingWentWrong'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [t]);
+
+  useEffect(() => {
+    fetchBazaars();
+  }, [fetchBazaars]);
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -56,10 +58,10 @@ const UpcomingBazaarsPage = () => {
 
   const getStatusBadge = (status) => {
     const statusMap = {
-      'upcoming': { label: 'Upcoming', class: 'status-upcoming' },
-      'ongoing': { label: 'Ongoing', class: 'status-ongoing' },
-      'completed': { label: 'Completed', class: 'status-completed' },
-      'cancelled': { label: 'Cancelled', class: 'status-cancelled' }
+      'upcoming': { label: t('registrations.upcoming'), class: 'status-upcoming' },
+      'ongoing': { label: t('common.ongoing'), class: 'status-ongoing' },
+      'completed': { label: t('events.completed'), class: 'status-completed' },
+      'cancelled': { label: t('events.cancelled'), class: 'status-cancelled' }
     };
     const statusInfo = statusMap[status] || { label: status, class: 'status-default' };
     return <span className={`status-badge ${statusInfo.class}`}>{statusInfo.label}</span>;
@@ -127,7 +129,7 @@ const UpcomingBazaarsPage = () => {
 
   const addAttendee = () => {
     if (formData.attendees.length >= 5) {
-      setApplicationMessage({ type: 'error', text: 'Maximum 5 attendees allowed' });
+      setApplicationMessage({ type: 'error', text: t('vendor.bazaars.applicationModal.maxAttendees') });
       return;
     }
     setFormData(prev => ({
@@ -138,7 +140,7 @@ const UpcomingBazaarsPage = () => {
 
   const removeAttendee = (index) => {
     if (formData.attendees.length <= 1) {
-      setApplicationMessage({ type: 'error', text: 'At least one attendee is required' });
+      setApplicationMessage({ type: 'error', text: t('vendor.bazaars.applicationModal.minAttendees') });
       return;
     }
     setFormData(prev => ({
@@ -208,12 +210,12 @@ const UpcomingBazaarsPage = () => {
     const hasValidMimeType = validMimeTypes.includes(file.type);
     
     if (!hasValidExtension || !hasValidMimeType) {
-      setApplicationMessage({ type: 'error', text: 'Please upload a PNG, JPG, or JPEG file only.' });
+      setApplicationMessage({ type: 'error', text: t('vendor.bazaars.applicationModal.invalidFile') });
       return;
     }
     
     if (file.size > 10 * 1024 * 1024) {
-      setApplicationMessage({ type: 'error', text: 'File size must be less than 10MB.' });
+      setApplicationMessage({ type: 'error', text: t('vendor.bazaars.applicationModal.fileTooLarge') });
       return;
     }
     
@@ -238,7 +240,7 @@ const UpcomingBazaarsPage = () => {
       }
     } catch (err) {
       console.error('Error processing ID document:', err);
-      setApplicationMessage({ type: 'error', text: 'Failed to process file. Please try again.' });
+      setApplicationMessage({ type: 'error', text: t('vendor.bazaars.applicationModal.processingError') });
     }
   };
 
@@ -246,24 +248,24 @@ const UpcomingBazaarsPage = () => {
     const newErrors = {};
 
     if (!formData.boothSize) {
-      newErrors.boothSize = 'Booth size is required';
+      newErrors.boothSize = t('vendor.bazaars.applicationModal.boothSizeRequired');
     }
 
     if (formData.attendees.length === 0) {
-      newErrors.attendees = 'At least one attendee is required';
+      newErrors.attendees = t('vendor.bazaars.applicationModal.minAttendees');
     }
 
     formData.attendees.forEach((attendee, index) => {
       if (!attendee.name.trim()) {
-        newErrors[`attendee_${index}_name`] = 'Name is required';
+        newErrors[`attendee_${index}_name`] = t('vendor.bazaars.applicationModal.nameRequired');
       }
       if (!attendee.email.trim()) {
-        newErrors[`attendee_${index}_email`] = 'Email is required';
+        newErrors[`attendee_${index}_email`] = t('vendor.bazaars.applicationModal.emailRequired');
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email)) {
-        newErrors[`attendee_${index}_email`] = 'Invalid email format';
+        newErrors[`attendee_${index}_email`] = t('vendor.bazaars.applicationModal.emailInvalid');
       }
       if (!attendee.idDocument) {
-        newErrors[`attendee_${index}_idDocument`] = 'ID document is required';
+        newErrors[`attendee_${index}_idDocument`] = t('vendor.bazaars.applicationModal.idDocumentRequired');
       }
     });
 
@@ -275,7 +277,7 @@ const UpcomingBazaarsPage = () => {
     e.preventDefault();
 
     if (!validateForm()) {
-      setApplicationMessage({ type: 'error', text: 'Please fix the errors in the form' });
+      setApplicationMessage({ type: 'error', text: t('common.error') });
       return;
     }
 
@@ -318,7 +320,7 @@ const UpcomingBazaarsPage = () => {
     return (
       <div className="upcoming-bazaars-page">
         <div className="loading-state">
-          <p>Loading upcoming bazaars...</p>
+          <p>{t('vendor.bazaars.loading')}</p>
         </div>
       </div>
     );
@@ -329,7 +331,7 @@ const UpcomingBazaarsPage = () => {
       <div className="upcoming-bazaars-page">
         <div className="error-state">
           <p>{error}</p>
-          <Button onClick={fetchBazaars} variant="primary">Retry</Button>
+          <Button onClick={fetchBazaars} variant="primary">{t('common.retry')}</Button>
         </div>
       </div>
     );
@@ -338,14 +340,14 @@ const UpcomingBazaarsPage = () => {
   return (
     <div className="upcoming-bazaars-page">
       <div className="page-header">
-        <h1>Upcoming Bazaars</h1>
-        <p>Browse and discover upcoming bazaars where you can showcase your products</p>
+        <h1>{t('vendor.bazaars.title')}</h1>
+        <p>{t('vendor.bazaars.subtitle')}</p>
       </div>
 
       <div className="search-section">
         <Input
           type="text"
-          placeholder="Search bazaars by name, description, or location..."
+          placeholder={t('vendor.bazaars.search')}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="search-input"
@@ -354,13 +356,13 @@ const UpcomingBazaarsPage = () => {
       </div>
 
       <div className="bazaars-stats">
-        <p>Showing {filteredBazaars.length} of {bazaars.length} bazaars</p>
+        <p>{t('vendor.bazaars.showing')} {filteredBazaars.length} {t('vendor.bazaars.of')} {bazaars.length} {t('vendor.bazaars.bazaarsCount')}</p>
       </div>
 
       {filteredBazaars.length === 0 ? (
         <div className="empty-state">
           <Icons.bazaar size={64} />
-          <p>{bazaars.length === 0 ? 'No upcoming bazaars available' : 'No bazaars found matching your search'}</p>
+          <p>{bazaars.length === 0 ? t('vendor.bazaars.noBazaars') : t('vendor.bazaars.noBazaarsMatch')}</p>
         </div>
       ) : (
         <div className="bazaars-grid">
@@ -381,33 +383,33 @@ const UpcomingBazaarsPage = () => {
               <div className="bazaar-content">
                 {bazaar.description && (
                   <div className="bazaar-field">
-                    <strong>Description:</strong>
+                    <strong>{t('common.description')}:</strong>
                     <p>{bazaar.description}</p>
                   </div>
                 )}
 
                 <div className="bazaar-details-grid">
                   <div className="bazaar-detail">
-                    <strong>Start Date:</strong>
+                    <strong>{t('common.startDate')}:</strong>
                     <span>{formatDate(bazaar.startDate)}</span>
                   </div>
                   <div className="bazaar-detail">
-                    <strong>End Date:</strong>
+                    <strong>{t('common.endDate')}:</strong>
                     <span>{formatDate(bazaar.endDate)}</span>
                   </div>
                   <div className="bazaar-detail">
-                    <strong>Location:</strong>
+                    <strong>{t('common.location')}:</strong>
                     <span>{bazaar.location}</span>
                   </div>
                   <div className="bazaar-detail">
-                    <strong>Registration Deadline:</strong>
+                    <strong>{t('vendor.bazaars.registrationDeadline')}:</strong>
                     <span>{formatDate(bazaar.registrationDeadline)}</span>
                   </div>
                 </div>
 
                 {bazaar.createdBy && (
                   <div className="bazaar-field">
-                    <strong>Created By:</strong>
+                    <strong>{t('vendor.bazaars.createdBy')}:</strong>
                     <p>{bazaar.createdBy.firstName} {bazaar.createdBy.lastName} ({bazaar.createdBy.email})</p>
                   </div>
                 )}
@@ -419,7 +421,7 @@ const UpcomingBazaarsPage = () => {
                     fullWidth
                   >
                     <Icons.add size={16} style={{ marginRight: '0.5rem' }} />
-                    Apply to Join
+                    {t('vendor.bazaars.applyToJoin')}
                   </Button>
                 </div>
               </div>
@@ -432,7 +434,7 @@ const UpcomingBazaarsPage = () => {
       <Modal
         isOpen={showApplicationModal}
         onClose={handleCloseApplicationModal}
-        title="Apply to Join Bazaar"
+        title={t('vendor.bazaars.applicationModal.title')}
         description={selectedBazaar?.name}
         size="lg"
         closeOnOverlay={!submitting}
@@ -443,47 +445,47 @@ const UpcomingBazaarsPage = () => {
             <div className="requirements-section">
               <h4 className="requirements-title">
                 <Icons.info size={20} style={{ marginRight: '0.5rem' }} />
-                Application Requirements
+                {t('vendor.bazaars.applicationModal.requirements')}
               </h4>
               <ul className="requirements-list">
-                <li>You must provide booth size information (2x2 or 4x4 meters)</li>
-                <li>You can add up to 5 attendees who will be present at the bazaar</li>
-                <li><strong>Each attendee must have an ID document uploaded</strong> (PNG, JPG, or JPEG format, max 10MB)</li>
-                <li>All attendees must provide their full name and email address</li>
+                <li>{t('vendor.bazaars.applicationModal.requirementsList.boothSize')}</li>
+                <li>{t('vendor.bazaars.applicationModal.requirementsList.attendees')}</li>
+                <li>{t('vendor.bazaars.applicationModal.requirementsList.idDocuments')}</li>
+                <li>{t('vendor.bazaars.applicationModal.requirementsList.payment')}</li>
               </ul>
             </div>
 
             <div className="bazaar-summary-modal">
               <div className="bazaar-summary-item">
-                <strong>Location:</strong>
+                <strong>{t('common.location')}:</strong>
                 <span>{selectedBazaar.location}</span>
               </div>
               <div className="bazaar-summary-item">
-                <strong>Start Date:</strong>
+                <strong>{t('common.startDate')}:</strong>
                 <span>{formatDate(selectedBazaar.startDate)}</span>
               </div>
               <div className="bazaar-summary-item">
-                <strong>End Date:</strong>
+                <strong>{t('common.endDate')}:</strong>
                 <span>{formatDate(selectedBazaar.endDate)}</span>
               </div>
               <div className="bazaar-summary-item">
-                <strong>Registration Deadline:</strong>
+                <strong>{t('vendor.bazaars.registrationDeadline')}:</strong>
                 <span>{formatDate(selectedBazaar.registrationDeadline)}</span>
               </div>
             </div>
 
             <div className="form-section-modal">
-              <h3 className="form-section-title">Booth Information</h3>
+              <h3 className="form-section-title">{t('vendor.bazaars.applicationModal.boothSize')}</h3>
               
               <div className="form-field">
-                <label className="form-label">Booth Size</label>
+                <label className="form-label">{t('vendor.bazaars.applicationModal.boothSize')}</label>
                 <Select
                   value={formData.boothSize}
                   onChange={handleBoothSizeChange}
                   options={[
-                    { value: '', label: 'Select booth size' },
-                    { value: '2x2', label: '2x2 meters' },
-                    { value: '4x4', label: '4x4 meters' }
+                    { value: '', label: t('vendor.bazaars.applicationModal.selectBoothSize') },
+                    { value: '2x2', label: t('vendor.bazaars.applicationModal.boothSize2x2') },
+                    { value: '4x4', label: t('vendor.bazaars.applicationModal.boothSize4x4') }
                   ]}
                   error={formErrors.boothSize}
                 />
@@ -495,7 +497,7 @@ const UpcomingBazaarsPage = () => {
 
             <div className="form-section-modal">
               <div className="form-section-header">
-                <h3 className="form-section-title">Attendees (Maximum 5)</h3>
+                <h3 className="form-section-title">{t('vendor.bazaars.applicationModal.attendees')}</h3>
                 {formData.attendees.length < 5 && (
                   <Button
                     type="button"
@@ -504,7 +506,7 @@ const UpcomingBazaarsPage = () => {
                     onClick={addAttendee}
                   >
                     <Icons.add size={16} style={{ marginRight: '0.5rem' }} />
-                    Add Attendee
+                    {t('vendor.bazaars.applicationModal.addAttendee')}
                   </Button>
                 )}
               </div>
@@ -517,7 +519,7 @@ const UpcomingBazaarsPage = () => {
                 {formData.attendees.map((attendee, index) => (
                   <div key={index} className="attendee-card-modal">
                     <div className="attendee-card-header">
-                      <h4>Attendee {index + 1}</h4>
+                      <h4>{t('vendor.bazaars.applicationModal.attendees')} {index + 1}</h4>
                       {formData.attendees.length > 1 && (
                         <Button
                           type="button"
@@ -525,33 +527,33 @@ const UpcomingBazaarsPage = () => {
                           size="sm"
                           onClick={() => removeAttendee(index)}
                         >
-                          <Icons.remove size={16} />
+                          <Icons.remove size={16} /> {t('vendor.bazaars.applicationModal.removeAttendee')}
                         </Button>
                       )}
                     </div>
                     <div className="attendee-fields">
                       <Input
-                        label="Full Name"
+                        label={t('vendor.bazaars.applicationModal.attendeeName')}
                         name={`attendee_${index}_name`}
                         value={attendee.name}
                         onChange={(e) => handleAttendeeChange(index, 'name', e.target.value)}
-                        placeholder="Enter attendee's full name"
+                        placeholder={t('vendor.bazaars.applicationModal.attendeeName')}
                         error={formErrors[`attendee_${index}_name`]}
                         required
                       />
                       <Input
-                        label="Email"
+                        label={t('vendor.bazaars.applicationModal.attendeeEmail')}
                         name={`attendee_${index}_email`}
                         type="email"
                         value={attendee.email}
                         onChange={(e) => handleAttendeeChange(index, 'email', e.target.value)}
-                        placeholder="Enter attendee's email"
+                        placeholder={t('vendor.bazaars.applicationModal.attendeeEmail')}
                         error={formErrors[`attendee_${index}_email`]}
                         required
                       />
                       <div className="attendee-id-upload">
                         <label className="attendee-id-label">
-                          ID Document <span className="required-asterisk">*</span>
+                          {t('vendor.bazaars.applicationModal.idDocument')} <span className="required-asterisk">*</span>
                         </label>
                         <div className="attendee-id-upload-wrapper">
                           <input
@@ -570,13 +572,13 @@ const UpcomingBazaarsPage = () => {
                             {attendee.idDocument ? (
                               <div className="attendee-id-preview">
                                 <img src={attendee.idDocument} alt="ID preview" className="attendee-id-preview-img" />
-                                <span className="attendee-id-preview-text">ID uploaded</span>
+                                <span className="attendee-id-preview-text">{t('vendor.bazaars.applicationModal.fileSelected')}</span>
                               </div>
                             ) : (
                               <div className="attendee-id-placeholder">
                                 <Icons.download size={20} />
-                                <span>Click to upload ID</span>
-                                <small>PNG, JPG, or JPEG (max 10MB)</small>
+                                <span>{t('vendor.bazaars.applicationModal.chooseFile')}</span>
+                                <small>{t('vendor.bazaars.applicationModal.idDocument')}</small>
                               </div>
                             )}
                           </div>
@@ -604,7 +606,7 @@ const UpcomingBazaarsPage = () => {
                 onClick={handleCloseApplicationModal}
                 disabled={submitting}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -612,7 +614,7 @@ const UpcomingBazaarsPage = () => {
                 loading={submitting}
                 disabled={submitting}
               >
-                Submit Application
+                {submitting ? t('vendor.bazaars.applicationModal.submitting') : t('vendor.bazaars.applicationModal.submit')}
               </Button>
             </Modal.Footer>
           </form>
