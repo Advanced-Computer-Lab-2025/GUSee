@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, Select } from '../components/ui';
 import PaymentModal from '../components/PaymentModal';
+import RegistrationsCalendar from '../components/RegistrationsCalendar';
 import { registrationAPI, paymentAPI } from '../services/api';
 import { Icons } from '../utils/icons';
 import './MyRegistrationsPage.css';
@@ -12,6 +13,7 @@ const MyRegistrationsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all'); // 'all', 'upcoming', 'past'
+  const [view, setView] = useState('list'); // 'list' or 'calendar'
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentStatuses, setPaymentStatuses] = useState({}); // { registrationId: { paymentStatus, amount, walletBalance } }
@@ -456,6 +458,20 @@ const MyRegistrationsPage = () => {
             { value: 'past', label: 'Past Only' }
           ]}
         />
+        <div className="view-toggle">
+          <Button
+            variant={view === 'list' ? 'primary' : 'secondary'}
+            onClick={() => setView('list')}
+          >
+            <Icons.list size={16} /> List
+          </Button>
+          <Button
+            variant={view === 'calendar' ? 'primary' : 'secondary'}
+            onClick={() => setView('calendar')}
+          >
+            <Icons.calendar size={16} /> Calendar
+          </Button>
+        </div>
       </div>
 
       {filteredRegistrations.length === 0 ? (
@@ -484,10 +500,12 @@ const MyRegistrationsPage = () => {
             Browse Events
           </Button>
         </div>
-      ) : (
+      ) : view === 'list' ? (
         <div className="registrations-grid">
           {filteredRegistrations.map(registration => renderEventCard(registration))}
         </div>
+      ) : (
+        <RegistrationsCalendar registrations={filteredRegistrations} />
       )}
 
       {/* Payment Modal */}

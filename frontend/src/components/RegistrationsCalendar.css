@@ -1,0 +1,186 @@
+.registrations-calendar-container {
+    background-color: #fff;
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+  
+  .calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+  }
+  
+  .calendar-title {
+    text-align: center;
+  }
+  
+  .calendar-title h2 {
+    margin: 0;
+    font-size: 1.75rem;
+    color: #333;
+  }
+  
+  .calendar-grid {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  
+  .calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    background-color: #f7f7f7;
+    border-bottom: 1px solid #e0e0e0;
+  }
+  
+  .weekday-header {
+    text-align: center;
+    padding: 0.75rem 0.5rem;
+    font-weight: 600;
+    color: #555;
+    font-size: 0.875rem;
+  }
+  
+  .calendar-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    min-height: 500px;
+  }
+  
+  .calendar-day {
+    border-right: 1px solid #e0e0e0;
+    border-bottom: 1px solid #e0e0e0;
+    padding: 0.5rem;
+    min-height: 100px;
+    position: relative;
+    transition: background-color 0.2s;
+  }
+  
+  .calendar-day:nth-child(7n) {
+    border-right: none;
+  }
+  
+  .calendar-day.empty-day {
+    background-color: #fcfcfc;
+  }
+  
+  .day-number {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 0.25rem;
+  }
+  
+  .calendar-day.today .day-number {
+    color: #fff;
+    background-color: #007bff;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .calendar-day.has-events {
+    background-color: #e9f5ff;
+  }
+  
+  .day-events {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  
+  .event-indicator {
+    background-color: #007bff;
+    color: #fff;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: relative;
+  }
+  
+  .event-indicator:hover .tooltip {
+    visibility: visible;
+    opacity: 1;
+  }
+  
+  .tooltip {
+    visibility: hidden;
+    width: max-content;
+    background-color: #333;
+    color: #fff;
+    text-align: center;
+    border-radius: 6px;
+    padding: 5px 10px;
+    position: absolute;
+    z-index: 1;
+    bottom: 125%;
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  
+  .tooltip::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -5px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: #333 transparent transparent transparent;
+  }
+  
+  
+  .event-name-short {
+    font-weight: 600;
+  }
+  
+  .event-time {
+    margin-left: 0.5rem;
+    opacity: 0.8;
+  }
+  
+  .calendar-legend {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1.5rem;
+    margin-top: 1rem;
+  }
+  
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  
+  .legend-color {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+  }
+  
+  .legend-color.today {
+    background-color: #007bff;
+    opacity: 0.5;
+  }
+  
+  .legend-color.has-events {
+    background-color: #e9f5ff;
+  }
+  
+  .legend-color.selected-day {
+    background-color: #cce5ff;
+  }
+  

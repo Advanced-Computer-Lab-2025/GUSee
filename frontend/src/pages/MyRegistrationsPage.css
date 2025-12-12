@@ -61,8 +61,21 @@
 }
 
 .filters-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: var(--space-6, 1.5rem);
-  max-width: 300px;
+}
+
+.view-toggle {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.view-toggle Button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .registrations-grid {
