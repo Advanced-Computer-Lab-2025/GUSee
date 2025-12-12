@@ -131,13 +131,16 @@ const generateTripDiscountQRCode = async (req, res) => {
     }
 
     const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    
+    // Generate referral code (unique per registration)
+    const referralCode = `REF-${tripId.toString().slice(-6).toUpperCase()}-${registrationId.toString().slice(-6).toUpperCase()}`;
 
     const qrData = {
       type: 'trip_discount',
       tripId: tripId.toString(),
       registrationId: registrationId.toString(),
       userId: req.user._id.toString(),
-      discountPercentage: trip.discountPercentage,
+      discountPercentage: trip.earlyBirdDiscountPercentage, // 50% for first 4
       generatedAt: new Date().toISOString(),
       verificationCode
     };
@@ -154,6 +157,10 @@ const generateTripDiscountQRCode = async (req, res) => {
       width: 300
     });
 
+    // Store referral code in registration for later use
+    registration.referralCode = referralCode;
+    await registration.save();
+
     console.log(`✅ Trip discount QR generated for registration ${registrationId} on trip ${trip.name}`);
 
     res.status(200).json({
@@ -162,8 +169,9 @@ const generateTripDiscountQRCode = async (req, res) => {
       qrCode: qrCodeDataURL,
       qrPayload: JSON.stringify(qrData),
       verificationCode, // returned so UI can prompt for manual entry after scanning
+      referralCode, // code this user can share with 1 friend
       discount: {
-        percentage: trip.discountPercentage,
+        percentage: trip.earlyBirdDiscountPercentage, // 50% for early bird
         slotsRemaining: Math.max(0, (trip.discountSlots || 0) - (trip.discountClaimedCount || 0)),
         slotsTotal: trip.discountSlots
       }
@@ -245,7 +253,8 @@ const redeemTripDiscountQRCode = async (req, res) => {
     }
 
     const basePrice = registration.priceAtRegistration || trip.price || 0;
-    const appliedPercentage = typeof discountPercentage === 'number' ? discountPercentage : trip.discountPercentage;
+    // Use 50% early bird discount for first 4
+    const appliedPercentage = typeof discountPercentage === 'number' ? discountPercentage : trip.earlyBirdDiscountPercentage;
     const discountAmount = Number(((basePrice * appliedPercentage) / 100).toFixed(2));
     const finalAmount = Math.max(0, Number((basePrice - discountAmount).toFixed(2)));
 
@@ -356,10 +365,117 @@ const generateSpecialEventTicketQRCode = async (req, res) => {
   }
 };
 
+// Redeem referral code (friend uses code only; applies to their own registration for the trip)
+const redeemReferralCode = async (req, res) => {
+  try {
+    const { tripId, referralCode } = req.body;
+
+    if (!tripId || !referralCode) {
+      return res.status(400).json({ success: false, message: 'Trip ID and referral code are required' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(tripId)) {
+      return res.status(400).json({ success: false, message: 'Invalid trip ID' });
+    }
+
+    const trip = await Trip.findById(tripId);
+    if (!trip) {
+      return res.status(404).json({ success: false, message: 'Trip not found' });
+    }
+
+    if (!trip.discountActive) {
+      return res.status(400).json({ success: false, message: 'Discount program not active for this trip' });
+    }
+
+    // Find the registration with this referral code
+    const referrerRegistration = await EventRegistration.findOne({
+      eventType: 'trip',
+      eventId: tripId,
+      referralCode: referralCode
+    });
+
+    if (!referrerRegistration) {
+      return res.status(404).json({ success: false, message: 'Invalid referral code' });
+    }
+
+    // Check if referrer is one of the first 4
+    if (!referrerRegistration.discountApplied) {
+      return res.status(400).json({ success: false, message: 'Referral code only valid for early bird discount holders' });
+    }
+
+    // Check if referrer already used their referral
+    if (referrerRegistration.referralUsed) {
+      return res.status(400).json({ success: false, message: 'This referral code has already been used' });
+    }
+
+    // Check total referral slots (max 4 referrals total)
+    if (trip.referralSlotsUsed >= trip.discountSlots) {
+      return res.status(400).json({ success: false, message: 'All referral slots have been used' });
+    }
+
+    // Find the friend's registration for this trip (current user)
+    const friendRegistration = await EventRegistration.findOne({
+      eventType: 'trip',
+      eventId: tripId,
+      registeredBy: req.user._id
+    });
+
+    if (!friendRegistration) {
+      return res.status(404).json({ success: false, message: 'No registration found for you on this trip' });
+    }
+
+    if (friendRegistration.discountApplied) {
+      return res.status(400).json({ success: false, message: 'Friend already has a discount applied' });
+    }
+
+    // Apply 20% referral discount to friend
+    const discountPercentage = trip.referralDiscountPercentage; // 20%
+    const basePrice = friendRegistration.priceAtRegistration || trip.price;
+    const discountAmount = Math.round((basePrice * discountPercentage) / 100);
+    const finalAmount = Math.max(0, basePrice - discountAmount);
+
+    friendRegistration.discountApplied = true;
+    friendRegistration.discountPercentage = discountPercentage;
+    friendRegistration.discountAmount = discountAmount;
+    friendRegistration.discountAppliedAt = new Date();
+    friendRegistration.discountSource = 'referral';
+    friendRegistration.referredBy = referrerRegistration.registeredBy;
+    await friendRegistration.save();
+
+    // Mark referrer's referral as used
+    referrerRegistration.referralUsed = true;
+    await referrerRegistration.save();
+
+    // Increment trip's referral counter atomically
+    await Trip.findByIdAndUpdate(
+      tripId,
+      { $inc: { referralSlotsUsed: 1 } },
+      { new: true }
+    );
+
+    console.log(`✅ Referral discount applied: ${friendRegistration.registrantEmail} referred by registration ${referrerRegistration._id}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Referral discount applied successfully',
+      pricing: {
+        basePrice,
+        discountAmount,
+        finalAmount,
+        discountPercentage
+      }
+    });
+  } catch (err) {
+    console.error('Error redeeming referral code:', err);
+    res.status(500).json({ success: false, message: 'Server error redeeming referral' });
+  }
+};
+
 module.exports = {
   generateQRCode,
   generateTripDiscountQRCode,
   redeemTripDiscountQRCode,
+  redeemReferralCode,
   generateSpecialEventTicketQRCode
 };
 

@@ -83,7 +83,20 @@ const eventRegistrationSchema = new mongoose.Schema({
   },
   discountSource: {
     type: String,
-    enum: ['qr', 'manual', 'auto', null],
+    enum: ['qr', 'referral', 'manual', 'auto', null],
+    default: null
+  },
+  referredBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  referralUsed: {
+    type: Boolean,
+    default: false
+  },
+  referralCode: {
+    type: String,
     default: null
   },
   registeredAt: {

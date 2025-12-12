@@ -306,6 +306,8 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, eventType, e
   const [redeeming, setRedeeming] = useState(false);
   const [discountCode, setDiscountCode] = useState('');
   const [paymentFormKey, setPaymentFormKey] = useState(0);
+  const [referralCode, setReferralCode] = useState('');
+  const [referralLoading, setReferralLoading] = useState(false);
 
   useEffect(() => {
     setPricing(prev => ({
@@ -335,6 +337,7 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, eventType, e
           image: response.qrCode,
           payload: response.qrPayload,
           verificationCode: response.verificationCode,
+          referralCode: response.referralCode, // Store for later display
           meta: response.discount
         });
         setDiscountMessage(response.message || 'QR code ready. Scan to apply discount.');
@@ -369,6 +372,22 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, eventType, e
         setPricing(response.pricing);
         setDiscountMessage(response.message || 'Discount applied successfully');
         setPaymentFormKey((prev) => prev + 1);
+        
+        // Update discountQR with referral code from generate response if available
+        if (discountQR && !discountQR.referralCode) {
+          // Regenerate to get referral code (or we should have saved it from generate)
+          try {
+            const qrResponse = await qrCodeAPI.generateTripDiscountQRCode(eventId, registrationId);
+            if (qrResponse.success && qrResponse.referralCode) {
+              setDiscountQR(prev => ({
+                ...prev,
+                referralCode: qrResponse.referralCode
+              }));
+            }
+          } catch (refetchErr) {
+            console.error('Error refetching referral code:', refetchErr);
+          }
+        }
       } else {
         setDiscountError(response.message || 'Failed to apply discount');
       }
@@ -377,6 +396,33 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, eventType, e
       setDiscountError(err.message || 'Server error applying discount');
     } finally {
       setRedeeming(false);
+    }
+  };
+
+  const handleReferralRedeem = async () => {
+    if (!referralCode.trim()) {
+      setDiscountError('Enter the referral code');
+      return;
+    }
+
+    try {
+      setDiscountError('');
+      setDiscountMessage('');
+      setReferralLoading(true);
+      const response = await qrCodeAPI.redeemReferralCode(eventId, referralCode.trim());
+      if (response.success && response.pricing) {
+        setPricing(response.pricing);
+        setDiscountMessage('Referral applied! You received 20% off.');
+        setPaymentFormKey((prev) => prev + 1);
+        setReferralCode('');
+      } else {
+        setDiscountError(response.message || 'Failed to apply referral');
+      }
+    } catch (err) {
+      console.error('Error applying referral:', err);
+      setDiscountError(err.message || 'Server error applying referral');
+    } finally {
+      setReferralLoading(false);
     }
   };
 
@@ -479,7 +525,40 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, eventType, e
                 </div>
               ) : (
                 <div style={{ color: '#6b7280', marginBottom: '0.5rem' }}>
-                  No discount applied yet. First discounts are claimed via QR. Only the first 4 registrants are eligible.
+                  No discount applied yet. Discounts: First 4 get 50% via QR, or use a referral code for 20% off.
+                </div>
+              )}
+
+              {/* Referral Code Input Section */}
+              {!discountApplied && (
+                <div style={{ marginTop: '0.75rem', padding: '0.75rem', backgroundColor: '#fef3c7', borderRadius: '6px', border: '1px solid #fcd34d' }}>
+                  <p style={{ fontWeight: 600, marginBottom: '0.5rem', color: '#92400e' }}>Have a referral code?</p>
+                  <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                    <input
+                      type="text"
+                      value={referralCode}
+                      onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                      placeholder="REF-XXXXXX"
+                      style={{
+                        width: '100%',
+                        padding: '0.5rem',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '6px',
+                        fontSize: '0.875rem',
+                        fontFamily: 'monospace'
+                      }}
+                    />
+                  </div>
+                  <Button
+                    onClick={handleReferralRedeem}
+                    disabled={referralLoading || !referralCode.trim()}
+                    style={{ fontSize: '0.875rem', padding: '0.5rem 0.75rem' }}
+                  >
+                    {referralLoading ? 'Applying...' : 'Apply Referral (20% off)'}
+                  </Button>
+                  <p style={{ fontSize: '0.75rem', color: '#92400e', marginTop: '0.5rem' }}>
+                    Got a code from a friend who registered early? Use it here!
+                  </p>
                 </div>
               )}
 
@@ -539,8 +618,23 @@ const PaymentModal = ({ isOpen, onClose, registrationId, eventName, eventType, e
                 <div style={{ marginTop: '0.75rem', textAlign: 'center' }}>
                   <img src={discountQR.image} alt="Trip discount QR" style={{ maxWidth: '200px', width: '100%', border: '1px solid #e5e7eb', borderRadius: '6px' }} />
                   <div style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: '0.25rem' }}>
-                    Scan to claim {pricing.discountPercentage || 20}% off. Eligibility is limited to the first 4 registrants.
+                    Scan to claim {pricing.discountPercentage || 50}% off as one of the first 4 registrants.
                   </div>
+                  
+                  {discountApplied && discountQR.referralCode && (
+                    <div style={{ marginTop: '1rem', padding: '0.75rem', backgroundColor: '#f0fdf4', borderRadius: '6px', border: '1px solid #86efac' }}>
+                      <p style={{ fontWeight: 600, marginBottom: '0.5rem', color: '#059669' }}>🎉 Refer a friend for 20% off!</p>
+                      <p style={{ fontSize: '0.85rem', color: '#047857', marginBottom: '0.5rem' }}>
+                        Share this code with one friend:
+                      </p>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 'bold', fontFamily: 'monospace', color: '#065f46', backgroundColor: 'white', padding: '0.5rem', borderRadius: '4px', marginBottom: '0.5rem' }}>
+                        {discountQR.referralCode}
+                      </div>
+                      <p style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                        Your friend registers, enters your referral code with their email, and gets 20% off!
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

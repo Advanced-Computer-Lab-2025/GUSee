@@ -57,7 +57,15 @@ const tripSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
-  discountPercentage: {
+  // First 4 get 50% discount
+  earlyBirdDiscountPercentage: {
+    type: Number,
+    default: 50,
+    min: 0,
+    max: 100
+  },
+  // Referred people get 20% discount
+  referralDiscountPercentage: {
     type: Number,
     default: 20,
     min: 0,
@@ -69,6 +77,11 @@ const tripSchema = new mongoose.Schema({
     min: 0
   },
   discountClaimedCount: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  referralSlotsUsed: {
     type: Number,
     default: 0,
     min: 0

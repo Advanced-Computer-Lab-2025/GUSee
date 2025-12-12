@@ -1382,6 +1382,22 @@ export const qrCodeAPI = {
     });
 
     return handleResponse(response);
+  },
+
+  redeemReferralCode: async (tripId, referralCode) => {
+    const sessionId = getSessionId();
+    const response = await fetch(`${API_BASE}/qrcode/trip/referral/redeem`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'session-id': sessionId || '',
+        'x-session-id': sessionId || ''
+      },
+      credentials: 'include',
+      body: JSON.stringify({ tripId, referralCode }),
+    });
+
+    return handleResponse(response);
   }
 };
 

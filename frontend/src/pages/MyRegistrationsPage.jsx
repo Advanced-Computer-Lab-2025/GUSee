@@ -17,17 +17,6 @@ const MyRegistrationsPage = () => {
   const [paymentStatuses, setPaymentStatuses] = useState({}); // { registrationId: { paymentStatus, amount, walletBalance } }
   const [cancellingId, setCancellingId] = useState(null);
 
-  useEffect(() => {
-    fetchRegistrations();
-  }, []);
-
-  useEffect(() => {
-    // Fetch payment statuses for all registrations
-    if (registrations.upcoming.length > 0 || registrations.past.length > 0) {
-      fetchAllPaymentStatuses();
-    }
-  }, [registrations, fetchAllPaymentStatuses]);
-
   const fetchRegistrations = async () => {
     try {
       setLoading(true);
@@ -75,6 +64,17 @@ const MyRegistrationsPage = () => {
     });
     setPaymentStatuses(statusMap);
   }, [registrations]);
+
+  useEffect(() => {
+    fetchRegistrations();
+  }, []);
+
+  useEffect(() => {
+    // Fetch payment statuses for all registrations
+    if (registrations.upcoming.length > 0 || registrations.past.length > 0) {
+      fetchAllPaymentStatuses();
+    }
+  }, [registrations, fetchAllPaymentStatuses]);
 
   const handlePaymentClick = (registration) => {
     setSelectedRegistration(registration);
