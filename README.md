@@ -1,4 +1,4 @@
-# GUSee - Georgetown University Event Management Platform
+# GUSee - German University in Cairo Event Management Platform
 
 <div align="center">
 
